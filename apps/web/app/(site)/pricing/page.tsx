@@ -1,0 +1,77 @@
+import Link from 'next/link';
+import { faqGroups } from '../site-content';
+import { featureNames, formatBytes, formatLimit, loadPlans, type PublicPlan } from '../plans';
+import { Cta, PlanCards } from '../site-parts';
+import { isSignedIn } from '../site-auth';
+import { SeatCalculator } from '../demos/seat-calculator';
+import { pageMeta } from '../site-meta';
+
+export const metadata = pageMeta('/pricing', 'Pricing', 'AVEN. plans in Australian dollars: Free, Plus, Pro, Business per seat, and Enterprise. Compare limits and features.');
+
+const storage = (plan: PublicPlan) => (plan.limits.storageBytes === null ? 'Unlimited' : plan.perSeatLimits?.storageBytes ? `${formatBytes(plan.perSeatLimits.storageBytes)} per seat` : formatBytes(plan.limits.storageBytes));
+const credits = (plan: PublicPlan) => (plan.limits.aiCredits === null ? 'Unlimited' : plan.perSeatLimits?.aiCredits ? `${plan.perSeatLimits.aiCredits.toLocaleString('en-AU')} per seat` : plan.limits.aiCredits.toLocaleString('en-AU'));
+const rows: [string, (plan: PublicPlan) => string][] = [
+  ['Members (not counting guests)', (plan) => formatLimit(plan.limits.members)],
+  ['Projects', (plan) => formatLimit(plan.limits.projects)],
+  ['Databases', (plan) => formatLimit(plan.limits.databases)],
+  ['Automations', (plan) => formatLimit(plan.limits.workflows)],
+  ['Custom AI agents', (plan) => (plan.limits.customAgents === 0 ? '—' : formatLimit(plan.limits.customAgents))],
+  ['Storage', storage],
+  ['AI credits each month', credits],
+];
+
+export default async function PricingPage() {
+  const [plans, signedIn] = await Promise.all([loadPlans(), isSignedIn()]);
+  const billing = faqGroups.find((group) => group.title === 'Plans and billing')!;
+  const business = plans?.find((plan) => plan.key === 'BUSINESS');
+  return (
+    <>
+      <section className="site-page-hero is-centred">
+        <div className="site-wrap">
+          <p className="site-eyebrow">Pricing</p>
+          <h1 className="site-display-xl" style={{ fontSize: 'clamp(2.8rem, 1.2rem + 5vw, 6rem)' }}>Simple plans for every <em>stage</em><span className="site-dot" /></h1>
+          <p className="site-lead">Every plan includes the core of AVEN. Plans differ in how much room you have, and analytics and a few advanced features come with Pro and above. Prices are in Australian dollars, billed monthly per workspace.</p>
+        </div>
+      </section>
+
+      <section className="site-section">
+        <div className="site-wrap">
+          <PlanCards plans={plans} signedIn={signedIn} />
+          {business?.priceCents ? <SeatCalculator priceCents={business.priceCents} storagePerSeatGb={business.perSeatLimits?.storageBytes ? Math.round(business.perSeatLimits.storageBytes / 1024 ** 3) : null} creditsPerSeat={business.perSeatLimits?.aiCredits ?? null} /> : null}
+        </div>
+      </section>
+
+      {plans ? (
+        <section className="site-section">
+          <div className="site-wrap">
+            <div className="site-section-head"><h2 className="site-h2">Compare plans</h2></div>
+            <div className="site-table-wrap" role="region" aria-label="Plan comparison table" tabIndex={0}>
+              <table className="site-table">
+                <caption>Limits and features by plan</caption>
+                <thead><tr><th scope="col">Plan</th>{plans.map((plan) => <th key={plan.key} scope="col">{plan.name}</th>)}</tr></thead>
+                <tbody>
+                  {rows.map(([label, value]) => <tr key={label}><th scope="row">{label}</th>{plans.map((plan) => <td key={plan.key}>{value(plan)}</td>)}</tr>)}
+                  {(Object.keys(featureNames) as (keyof typeof featureNames)[]).map((feature) => (
+                    <tr key={feature}><th scope="row">{featureNames[feature]}</th>{plans.map((plan) => <td key={plan.key}>{plan.features.includes(feature) ? <span className="site-yes" aria-label="Included">✓</span> : <span aria-label="Not included">—</span>}</td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="site-body site-actions">All plans include tasks, projects, documents, databases, calendar, files, the Knowledge Hub, messages, whiteboards, automations and AVEN Intelligence.</p>
+          </div>
+        </section>
+      ) : null}
+
+      <section className="site-section">
+        <div className="site-wrap site-split">
+          <div className="site-section-head"><h2 className="site-h2">Billing questions</h2><Link className="site-arrow-link" href="/faq">All questions</Link></div>
+          <div className="site-faq">
+            <div className="site-faq-group">{billing.items.map((item) => <details key={item.q}><summary>{item.q}</summary><p>{item.a}</p></details>)}</div>
+          </div>
+        </div>
+      </section>
+
+      <Cta signedIn={signedIn} />
+    </>
+  );
+}

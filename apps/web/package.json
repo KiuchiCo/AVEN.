@@ -14,6 +14,7 @@
     "pretypecheck": "tsc -p ../../packages/collab/tsconfig.json",
     "typecheck": "tsc --noEmit",
     "test:e2e": "node e2e/run.mjs",
+    "capture:site": "E2E_CAPTURE=1 node e2e/run.mjs site-shots.spec.ts",
     "test:components": "vitest run"
   },
   "dependencies": {

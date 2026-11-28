@@ -1,0 +1,238 @@
+import { expect, test } from '@playwright/test';
+import { accessibilityProblems, sidewaysOverflow } from '../helpers';
+
+/** The public website: every page, its links, menus, forms and search-engine files. Signed out throughout. */
+const pages = ['/', '/product', '/features/tasks', '/features/projects', '/features/calendar', '/features/documents', '/features/databases', '/features/whiteboards', '/features/knowledge', '/features/files', '/features/intelligence',
+  '/features/messages', '/features/automations', '/features/analytics', '/features/workspaces', '/integrations', '/pricing', '/enterprise', '/about', '/contact', '/faq', '/help', '/help/getting-started', '/legal/privacy', '/legal/terms'];
+
+test.describe('every website page', () => {
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    test(`loads with one heading, a title and description, no WCAG 2.2 AA violations and no sideways scroll at ${width} px`, async ({ page }) => {
+      test.setTimeout(240_000);
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: 'reduce' }); // contrast is checked on content at rest, not halfway through a scroll reveal
+      const errors: string[] = []; page.on('pageerror', (error) => errors.push(error.message));
+      for (const path of pages) {
+        const response = await page.goto(path);
+        expect(response?.status(), path).toBe(200);
+        await expect(page.locator('h1'), path).toHaveCount(1);
+        expect(await page.title(), path).toMatch(/AVEN/);
+        expect(await page.locator('meta[name="description"]').getAttribute('content'), path).toBeTruthy();
+        expect(await page.locator('link[rel="canonical"]').getAttribute('href'), path).toBeTruthy();
+        expect(await sidewaysOverflow(page), path).toBe(0);
+        expect(await accessibilityProblems(page), path).toEqual([]);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('every link on the website leads somewhere that exists', async ({ page, request }) => {
+    test.setTimeout(180_000);
+    const seen = new Set<string>();
+    for (const path of pages) {
+      await page.goto(path);
+      for (const href of await page.locator('a[href^="/"]').evaluateAll((links) => links.map((link) => link.getAttribute('href')!))) seen.add(href.split('#')[0]);
+    }
+    const broken: string[] = [];
+    for (const href of seen) {
+      const response = await request.get(href, { maxRedirects: 0 });
+      if (response.status() >= 400) broken.push(`${href} → ${response.status()}`);
+    }
+    expect(broken).toEqual([]);
+  });
+});
+
+test.describe('website navigation', () => {
+  test('the Product menu opens and closes with the keyboard and returns focus', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const button = page.getByRole('button', { name: 'Product' });
+    await button.focus(); await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#site-product-menu').getByRole('link', { name: /^Calendar/ })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(button).toBeFocused();
+    await button.click(); await page.locator('#site-product-menu').getByRole('link', { name: /^Documents/ }).click();
+    await expect(page).toHaveURL(/\/features\/documents$/);
+    await expect(page.locator('#site-product-menu')).toBeHidden();
+  });
+
+  test('on a phone everything is in one menu, including sign-in', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Product' })).toBeHidden();
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const menu = page.locator('#site-mobile-menu');
+    await expect(menu.getByRole('link', { name: 'Sign in' })).toBeVisible();
+    await menu.getByText('Features').click();
+    await menu.getByRole('link', { name: 'Whiteboards' }).click();
+    await expect(page).toHaveURL(/\/features\/whiteboards$/);
+    await expect(menu).toBeHidden();
+  });
+
+  test('sign-in and sign-up entry points open Clerk, and the app stays protected', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Get started' }).first().click();
+    await expect(page).toHaveURL(/\/sign-up/);
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Sign in' }).first().click();
+    await expect(page).toHaveURL(/\/sign-in/);
+    await page.goto('/workspace/tasks');
+    await expect.poll(() => new URL(page.url()).pathname, { timeout: 30_000 }).toMatch(/sign-in/);
+  });
+
+  test('the iPhone and iPad app opens the app, not the website', async ({ request }) => {
+    const response = await request.get('/', { headers: { 'user-agent': 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 AVEN-iOS' }, maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    expect(response.headers().location).toMatch(/\/workspace$/);
+  });
+});
+
+test.describe('website content and forms', () => {
+  test('pricing comes from the API catalogue the app bills by', async ({ page, request }) => {
+    const { plans } = await (await request.get(`http://127.0.0.1:${process.env.E2E_API_PORT ?? '4100'}/api/v1/plans`)).json();
+    await page.goto('/pricing');
+    for (const plan of plans.filter((item: { priceCents: number | null }) => item.priceCents)) await expect(page.getByText(`A$${(plan.priceCents / 100).toFixed(2)}`).first()).toBeVisible();
+    await expect(page.getByRole('table', { name: /Limits and features/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Talk to us' })).toHaveAttribute('href', '/contact?topic=enterprise');
+  });
+
+  test('the contact form checks its fields, and says plainly when a message could not be sent', async ({ page }) => {
+    await page.goto('/contact?topic=enterprise');
+    await expect(page.getByLabel('Topic')).toHaveValue('enterprise');
+    await page.getByRole('button', { name: 'Send message' }).click();
+    await expect(page.getByLabel('Your name')).toBeFocused(); // the browser's own validation points at the first empty field
+    await page.getByLabel('Your name').fill('Mayu Tanaka');
+    await page.getByLabel('Email address').fill('mayu@example.com');
+    await page.getByLabel('Message').fill('We would like to know more about Enterprise.');
+    await page.getByRole('button', { name: 'Send message' }).click();
+    // The test API has no CONTACT_INBOX, so the honest outcome is a visible refusal, never a false "sent".
+    await expect(page.locator('#contact-error')).toContainText(/not set up/);
+    await expect(page.getByText('your message has been sent')).toHaveCount(0);
+  });
+
+  test('the Help Centre search filters articles and says when nothing matches', async ({ page }) => {
+    await page.goto('/help');
+    await page.getByRole('searchbox').fill('calendar outlook');
+    await expect(page.locator('#help-results').getByRole('link')).toHaveCount(1);
+    await expect(page.locator('#help-results').getByRole('link')).toContainText('Calendar');
+    await page.getByRole('searchbox').fill('zebra crossing');
+    await expect(page.getByText(/No articles match/)).toBeVisible();
+  });
+
+  test('search engines see the website and not the app', async ({ request }) => {
+    const robots = await (await request.get('/robots.txt')).text();
+    for (const path of ['/workspace', '/invite', '/shared', '/api']) expect(robots).toContain(`Disallow: ${path}`);
+    const sitemap = await (await request.get('/sitemap.xml')).text();
+    expect(sitemap).toContain('/features/intelligence'); expect(sitemap).toContain('/pricing'); expect(sitemap).not.toMatch(/\/(workspace|invite|shared)(<|\/)/);
+  });
+});
+
+test.describe('the interactive demos (nothing is saved)', () => {
+  test('the hero: confirming the assistant’s suggestion adds the task and updates the project progress', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    const stage = page.getByRole('group', { name: /Interactive preview/ });
+    await expect(stage.getByText('2 of 6 tasks done')).toBeVisible();
+    await stage.getByRole('button', { name: 'Confirm' }).click();
+    await expect(stage.getByRole('status')).toContainText('Added “Prepare press kit”');
+    await expect(stage.getByText('2 of 7 tasks done')).toBeVisible();
+    await stage.getByRole('button', { name: 'Finalise launch announcement' }).click();
+    await expect(stage.getByRole('button', { name: 'Finalise launch announcement' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(stage.getByText('3 of 7 tasks done')).toBeVisible();
+  });
+
+  test('the ecosystem map shows a part, its connections and a link to its page', async ({ page }) => {
+    await page.goto('/');
+    const map = page.getByRole('group', { name: 'Parts of AVEN.' });
+    await map.getByRole('button', { name: 'Calendar' }).click();
+    await expect(map.getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.site-eco-panel.is-active').getByRole('heading', { level: 3, name: 'Calendar' })).toBeVisible();
+    await expect(page.locator('.site-eco-panel.is-active').getByRole('link', { name: 'Explore Calendar' })).toHaveAttribute('href', '/features/calendar');
+    const place = () => page.evaluate(() => [Math.round(document.querySelector('.site-eco-map')!.getBoundingClientRect().top + window.scrollY), document.documentElement.scrollHeight]);
+    const before = await place();
+    for (const name of ['Documents', 'Knowledge Hub', 'Messages', 'Tasks']) await map.getByRole('button', { name }).click();
+    expect(await place(), 'choosing a part never moves the map or changes the page height').toEqual(before);
+  });
+
+  test('the board moves cards and the progress follows', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('1 of 5 done')).toBeVisible();
+    await page.locator('.site-board-card', { hasText: 'Finalise launch announcement' }).getByRole('button', { name: /^Done ✓/ }).click();
+    await expect(page.getByRole('region', { name: 'Done' }).locator('strong', { hasText: 'Finalise launch announcement' })).toBeVisible();
+    await expect(page.getByText('2 of 5 done')).toBeVisible();
+  });
+
+  test('the assistant demo answers and asks before it changes anything', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Plan my week' }).click();
+    await expect(page.getByText('Proposed change: nothing happens until you confirm')).toBeVisible();
+    await page.locator('.site-ai').getByRole('button', { name: 'Confirm' }).click();
+    await expect(page.getByText('Added to Thursday’s calendar')).toBeVisible();
+  });
+
+  test('a workflow runs step by step', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Every Monday at 9:00' }).click();
+    await expect(page.getByText(/Run recorded/)).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('.site-flow-step.is-lit')).toHaveCount(4);
+  });
+
+  test('a failed run shows which step failed, why, and that later steps did not run', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.site-flow').scrollIntoViewIfNeeded();
+    await expect(page.locator('.site-flow-step.is-lit').first()).toBeVisible(); // the automatic first run proves the page is interactive
+    await page.getByRole('button', { name: 'A run that fails' }).click();
+    await expect(page.locator('.site-flow-step.is-failed')).toContainText('This workspace has used its AI credits for the month.');
+    await expect(page.locator('.site-flow-step.is-skipped')).toHaveCount(2);
+    await expect(page.getByText(/Run failed at step 2/)).toBeVisible();
+  });
+
+  test('the seat calculator multiplies the Business price from the catalogue', async ({ page, request }) => {
+    const { plans } = await (await request.get(`http://127.0.0.1:${process.env.E2E_API_PORT ?? '4100'}/api/v1/plans`)).json();
+    const business = plans.find((plan: { key: string }) => plan.key === 'BUSINESS');
+    await page.goto('/pricing');
+    await page.getByLabel(/Business for/).fill('3');
+    await expect(page.locator('output')).toContainText(`A$${((business.priceCents * 3) / 100).toFixed(2)}`);
+  });
+
+  test('with reduced motion every page is fully visible', async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    for (const path of ['/', '/features/automations', '/pricing']) {
+      await page.goto(path);
+      await expect(page.locator('h1')).toBeVisible();
+      const hidden = await page.evaluate(() => [...document.querySelectorAll('[data-reveal], .site-line > span, .site-layer')].filter((node) => Number(getComputedStyle(node).opacity) < 1).length);
+      expect(hidden, path).toBe(0);
+    }
+    await context.close();
+  });
+});
+
+test.describe('feature page demos', () => {
+  test('calendar: choosing an event, then clicking anywhere in another day’s box, moves it', async ({ page }) => {
+    await page.goto('/features/calendar');
+    await page.getByRole('button', { name: /Customer interview/ }).click();
+    const thursday = page.locator('.site-cal-day').nth(3);
+    const box = (await thursday.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height - 20); // the empty lower part of the box, not the day's name
+    await expect(thursday.getByText('Customer interview')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+  });
+
+  test('databases: the owner chips filter every view', async ({ page }) => {
+    await page.goto('/features/databases');
+    await page.getByRole('radio', { name: /Sam/ }).click();
+    await expect(page.getByRole('radio', { name: /Sam/ })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('.site-db-table tbody tr')).toHaveCount(2);
+  });
+
+  test('whiteboards: each new sticky note gets a different colour and its own spot', async ({ page }) => {
+    await page.goto('/features/whiteboards');
+    for (let i = 0; i < 3; i += 1) await page.getByRole('button', { name: '+ Sticky note' }).click();
+    const notes = await page.locator('.site-wb-note').evaluateAll((nodes) => nodes.slice(-3).map((node) => [getComputedStyle(node).backgroundColor, (node as HTMLElement).style.left, (node as HTMLElement).style.top].join()));
+    expect(new Set(notes.map((note) => note.split('),')[0])).size).toBe(3);
+    expect(new Set(notes).size).toBe(3);
+  });
+});

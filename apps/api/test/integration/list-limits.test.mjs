@@ -35,4 +35,16 @@ describe('performance: lists stay a bounded size', { skip }, () => {
       assert.equal((await all.json()).length, 3); assert.equal(all.headers.get('x-truncated'), null);
     } finally { Service.taskListLimit = tasksLimit; Service.documentListLimit = docsLimit; }
   });
+
+  test('a very long calendar keeps its newest events and says it was cut', async () => {
+    const limit = Service.eventListLimit;
+    try {
+      Object.defineProperty(Service, 'eventListLimit', { value: 3, configurable: true });
+      for (const day of [1, 2, 3, 4, 5]) await t.call('lia', 'POST', `${ws}/events`, { title: `Day ${day}`, startsAt: `2031-01-0${day}T10:00:00Z`, endsAt: `2031-01-0${day}T11:00:00Z` });
+      const response = await fetch(`${t.base}${ws}/events`, { headers: t.headers('lia') });
+      const titles = (await response.json()).map((event) => event.title);
+      assert.deepEqual(titles, ['Day 3', 'Day 4', 'Day 5'], 'the newest three, oldest first');
+      assert.equal(response.headers.get('x-truncated'), 'true');
+    } finally { Object.defineProperty(Service, 'eventListLimit', { value: limit, configurable: true }); }
+  });
 });

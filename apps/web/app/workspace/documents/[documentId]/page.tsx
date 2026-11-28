@@ -277,7 +277,7 @@ export default function DocumentEditorPage() {
     if (local) {
       // First save of a document made offline: create it for real with what it holds now, then move to its own address.
       try {
-        const created = await request(`/workspaces/${workspace.id}/documents`, { method: 'POST', body: JSON.stringify({ title: payload.title, content: payload.content, projectId: document.project?.id }) }) as Document;
+        const created = await request(`/workspaces/${workspace.id}/documents`, { method: 'POST', body: JSON.stringify({ title: payload.title, content: payload.content, projectId: document.project?.id, clientRef: document.id }) }) as Document;
         setOffline(false);
         removeLocalDocument(window.localStorage, { userId: user.id, workspaceId: workspace.id }, document.id);
         router.replace(`/workspace/documents/${created.id}`);

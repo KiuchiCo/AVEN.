@@ -7,6 +7,7 @@ import { AI_SETTINGS, LLM_PROVIDER, type AiSettings, type OptionalProvider } fro
 import { readApiEnvironment } from '../config/api-environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { aiPolicyFor } from '../approvals/approvals.service.js';
 import { ProductivityService } from '../productivity/productivity.service.js';
 import { workflowContext } from './workflow-context.js';
 import { sendWebhook, WebhookError } from './webhook.js';
@@ -223,6 +224,7 @@ export class WorkflowRunner implements OnModuleInit, OnModuleDestroy {
       }
       case 'webhook': {
         if (!await this.entitlements.hasFeature(workspaceId, 'advancedAutomation')) throw new StepError('Webhook steps need a plan with advanced automation.', false);
+        if (!(await aiPolicyFor(this.prisma, workspaceId)).allowWebhookSteps) throw new StepError('This workspace’s AI and automation policy turns off webhook steps.', false);
         const allowPrivate = readApiEnvironment().workflowAllowPrivateWebhooks;
         const url = checkWebhookUrl(step.url, allowPrivate);
         const payload = JSON.stringify({
@@ -239,6 +241,7 @@ export class WorkflowRunner implements OnModuleInit, OnModuleDestroy {
   private async aiStep(promptTemplate: string, vars: Vars, workspaceId: string, userId: string): Promise<StepResult> {
     if (!this.provider) throw new StepError('AVEN Intelligence isn’t set up: no model provider is configured.', false);
     if (!await this.entitlements.hasFeature(workspaceId, 'advancedAutomation')) throw new StepError('AI steps need a plan with advanced automation.', false);
+    if (!(await aiPolicyFor(this.prisma, workspaceId)).allowAiSteps) throw new StepError('This workspace’s AI and automation policy turns off AI steps.', false);
     const creditLimit = await this.entitlements.limit(workspaceId, 'aiCredits');
     if (creditLimit !== null && await this.entitlements.aiCreditsUsed(workspaceId) >= creditLimit) throw new StepError('This workspace has used its AI credits for the month.', false);
     const prompt = render(promptTemplate, vars, 6000);

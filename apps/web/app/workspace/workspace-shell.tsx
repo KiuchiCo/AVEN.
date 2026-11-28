@@ -11,6 +11,7 @@ import { LanguageProvider, translate, useT } from '../i18n';
 import { FavouritesProvider, useFavourites } from './favourites';
 import { navigationGroups, workspaceNavigation } from './workspace-navigation';
 import { OfflineBanner } from './offline-banner';
+import { CaptureSync } from './capture-sync';
 import { TaskSyncBanner, TaskSyncProvider } from './task-sync';
 import { WorkspaceSwitcher } from './workspace-switcher';
 import { MobileTabBar } from '../mobile/mobile-tab-bar';
@@ -193,6 +194,7 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
           <main id="workspace-content" className="workspace-content" tabIndex={-1}>
             <OfflineBanner />
             <TaskSyncBanner />
+            <CaptureSync />
             {session.workspace.role === 'GUEST' && <p className="workspace-readonly-banner" role="status">{t('shell.guest')}</p>}
             {ready ? <Fragment key={session.workspace.id}>{children}</Fragment> : <div className="ds-skeleton" aria-busy="true" aria-label={t('shell.loading')}><i /><i /><i /></div>}
           </main>
@@ -215,7 +217,7 @@ function FavouritesNav({ onNavigate }: { onNavigate: () => void }) {
   return <div className="workspace-nav__group workspace-nav__favourites"><p className="workspace-nav__label">{t('group.favourites')}</p>{favourites.items.map((item) => <Link key={item.id} className={`workspace-nav__item${pathname === item.href ? ' workspace-nav__item--active' : ''}`} href={item.href} onClick={onNavigate}><NavIcon name="folder" /><span>{item.title}</span></Link>)}</div>;
 }
 
-type IconName = 'folder' | 'settings' | 'bell' | 'back' | 'forward' | 'home' | 'inbox' | 'tasks' | 'labels' | 'projects' | 'documents' | 'files' | 'whiteboards' | 'messages' | 'analytics' | 'knowledge' | 'calendar' | 'databases' | 'intelligence' | 'automations' | 'activity' | 'people' | 'menu' | 'search';
+type IconName = 'folder' | 'settings' | 'bell' | 'back' | 'forward' | 'home' | 'inbox' | 'tasks' | 'labels' | 'projects' | 'documents' | 'files' | 'whiteboards' | 'messages' | 'analytics' | 'knowledge' | 'decisions' | 'meetings' | 'intake' | 'calendar' | 'databases' | 'intelligence' | 'approvals' | 'automations' | 'activity' | 'people' | 'menu' | 'search';
 
 function NavIcon({ name }: { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
@@ -229,10 +231,14 @@ function NavIcon({ name }: { name: IconName }) {
     messages: <><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></>,
     whiteboards: <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21l4-4 4 4M7 12l3-3 3 3 4-4" /></>,
     files: <><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z" /><path d="M13 3v6h6M12 18v-6M9.5 14.5 12 12l2.5 2.5" /></>,
+    intake: <><path d="M4 13h4l2 3h4l2-3h4" /><path d="M4 13l2.5-8h11L20 13v6H4z" /><path d="M12 4v6M9.5 7.5 12 10l2.5-2.5" /></>,
+    meetings: <><rect x="3" y="5" width="18" height="15" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M8 14h5M8 17h8" /></>,
+    decisions: <><circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="12" cy="18" r="2.5" /><path d="M8 7.5 10.8 16M16 7.5 13.2 16M8.5 6h7" /></>,
     knowledge: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z" /><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h6" /></>,
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18" /></>,
     databases: <><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>,
     intelligence: <><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z" /><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" /></>,
+    approvals: <><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>,
     automations: <><path d="m13 2-3 8h7L10 22l2-9H5l8-11z" /></>,
     activity: <><path d="M3 12h4l3-8 4 16 3-8h4" /></>,
     people: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="10" cy="7" r="4" /><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { freshnessOf } from '../freshness/freshness-rules.js';
 import { extractWikiLinks, tagCounts } from './knowledge-links.js';
 import { hiddenLinksFor, unlinkHidden } from './project-rules.js';
 
@@ -37,7 +38,8 @@ export class KnowledgeService {
     ]);
     const hasMore = items.length > 50;
     const hidden = await hiddenLinksFor(this.prisma, workspaceId, userId);
-    return { items: (hasMore ? items.slice(0, 50) : items).map((item) => unlinkHidden(item, hidden)), total, page, hasMore };
+    const now = new Date();
+    return { items: (hasMore ? items.slice(0, 50) : items).map((item) => ({ ...unlinkHidden(item, hidden), freshness: freshnessOf(item, now) })), total, page, hasMore };
   }
 
   async tags(identity: AuthenticatedIdentity, workspaceId: string) {

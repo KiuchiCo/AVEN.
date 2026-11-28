@@ -10,7 +10,7 @@ import { accessibilityProblems, sidewaysOverflow } from '../helpers';
  *   E2E_CLERK_USER_EMAIL         an existing user of the dev instance (use a throwaway test user)
  *   E2E_CLERK_PUBLISHABLE_KEY / E2E_CLERK_SECRET_KEY    the dev instance's keys (read from the root .env by `npm run test:e2e`)
  *
- * These tests have NOT been executed in the session that wrote them: no test user or Clerk access was available. See docs/TESTING.md.
+ * `npm run test:e2e` creates and deletes a throwaway test user automatically (see e2e/run.mjs and docs/TESTING.md).
  */
 const email = process.env.E2E_CLERK_USER_EMAIL;
 const production = (process.env.E2E_CLERK_PUBLISHABLE_KEY ?? '').startsWith('pk_live_') || (process.env.E2E_CLERK_SECRET_KEY ?? '').startsWith('sk_live_');
@@ -145,3 +145,228 @@ test.describe('phase 7 journeys', () => {
 
 // Registration, email verification, password reset and multi-factor happen inside Clerk's own screens. Clerk's testing support signs in an existing user but cannot drive those:
 // run them by hand against the development instance with a "+clerk_test" address (Clerk accepts the fixed code 424242 for those), as listed in docs/TESTING.md.
+
+test.describe('decision and commitment graph', () => {
+  test('record a decision from a project, link a task, change it, review the impact and supersede it', async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page);
+    const stamp = Date.now().toString(36);
+    // A project with a task to link.
+    await page.goto('/workspace/projects');
+    const projectName = `Decision project ${stamp}`;
+    await page.getByRole('button', { name: /New project/i }).first().click();
+    await page.getByRole('textbox', { name: 'Project name' }).fill(projectName);
+    await page.locator('form').filter({ has: page.getByRole('textbox', { name: 'Project name' }) }).locator('button[type="submit"]').click();
+    await expect(page.getByRole('heading', { name: projectName })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('link', { name: 'Record a decision' }).click();
+    await page.getByLabel('Title').fill(`Launch on the 17th ${stamp}`);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { name: `Launch on the 17th ${stamp}` })).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('.dc-links').getByRole('link', { name: new RegExp(projectName) })).toBeVisible(); // linked
+    await expect(page.locator('.dc-facts').getByRole('link', { name: projectName })).toBeVisible(); // and shown as the source
+    // Change the title: the linked project is offered for review, and nothing is changed for us.
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await page.getByLabel('Title').fill(`Launch on the 24th ${stamp}`);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { name: 'Impact review' })).toBeVisible();
+    await expect(page.locator('.dc-impacts')).toContainText('title changed from');
+    await page.locator('.dc-impacts').getByRole('button', { name: 'Not affected' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Impact review' })).toBeHidden();
+    // Supersede: the replacement opens and points back at the original.
+    await page.getByRole('button', { name: 'Supersede' }).click();
+    await page.getByLabel('Title').fill(`Launch on the 31st ${stamp}`);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { name: `Launch on the 31st ${stamp}` })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('link', { name: `Launch on the 24th ${stamp}` }).first().click();
+    await expect(page.locator('.dc-banner')).toContainText('Replaced by');
+    expect(await accessibilityProblems(page)).toEqual([]);
+  });
+});
+
+/** Calls the test API as the signed-in user (the same requests the app makes). */
+async function api<T>(page: Page, method: string, path: string, body?: unknown): Promise<T> {
+  return page.evaluate(async ({ method, path, body, port }) => {
+    const clerk = () => (window as unknown as { Clerk?: { session?: { getToken: () => Promise<string> } } }).Clerk;
+    for (let i = 0; i < 100 && !clerk()?.session; i += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+    const token = await clerk()!.session!.getToken();
+    const response = await fetch(`http://127.0.0.1:${port}/api/v1${path}`, { method, headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (!response.ok) throw new Error(`${method} ${path}: ${response.status}`);
+    return response.json();
+  }, { method, path, body, port: process.env.E2E_API_PORT ?? '4100' }) as Promise<T>;
+}
+
+test.describe('meeting-to-work', () => {
+  test('prepare from an event, keep chosen agenda items, turn notes into a reviewed task linked back to the meeting', async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page);
+    const stamp = Date.now().toString(36);
+    const { workspaces } = await api<{ workspaces?: { id: string }[] }>(page, 'GET', '/session/workspaces').then((value) => (Array.isArray(value) ? { workspaces: value as { id: string }[] } : value));
+    const ws = `/workspaces/${workspaces![0].id}`;
+    const project = await api<{ id: string }>(page, 'POST', `${ws}/projects`, { name: `Meeting project ${stamp}` });
+    await api(page, 'POST', `${ws}/tasks`, { title: `Venue contract ${stamp}`, projectId: project.id });
+    const event = await api<{ id: string }>(page, 'POST', `${ws}/events`, { title: `Launch review ${stamp}`, startsAt: new Date(Date.now() + 86_400_000).toISOString(), endsAt: new Date(Date.now() + 90_000_000).toISOString(), projectId: project.id });
+    await page.goto(`/workspace/meetings?eventId=${event.id}`);
+    await expect(page.getByRole('heading', { name: `Prepare: Launch review ${stamp}` })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("link", { name: `Venue contract ${stamp}` })).toBeVisible();
+    await expect(page.getByText(new RegExp(`Open in “Meeting project ${stamp}”`))).toBeVisible();
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Start the meeting record' }).click();
+    await expect(page.getByRole('heading', { name: `Launch review ${stamp}` })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Notes or transcript' }).fill(`Discussed the venue.\nAction: confirm catering ${stamp} by 2031-04-01\nWho books the photographer?`);
+    await page.getByRole('button', { name: 'Find actions and decisions' }).click();
+    await expect(page.getByRole('heading', { name: 'Review before anything is created' })).toBeVisible();
+    await expect(page.getByText('guessed').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Create task' }).click();
+    await expect(page.getByRole('link', { name: new RegExp(`confirm catering ${stamp}`) })).toBeVisible();
+    expect(await accessibilityProblems(page)).toEqual([]);
+  });
+});
+
+test.describe('early-warning project radar', () => {
+  test('an overdue task that others wait on shows as a risk with facts, rule and links, and can be dismissed', async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page);
+    const stamp = Date.now().toString(36);
+    const listed = await api<{ id: string }[] | { workspaces: { id: string }[] }>(page, 'GET', '/session/workspaces');
+    const ws = `/workspaces/${(Array.isArray(listed) ? listed : listed.workspaces)[0].id}`;
+    const project = await api<{ id: string }>(page, 'POST', `${ws}/projects`, { name: `Radar project ${stamp}` });
+    const late = await api<{ id: string }>(page, 'POST', `${ws}/tasks`, { title: `Sign contract ${stamp}`, projectId: project.id, dueAt: new Date(Date.now() - 4 * 86_400_000).toISOString() });
+    const next = await api<{ id: string }>(page, 'POST', `${ws}/tasks`, { title: `Send invitations ${stamp}`, projectId: project.id });
+    await api(page, 'POST', `${ws}/tasks`, { title: `Write FAQ ${stamp}`, projectId: project.id });
+    await api(page, 'PUT', `${ws}/tasks/${next.id}/dependencies`, { dependsOnTaskIds: [late.id] });
+    await page.goto(`/workspace/projects/${project.id}`);
+    const card = page.locator('.rr-card', { has: page.getByRole('heading', { name: `“Sign contract ${stamp}” is overdue and holding up other work` }) });
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    await expect(card.getByText('Facts')).toBeVisible(); await expect(card.getByText('Estimate')).toBeVisible();
+    await expect(card.getByRole('link', { name: 'Open the delayed task' })).toHaveAttribute('href', `/workspace/tasks/${late.id}`);
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await card.getByRole('button', { name: 'Not a risk' }).click();
+    await expect(card).toBeHidden();
+    await expect(page.getByText(/hidden by your team’s feedback/)).toBeVisible();
+  });
+});
+
+test.describe('universal capture inbox', () => {
+  test('capture a request, see why it was classified, route it to a task and follow the link', async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page);
+    const stamp = Date.now().toString(36);
+    await page.goto('/workspace/intake');
+    await page.getByRole('textbox', { name: /What needs doing/ }).fill(`Urgent: renew the venue insurance ${stamp} by 2031-06-01`);
+    await page.getByRole('button', { name: 'Capture', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Captured.' })).toBeVisible();
+    await expect(page.locator('.ci-triage')).toContainText('Uses urgent wording.');
+    await expect(page.locator('.ci-triage')).toContainText('Mentions a date: 2031-06-01.');
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await page.locator('.ci-triage').getByRole('button', { name: 'Route' }).click();
+    await expect(page.locator('.ci-triage').getByText(/^Routed to:/)).toBeVisible();
+    await page.locator('.ci-triage').getByRole('link', { name: 'New task' }).click();
+    await expect(page.getByText(`renew the venue insurance ${stamp}`).first()).toBeVisible({ timeout: 30_000 });
+  });
+});
+
+test.describe('AI action policies and approvals', () => {
+  // A live model is not available to e2e, so the proposal, approval and undo paths are covered by the API integration test (approvals.test.mjs).
+  test('the owner sees the approvals queue and the policy, and a policy change is kept', async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page);
+    await page.goto('/workspace/approvals');
+    await expect(page.getByRole('heading', { name: 'Approvals', exact: true })).toBeVisible();
+    await expect(page.getByText('No proposals waiting')).toBeVisible();
+    const proposals = page.getByRole('checkbox', { name: /Propose changes/ });
+    await expect(proposals).toBeChecked();
+    await expect(proposals).toBeEnabled();
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await proposals.uncheck();
+    await expect(proposals).not.toBeChecked();
+    await page.reload();
+    await expect(page.getByRole('checkbox', { name: /Propose changes/ })).not.toBeChecked();
+    await page.getByRole('checkbox', { name: /Propose changes/ }).check();
+    await expect(page.getByRole('checkbox', { name: /Propose changes/ })).toBeChecked();
+  });
+});
+
+test.describe('knowledge freshness and conflict checks', () => {
+  test('set a review schedule and steward, see why an item needs review, and confirm it is current', async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page);
+    const stamp = Date.now().toString(36);
+    const { workspaces } = await api<{ workspaces?: { id: string }[] }>(page, 'GET', '/session/workspaces').then((value) => (Array.isArray(value) ? { workspaces: value as { id: string }[] } : value));
+    const ws = `/workspaces/${workspaces![0].id}`;
+    const created = await api<{ id: string }>(page, 'POST', `${ws}/knowledge`, { title: `Travel policy ${stamp}`, content: 'Book flights 14 days ahead.' });
+    await api(page, 'POST', `${ws}/knowledge`, { title: `Travel policy ${stamp} (draft)`, content: 'Book flights 21 days ahead.' });
+    await page.goto('/workspace/knowledge/review');
+    const card = page.locator('.kf-review > li').filter({ has: page.getByRole('heading', { name: `Travel policy ${stamp}`, exact: true }) });
+    await expect(card.getByText('Possible conflict')).toBeVisible();
+    await expect(card).toContainText('14 days here, 21 days there');
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await card.getByLabel('Review').selectOption('30');
+    await expect(card.getByLabel('Review')).toHaveValue('30');
+    await card.getByRole('button', { name: 'Still current' }).click();
+    await expect(card.getByText(/Confirmed current by/)).toBeVisible();
+    const view = await api<{ freshness: { state: string }; reviewEveryDays: number }>(page, 'GET', `${ws}/knowledge/${created.id}/freshness`);
+    expect([view.freshness.state, view.reviewEveryDays]).toEqual(['REVIEWED', 30]);
+  });
+});
+
+test.describe('offline workspace', () => {
+  test('a capture made offline is kept on the device, sent once on reconnect, and the sync page says what works offline', async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await signIn(page);
+    const stamp = Date.now().toString(36);
+    const { workspaces } = await api<{ workspaces?: { id: string }[] }>(page, 'GET', '/session/workspaces').then((value) => (Array.isArray(value) ? { workspaces: value as { id: string }[] } : value));
+    const ws = `/workspaces/${workspaces![0].id}`;
+    await page.goto('/workspace/offline');
+    await expect(page.getByRole('heading', { name: 'Offline and sync' })).toBeVisible();
+    await expect(page.getByText('Nothing is waiting on this device.')).toBeVisible();
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await page.goto('/workspace/intake');
+    await expect(page.getByRole('button', { name: 'Capture', exact: true })).toBeVisible();
+    await context.setOffline(true);
+    await expect(page.getByText(/You’re offline\./)).toBeVisible();
+    await page.getByRole('textbox', { name: /What needs doing/ }).fill(`Offline idea ${stamp}`);
+    await page.getByRole('button', { name: 'Capture', exact: true }).click();
+    await expect(page.getByText(/so this is kept on this device/)).toBeVisible();
+    await context.setOffline(false);
+    await expect.poll(async () => (await api<{ title: string }[]>(page, 'GET', `${ws}/captures?q=${encodeURIComponent(`Offline idea ${stamp}`)}`)).length, { timeout: 30_000 }).toBe(1);
+    await page.waitForTimeout(1_000);
+    expect((await api<{ title: string }[]>(page, 'GET', `${ws}/captures?q=${encodeURIComponent(`Offline idea ${stamp}`)}`)).length).toBe(1);
+  });
+});
+
+test.describe('client and partner spaces', () => {
+  // One test account: it invites its own email, so the whole portal path runs; the outsider boundary is covered by portal.test.mjs.
+  test('share chosen items in a client space, accept the invitation, and see only those items in the portal', async ({ page }) => {
+    test.setTimeout(150_000);
+    await signIn(page);
+    const stamp = Date.now().toString(36);
+    const { workspaces } = await api<{ workspaces?: { id: string }[] }>(page, 'GET', '/session/workspaces').then((value) => (Array.isArray(value) ? { workspaces: value as { id: string }[] } : value));
+    const ws = `/workspaces/${workspaces![0].id}`;
+    const me = await api<{ email?: string; user?: { email: string } }>(page, 'GET', '/session/me');
+    const email = me.email ?? me.user!.email;
+    const project = await api<{ id: string }>(page, 'POST', `${ws}/projects`, { name: `Client project ${stamp}` });
+    await api(page, 'POST', `${ws}/documents`, { title: `Shared brief ${stamp}`, content: '', projectId: project.id });
+    await api(page, 'POST', `${ws}/documents`, { title: `Private notes ${stamp}`, content: '', projectId: project.id });
+    await page.goto(`/workspace/projects/${project.id}`);
+    await page.getByLabel('New client space').fill(`Acme ${stamp}`);
+    await page.locator('form.cs-new').getByRole('button', { name: 'Create', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('checkbox', { name: `Shared brief ${stamp}` }).check();
+    await dialog.getByRole('button', { name: 'Save what it shares' }).click();
+    await expect(dialog.getByText(/changed what the client space/)).toBeVisible();
+    await dialog.getByLabel('Invite by email').fill(email);
+    await dialog.getByRole('button', { name: 'Invite', exact: true }).click();
+    const link = await dialog.getByLabel('Invitation link').inputValue();
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await page.goto(new URL(link).pathname + new URL(link).search);
+    await page.getByRole('button', { name: 'Accept and open' }).click();
+    await expect(page.getByRole('heading', { name: `Acme ${stamp}` })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(`Shared brief ${stamp}`)).toBeVisible();
+    await expect(page.getByText(`Private notes ${stamp}`)).toHaveCount(0);
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await page.getByLabel('What do you need?').fill(`Please add the logo ${stamp}`);
+    await page.getByRole('button', { name: 'Send request' }).click();
+    await expect(page.getByText('Sent. The team will review it.')).toBeVisible();
+    await expect.poll(async () => (await api<{ channel: string }[]>(page, 'GET', `${ws}/captures?q=${encodeURIComponent(`logo ${stamp}`)}`)).filter((item) => item.channel === 'PORTAL').length).toBe(1);
+  });
+});

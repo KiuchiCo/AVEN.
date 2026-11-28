@@ -6,6 +6,9 @@ import { useT } from '../../../i18n';
 import { Icon } from '../../home-icons';
 import { EmptyState, Panel, StatCard, StatRow } from '../../ui';
 import { useProject } from '../project-context';
+import { ProjectDecisions } from '../../decisions/project-decisions';
+import { RiskRadar } from '../risk-radar';
+import { ClientSpaces } from '../client-spaces';
 import { addDays, dateOnly, dayKey, isOpen, milestoneTimeline, taskStats, workload } from '../project-model';
 import { PriorityPill, ProgressBar, formatDate } from '../project-ui';
 import { WorkloadBars } from '../team/workload-bars';
@@ -49,6 +52,9 @@ export default function OverviewTab() {
 
     {empty && <EmptyState art="stack" title={t('pw.freshTitle')} text={t('pw.freshText')}><button type="button" className="rd-btn" onClick={() => openTask(null)}><Icon name="plus" size={18} />{t('pw.newTask')}</button><Link className="rd-btn rd-btn--soft" href={`${base}/milestones`}><Icon name="flag" size={18} />{t('pj.addMilestone')}</Link></EmptyState>}
 
+    <RiskRadar projectId={project.id} />
+    <ClientSpaces projectId={project.id} />
+    {empty && <ProjectDecisions projectId={project.id} />}
     {!empty && <div className="pw-grid pw-grid--2">
       <Panel icon="clock" title={t('pw.needsAttention')} subtitle={t('pw.next14')} actions={<Link className="rd-btn rd-btn--soft rd-btn--small" href={`${base}/tasks`}>{t('pw.openTasks')}</Link>}>
         {attention.length === 0 ? <p className="pw-muted">{t('pw.nothingPressing')}</p> : <ul className="pw-rows">{attention.map((task) => <li key={task.id}>
@@ -57,6 +63,7 @@ export default function OverviewTab() {
       <Panel icon="flag" title={t('pw.upcomingMilestones')} actions={<Link className="rd-btn rd-btn--soft rd-btn--small" href={`${base}/milestones`}>{t('pw.openMilestones')}</Link>}>
         {nextMilestones.length === 0 ? <p className="pw-muted">{milestones.length ? t('pw.allMilestonesDone') : t('pj.msNone')}</p> : <ul className="pw-rows">{nextMilestones.map(({ milestone, state }) => <li key={milestone.id}><span><strong>{milestone.title}</strong><small className={state === 'OVERDUE' ? 'is-overdue' : ''}>{milestone.dueAt ? formatDate(milestone.dueAt, '') : t('pj.noDate')}{state === 'OVERDUE' ? ` · ${t('pj.overdue')}` : ''}</small></span>{milestone.taskCount ? <span className="pw-rowprogress"><ProgressBar value={Math.round(milestone.completedCount / milestone.taskCount * 100)} label={milestone.title} /><small>{milestone.completedCount}/{milestone.taskCount}</small></span> : <small className="pw-muted">{t('pw.msNoTasks')}</small>}</li>)}</ul>}
       </Panel>
+      <ProjectDecisions projectId={project.id} />
       <Panel icon="users" title={t('pw.teamWorkload')} actions={<Link className="rd-btn rd-btn--soft rd-btn--small" href={`${base}/team`}>{t('pw.openTeam')}</Link>}>
         <WorkloadBars rows={load.filter((row) => row.assigned > 0 || row.userId !== null).slice(0, 6)} compact />
       </Panel>

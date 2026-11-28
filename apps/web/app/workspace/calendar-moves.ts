@@ -40,3 +40,10 @@ function addMinutes(date: Date, minutes: number) {
   // Through wall-clock fields, not milliseconds, so a 9:00–10:00 event stays 9:00–10:00 on a daylight-saving day.
   const next = new Date(date); next.setMinutes(next.getMinutes() + minutes); return next;
 }
+
+/** Midnight at the start of the Monday-to-Sunday week that holds `date`, in local time. */
+export function startOfWeek(date: Date): Date {
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  return start;
+}

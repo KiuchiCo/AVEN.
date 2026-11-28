@@ -1,6 +1,7 @@
 import type { Email } from './mailer.js';
+import { contactTopics } from '../contact/contact-rules.js';
 
-const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+export const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const trim = (value: string, max: number) => (value.length > max ? `${value.slice(0, max - 1)}…` : value);
 
 export type NotificationItem = { workspaceName: string; actorName: string; message: string; href: string; createdAt: Date };
@@ -60,4 +61,31 @@ export function renderInvitationEmail(input: { inviterName: string; workspaceNam
 <p style="color:#77766e;font-size:12px">Sign in with this email address to accept. The link expires on ${expires}. If you weren’t expecting this, you can ignore it.</p>
 </div>`;
   return { subject, text, html };
+}
+
+/** An invitation to one project's client space: names exactly what the person will see, and that nothing else in the workspace is shared. */
+export function renderClientSpaceEmail(input: { inviterName: string; spaceName: string; workspaceName: string; link: string; expiresAt: Date }): Omit<Email, 'to'> {
+  const inviter = trim(input.inviterName.trim() || 'A teammate', 80);
+  const space = trim(input.spaceName, 80); const workspace = trim(input.workspaceName, 80);
+  const expires = input.expiresAt.toISOString().slice(0, 10);
+  const subject = `${inviter} shared “${space}” with you on AVEN`;
+  const text = [`${inviter} at ${workspace} shared the client space “${space}” with you on AVEN. You will see only what they chose to share there, and you can send them requests.`, '', `Open it: ${input.link}`, '', `Sign in with this email address to accept. The link expires on ${expires}. If you weren’t expecting this, you can ignore it.`].join('\n');
+  const html = `<div style="font-family:Inter,Arial,sans-serif;color:#2b2a27;max-width:560px;margin:0 auto;padding:24px">
+<p style="font:600 22px Georgia,serif;margin:0 0 16px">AVEN.</p>
+<p><strong>${escapeHtml(inviter)}</strong> at ${escapeHtml(workspace)} shared the client space <strong>${escapeHtml(space)}</strong> with you. You will see only what they chose to share there, and you can send them requests.</p>
+<p style="margin:24px 0"><a href="${escapeHtml(input.link)}" style="background:#292722;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Open the client space</a></p>
+<p style="color:#77766e;font-size:12px">Sign in with this email address to accept. The link expires on ${expires}. If you weren’t expecting this, you can ignore it.</p>
+</div>`;
+  return { subject, text, html };
+}
+
+/** A website enquiry, for the team's inbox. Everything the sender typed is escaped; their address is in the body, never in a header. */
+export function renderContactEmail(input: { name: string; email: string; company: string | null; topic: keyof typeof contactTopics; message: string }): Omit<Email, 'to'> {
+  const topic = contactTopics[input.topic];
+  const lines = [`From: ${input.name} <${input.email}>`, ...(input.company ? [`Company: ${input.company}`] : []), `Topic: ${topic}`, '', input.message];
+  return {
+    subject: `Website enquiry: ${topic}`,
+    text: lines.join('\n'),
+    html: `<p><strong>From:</strong> ${escapeHtml(input.name)} &lt;${escapeHtml(input.email)}&gt;</p>${input.company ? `<p><strong>Company:</strong> ${escapeHtml(input.company)}</p>` : ''}<p><strong>Topic:</strong> ${escapeHtml(topic)}</p><p style="white-space:pre-wrap">${escapeHtml(input.message)}</p>`,
+  };
 }

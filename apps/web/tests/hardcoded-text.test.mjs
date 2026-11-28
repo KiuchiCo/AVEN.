@@ -10,7 +10,8 @@ import test from 'node:test';
  */
 const BASELINE = 139;
 const root = new URL('../app/', import.meta.url).pathname;
-const skip = /i18n|error-reporting|global-error|auth-setup/;
+// The public website ((site)/) is English-only marketing copy for now, kept apart from the app's translated screens.
+const skip = /i18n|error-reporting|global-error|auth-setup|\(site\)/;
 
 function files(dir) { return readdirSync(dir).flatMap((name) => { const path = join(dir, name); return statSync(path).isDirectory() ? files(path) : /\.tsx$/.test(name) ? [path] : []; }); }
 export function hardcoded(source) {

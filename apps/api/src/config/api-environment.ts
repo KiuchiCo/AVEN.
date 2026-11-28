@@ -42,6 +42,8 @@ export type ApiEnvironment = {
   workflowAllowPrivateWebhooks: boolean;
   emailApiKey?: string;
   emailFrom?: string;
+  /** Where the public website's contact form delivers enquiries. Without it the form says it is not set up. */
+  contactInbox?: string;
   emailBaseUrl: string;
   webBaseUrl: string;
   billingPlanOverrides: PlanOverrides;
@@ -193,6 +195,8 @@ export function readApiEnvironment(source: EnvironmentSource = process.env): Api
   const emailFrom = source.EMAIL_FROM?.trim() || undefined;
   if (emailApiKey && !emailFrom) errors.push('EMAIL_FROM is required when EMAIL_API_KEY is set');
   if (emailFrom && !/^(?:[^<>\r\n]{1,100} <[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>|[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)$/.test(emailFrom)) errors.push('EMAIL_FROM must look like “AVEN <hello@example.com>” or hello@example.com');
+  const contactInbox = source.CONTACT_INBOX?.trim() || undefined;
+  if (contactInbox && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contactInbox)) errors.push('CONTACT_INBOX must be a plain email address such as hello@example.com');
   const emailBaseUrl = source.EMAIL_BASE_URL?.trim() || 'https://api.resend.com';
   try {
     const url = new URL(emailBaseUrl);
@@ -246,7 +250,7 @@ export function readApiEnvironment(source: EnvironmentSource = process.env): Api
   if (isProduction && (!clerkIssuer || (!clerkSecretKey && !clerkJwtKey))) errors.push('production requires CLERK_ISSUER and a Clerk verification key');
   if (errors.length) throw new Error(`Invalid API environment: ${errors.join('; ')}.`);
 
-  return { stripeManagedPayments, aiProvider: aiProvider === 'anthropic' ? 'anthropic' : 'gemini', apiPort, webOrigins, databaseUrl, clerkSecretKey, clerkJwtKey, clerkIssuer, isProduction, trustProxy, apns, rateLimitStore: rateLimitRaw === 'postgres' ? 'postgres' : 'memory', realtimeBus: realtimeRaw === 'postgres' ? 'postgres' : 'memory', monitoring: { errorTrackingDsn, errorTrackingEnvironment: source.ERROR_TRACKING_ENVIRONMENT?.trim() || source.NODE_ENV || 'production', release: source.APP_RELEASE?.trim() || undefined, metricsToken }, storageDriver: storageDriver === 's3' ? 's3' : 'local', s3, storageDir, maxUploadBytes, storageQuotaBytes, aiApiKey, push, webSearch, embeddings, aiModel, aiBaseUrl, aiMonthlyCredits, aiMaxOutputTokens, workflowAllowPrivateWebhooks, emailApiKey, emailFrom, emailBaseUrl, webBaseUrl: webOrigins[0] ?? 'http://localhost:3000', billingPlanOverrides: parsedOverrides.overrides, calendar, stripeSecretKey, stripeWebhookSecret, stripeBaseUrl, stripePrices };
+  return { stripeManagedPayments, aiProvider: aiProvider === 'anthropic' ? 'anthropic' : 'gemini', apiPort, webOrigins, databaseUrl, clerkSecretKey, clerkJwtKey, clerkIssuer, isProduction, trustProxy, apns, rateLimitStore: rateLimitRaw === 'postgres' ? 'postgres' : 'memory', realtimeBus: realtimeRaw === 'postgres' ? 'postgres' : 'memory', monitoring: { errorTrackingDsn, errorTrackingEnvironment: source.ERROR_TRACKING_ENVIRONMENT?.trim() || source.NODE_ENV || 'production', release: source.APP_RELEASE?.trim() || undefined, metricsToken }, storageDriver: storageDriver === 's3' ? 's3' : 'local', s3, storageDir, maxUploadBytes, storageQuotaBytes, aiApiKey, push, webSearch, embeddings, aiModel, aiBaseUrl, aiMonthlyCredits, aiMaxOutputTokens, workflowAllowPrivateWebhooks, emailApiKey, emailFrom, contactInbox, emailBaseUrl, webBaseUrl: webOrigins[0] ?? 'http://localhost:3000', billingPlanOverrides: parsedOverrides.overrides, calendar, stripeSecretKey, stripeWebhookSecret, stripeBaseUrl, stripePrices };
 }
 
 
@@ -256,6 +260,7 @@ export function integrationStatus(env: ApiEnvironment): { name: string; on: bool
     { name: 'AVEN Intelligence', on: Boolean(env.aiApiKey), needs: env.aiProvider === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'GOOGLE_AI_API_KEY' },
     { name: 'Web search', on: Boolean(env.webSearch), needs: 'TAVILY_API_KEY' },
     { name: 'Email', on: Boolean(env.emailApiKey) && !emailSenderWarning(env.emailFrom) && emailSenderKind(env.emailFrom) !== 'invalid', needs: Boolean(env.emailApiKey) && emailSenderKind(env.emailFrom) === 'free_mail' ? 'a sender on a domain verified with Resend (EMAIL_FROM is a free mailbox such as Gmail)' : 'EMAIL_API_KEY and a valid EMAIL_FROM' },
+    { name: 'Website contact form', on: Boolean(env.contactInbox && env.emailApiKey), needs: 'CONTACT_INBOX and working email (EMAIL_API_KEY, EMAIL_FROM)' },
     { name: 'Payments', on: Boolean(env.stripeSecretKey), needs: 'STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET' },
     { name: 'Browser push', on: Boolean(env.push), needs: 'VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT' },
     { name: 'iPhone and iPad push', on: Boolean(env.apns), needs: 'APNS_KEY_ID, APNS_TEAM_ID and APNS_PRIVATE_KEY' },

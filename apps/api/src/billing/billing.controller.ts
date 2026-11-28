@@ -6,6 +6,7 @@ import { CurrentIdentity } from '../auth/current-identity.decorator.js';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { readApiEnvironment } from '../config/api-environment.js';
 import { BillingService, type StripeEvent } from './billing.service.js';
+import { EntitlementsService } from './entitlements.service.js';
 import { PermissionsService } from './permissions.service.js';
 import { verifyStripeSignature } from './stripe.js';
 
@@ -38,5 +39,16 @@ export class BillingWebhookController {
     if (!request.rawBody || !verifyStripeSignature(request.rawBody, signature, stripeWebhookSecret)) throw new BadRequestException('The signature could not be verified.');
     const result = await this.billing.handleEvent(request.body as StripeEvent);
     return { received: true, ...result };
+  }
+}
+
+/** The price list for the public website: the same catalogue (with BILLING_PLAN_OVERRIDES) the app bills by, so the two never disagree. Public by design; it holds nothing private. */
+@Controller('plans')
+export class PublicPlansController {
+  constructor(private readonly entitlements: EntitlementsService) {}
+
+  @Get()
+  list() {
+    return { plans: Object.values(this.entitlements.catalog()).map(({ key, name, tagline, priceCents, currency, perSeat, selfServe, limits, perSeatLimits, features }) => ({ key, name, tagline, priceCents, currency, perSeat, selfServe, limits, perSeatLimits: perSeatLimits ?? null, features })) };
   }
 }

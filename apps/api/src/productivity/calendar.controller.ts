@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { CurrentIdentity } from '../auth/current-identity.decorator.js';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
@@ -10,8 +11,10 @@ export class CalendarController {
   constructor(private readonly productivity: ProductivityService) {}
 
   @Get()
-  list(@CurrentIdentity() identity: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string) {
-    return this.productivity.listCalendarEvents(identity, workspaceId);
+  async list(@CurrentIdentity() identity: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string, @Res({ passthrough: true }) response: Response) {
+    const { events, truncated } = await this.productivity.listCalendarEvents(identity, workspaceId);
+    response.setHeader('X-Row-Count', String(events.length)); if (truncated) response.setHeader('X-Truncated', 'true');
+    return events;
   }
 
   /** A cheap marker that changes whenever an event is added, edited or removed (by anyone, or by a calendar sync). The calendar page polls it to know when to reload the events. */

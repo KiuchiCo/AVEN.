@@ -149,6 +149,9 @@ model User {
   favourites            Favourite[]          @relation("FavouriteOwner")
   documentSharesCreated DocumentShare[]      @relation("DocumentShareCreator")
   channelMemberships    ChannelMember[]      @relation("ChannelParticipant")
+  decisionsCreated      Decision[]           @relation("DecisionCreator")
+  decisionsOwned        Decision[]           @relation("DecisionOwner")
+  decisionRevisions     DecisionRevision[]   @relation("DecisionRevisionActor")
 
   @@unique([identityIssuer, identitySubject])
   @@map("users")
@@ -208,6 +211,13 @@ model Workspace {
   calendarConnections CalendarConnection[]
   billingInvoices     BillingInvoice[]
   syncedBlocks        SyncedBlock[]
+  decisions           Decision[]
+  meetings            MeetingRecord[]
+  riskFeedback        ProjectRiskFeedback[]
+  captures            CaptureItem[]
+  clientSpaces        ClientSpace[]
+  aiPolicy            WorkspaceAiPolicy?
+  actionRecords       ActionRecord[]
 
   @@index([createdById])
   @@map("workspaces")
@@ -267,6 +277,7 @@ model Project {
   createdBy         User               @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
   owner             User?              @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   members           ProjectMember[]
+  clientSpaces      ClientSpace[]
   tasks             Task[]
   documents         Document[]
   knowledgeItems    KnowledgeItem[]    @relation("KnowledgeProject")
@@ -296,6 +307,9 @@ model Task {
   labels              String[]            @default([])
   startAt             DateTime?           @db.Timestamptz(3)
   dueAt               DateTime?           @db.Timestamptz(3)
+  /// Where the task came from (for example MEETING or CAPTURE) and the id of that record, so the source stays visible and auditable.
+  sourceType          String?             @db.VarChar(32)
+  sourceId            String?             @db.Uuid
   completedAt         DateTime?           @db.Timestamptz(3)
   recurrence          CalendarRecurrence?
   recurrenceInterval  Int                 @default(1)
@@ -500,6 +514,8 @@ model Document {
   docType           String?            @db.VarChar(32)
   title             String             @db.VarChar(200)
   content           String             @default("") @db.Text
+  /// The temporary id a device gave a document made offline, so a retried create returns the same document instead of a copy.
+  clientRef         String?            @db.VarChar(80)
   createdAt         DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime           @updatedAt @db.Timestamptz(3)
   workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -517,6 +533,7 @@ model Document {
   @@index([workspaceId, updatedAt])
   @@index([projectId])
   @@index([workspaceId, folderId])
+  @@unique([workspaceId, createdById, clientRef])
   @@map("documents")
 }
 
@@ -552,6 +569,12 @@ model KnowledgeItem {
   tags        String[]           @default([])
   isPinned    Boolean            @default(false)
   archivedAt  DateTime?          @db.Timestamptz(3)
+  /// Freshness: who looks after it, how often it should be checked, when it last was, and what replaced it.
+  stewardId       String?        @db.Uuid
+  reviewEveryDays Int?
+  reviewedAt      DateTime?      @db.Timestamptz(3)
+  reviewedById    String?        @db.Uuid
+  supersededById  String?        @db.Uuid
   createdAt   DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime           @updatedAt @db.Timestamptz(3)
   workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -1377,4 +1400,302 @@ model NativePushDevice {
 
   @@index([userId])
   @@map("native_push_devices")
+}
+
+/// A decision or commitment recorded as its own object, linked to the work it affects (Decision and commitment graph).
+enum DecisionKind {
+  DECISION
+  COMMITMENT
+}
+
+enum DecisionStatus {
+  PROPOSED
+  ACTIVE
+  SUPERSEDED
+  RETIRED
+}
+
+/// What a link means: the decision decides the target, depends on it, is implemented by it, supersedes it, or the target is evidence for it.
+enum DecisionRelation {
+  DECIDES
+  DEPENDS_ON
+  IMPLEMENTED_BY
+  SUPERSEDES
+  EVIDENCE_FOR
+}
+
+/// The canonical AVEN. objects a decision can link to. The link points at the original; nothing is copied.
+enum LinkedObjectType {
+  TASK
+  PROJECT
+  DOCUMENT
+  EVENT
+  DECISION
+}
+
+enum ImpactState {
+  OPEN
+  ACCEPTED
+  DISMISSED
+  DEFERRED
+}
+
+model Decision {
+  id             String             @id @default(uuid()) @db.Uuid
+  workspaceId    String             @db.Uuid
+  kind           DecisionKind       @default(DECISION)
+  title          String             @db.VarChar(200)
+  details        String             @default("")
+  rationale      String?
+  status         DecisionStatus     @default(ACTIVE)
+  ownerId        String?            @db.Uuid
+  decidedBy      String?            @db.VarChar(120)
+  decidedOn      DateTime?          @db.Date
+  reviewOn       DateTime?          @db.Date
+  /// Where it came from (for example a meeting, document or task): kind + id of the canonical object, and a readable label.
+  sourceType     String?            @db.VarChar(32)
+  sourceId       String?            @db.Uuid
+  sourceLabel    String?            @db.VarChar(200)
+  supersededById String?            @db.Uuid
+  createdById    String             @db.Uuid
+  createdAt      DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @db.Timestamptz(3)
+  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner          User?              @relation("DecisionOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdBy      User               @relation("DecisionCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  supersededBy   Decision?          @relation("DecisionSupersession", fields: [supersededById], references: [id], onDelete: SetNull)
+  supersedes     Decision[]         @relation("DecisionSupersession")
+  links          DecisionLink[]
+  revisions      DecisionRevision[]
+  impacts        DecisionImpact[]
+
+  @@index([workspaceId, status, updatedAt])
+  @@index([workspaceId, sourceType, sourceId])
+  @@map("decisions")
+}
+
+model DecisionLink {
+  id          String           @id @default(uuid()) @db.Uuid
+  workspaceId String           @db.Uuid
+  decisionId  String           @db.Uuid
+  targetType  LinkedObjectType
+  targetId    String           @db.Uuid
+  relation    DecisionRelation
+  note        String?          @db.VarChar(240)
+  createdById String           @db.Uuid
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  decision    Decision         @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@unique([decisionId, targetType, targetId, relation])
+  @@index([workspaceId, targetType, targetId])
+  @@map("decision_links")
+}
+
+/// One saved change to a decision: which fields changed, from what, to what, by whom.
+model DecisionRevision {
+  id          String         @id @default(uuid()) @db.Uuid
+  workspaceId String         @db.Uuid
+  decisionId  String         @db.Uuid
+  actorId     String         @db.Uuid
+  changes     Json
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  decision    Decision       @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  actor       User           @relation("DecisionRevisionActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([decisionId, createdAt])
+  @@map("decision_revisions")
+}
+
+/// Work that may need a look because a decision changed. Never changes the work itself; a person accepts, dismisses or defers it.
+model DecisionImpact {
+  id          String           @id @default(uuid()) @db.Uuid
+  workspaceId String           @db.Uuid
+  decisionId  String           @db.Uuid
+  revisionId  String?          @db.Uuid
+  targetType  LinkedObjectType
+  targetId    String           @db.Uuid
+  /// LINK: linked directly to this decision. INDIRECT: linked to a decision that depends on this one.
+  basis       String           @db.VarChar(16)
+  reason      String           @db.VarChar(400)
+  /// The change that raised it; a dismissed impact is not raised again for the same change.
+  fingerprint String           @db.VarChar(64)
+  state       ImpactState      @default(OPEN)
+  resolvedById String?         @db.Uuid
+  resolvedAt  DateTime?        @db.Timestamptz(3)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  decision    Decision         @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@unique([decisionId, targetType, targetId, fingerprint])
+  @@index([workspaceId, state])
+  @@map("decision_impacts")
+}
+
+/// A meeting's preparation and outcome. Notes or a transcript are only ever what a person typed or pasted (notesKind says which); nothing is recorded.
+model MeetingRecord {
+  id          String         @id @default(uuid()) @db.Uuid
+  workspaceId String         @db.Uuid
+  eventId     String?        @db.Uuid
+  projectId   String?        @db.Uuid
+  title       String         @db.VarChar(200)
+  occurredOn  DateTime?      @db.Date
+  /// The preparation items the person kept: [{ type, id, title, href, why }].
+  agenda      Json           @default("[]")
+  notes       String         @default("")
+  notesKind   String         @default("NOTES") @db.VarChar(16)
+  summary     String?
+  /// Proposed outcomes awaiting review (see meeting-rules.ts). Nothing becomes a task or decision until confirmed.
+  proposals   Json           @default("[]")
+  createdById String         @db.Uuid
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @db.Timestamptz(3)
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, updatedAt])
+  @@index([workspaceId, eventId])
+  @@map("meeting_records")
+}
+
+/// A person's response to one radar risk. A dismissed or understood risk comes back only when its evidence changes; a snoozed one after `until`.
+model ProjectRiskFeedback {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  riskKey     String    @db.VarChar(120)
+  state       String    @db.VarChar(16)
+  evidence    String    @db.VarChar(64)
+  until       DateTime? @db.Timestamptz(3)
+  userId      String    @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, riskKey])
+  @@index([workspaceId, projectId])
+  @@map("project_risk_feedback")
+}
+
+/// A request captured once (quick capture, intake form, or a client portal), with its classification and triage history. Routing creates or links the canonical work.
+model CaptureItem {
+  id             String    @id @default(uuid()) @db.Uuid
+  workspaceId    String    @db.Uuid
+  channel        String    @db.VarChar(16)
+  title          String    @db.VarChar(200)
+  content        String
+  projectId      String?   @db.Uuid
+  submitterId    String?   @db.Uuid
+  submitterName  String?   @db.VarChar(120)
+  submitterEmail String?   @db.VarChar(320)
+  /// The classifier's suggestion with its reasons and confidence. A suggestion only; nothing takes effect until a person routes the item.
+  suggestion     Json
+  status         String    @default("NEW") @db.VarChar(16)
+  assigneeId     String?   @db.Uuid
+  routedType     String?   @db.VarChar(16)
+  routedId       String?   @db.Uuid
+  history        Json      @default("[]")
+  idempotencyKey String?   @db.VarChar(64)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, status, createdAt])
+  @@index([workspaceId, projectId])
+  @@map("capture_items")
+}
+
+/// What AVEN Intelligence and automations may do in this workspace. Applying a change always needs a person's approval; these switches only narrow that further.
+model WorkspaceAiPolicy {
+  workspaceId       String    @id @db.Uuid
+  allowRead         Boolean   @default(true)
+  allowProposals    Boolean   @default(true)
+  allowWebhookSteps Boolean   @default(true)
+  allowAiSteps      Boolean   @default(true)
+  updatedById       String?   @db.Uuid
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("workspace_ai_policies")
+}
+
+/// One proposed change by AVEN Intelligence and what happened to it: who proposed and approved it, the exact before and after, and any undo.
+/// Holds only the changed fields, never credentials or whole documents.
+model ActionRecord {
+  id             String    @id @db.Uuid
+  workspaceId    String    @db.Uuid
+  source         String    @db.VarChar(16)
+  initiator      String    @db.VarChar(120)
+  proposedById   String    @db.Uuid
+  conversationId String?   @db.Uuid
+  tool           String    @db.VarChar(32)
+  summary        String    @db.VarChar(300)
+  targetType     String?   @db.VarChar(16)
+  targetId       String?   @db.Uuid
+  before         Json?
+  after          Json
+  status         String    @db.VarChar(16)
+  reversible     Boolean   @default(false)
+  decidedById    String?   @db.Uuid
+  decidedAt      DateTime? @db.Timestamptz(3)
+  appliedAt      DateTime? @db.Timestamptz(3)
+  undoneAt       DateTime? @db.Timestamptz(3)
+  error          String?   @db.VarChar(300)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status, createdAt])
+  @@index([workspaceId, proposedById])
+  @@map("action_records")
+}
+
+/// A project's external space for a client or partner: only the milestones, documents and files listed in its items are visible to its people,
+/// who are not workspace members at all. Revoking it (or one person) ends their access at once.
+model ClientSpace {
+  id          String              @id @default(uuid()) @db.Uuid
+  workspaceId String              @db.Uuid
+  projectId   String              @db.Uuid
+  name        String              @db.VarChar(120)
+  intro       String              @default("") @db.VarChar(2000)
+  createdById String              @db.Uuid
+  revokedAt   DateTime?           @db.Timestamptz(3)
+  createdAt   DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime            @updatedAt @db.Timestamptz(3)
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project     Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  items       ClientSpaceItem[]
+  people      ClientSpaceMember[]
+
+  @@index([workspaceId, projectId])
+  @@map("client_spaces")
+}
+
+model ClientSpaceItem {
+  id        String      @id @default(uuid()) @db.Uuid
+  spaceId   String      @db.Uuid
+  itemType  String      @db.VarChar(16)
+  itemId    String      @db.Uuid
+  addedById String      @db.Uuid
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  space     ClientSpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  @@unique([spaceId, itemType, itemId])
+  @@map("client_space_items")
+}
+
+/// One outside person invited to a client space. The token is stored only as a hash; the person is bound to it when they accept while signed in with the invited email.
+model ClientSpaceMember {
+  id          String      @id @default(uuid()) @db.Uuid
+  spaceId     String      @db.Uuid
+  email       String      @db.VarChar(320)
+  userId      String?     @db.Uuid
+  tokenHash   String      @unique @db.VarChar(64)
+  invitedById String      @db.Uuid
+  expiresAt   DateTime    @db.Timestamptz(3)
+  acceptedAt  DateTime?   @db.Timestamptz(3)
+  revokedAt   DateTime?   @db.Timestamptz(3)
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  space       ClientSpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  @@index([spaceId])
+  @@index([userId])
+  @@map("client_space_members")
 }

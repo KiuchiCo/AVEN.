@@ -13,6 +13,8 @@ const publicRoutes = new Map([
   ['GET /api/v1/shared/documents/:token', 'a document share link: the secret in the address is the credential, and it is read-only for one document'],
   ['GET /api/v1/shared/documents/:token/images/:fileId', 'an image used by a shared document, served only if that document’s own image blocks use it'],
   ['GET /api/v1/shared/documents/:token/export', 'a PDF or Word copy of a shared document, only when the owner of that link allowed downloads; the secret in the address is the credential'],
+  ['GET /api/v1/plans', 'the public price list for the website; the same catalogue the app bills by, nothing private'],
+  ['POST /api/v1/contact', 'the public website contact form: strictly rate limited, validated, keeps nothing and only writes to CONTACT_INBOX'],
   ['GET /api/v1/invitations/:token', 'shows the invited person which workspace invited them; the unguessable token is the credential'],
 ]);
 

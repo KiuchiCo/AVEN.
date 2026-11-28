@@ -17,7 +17,8 @@ const adminUrl = process.env.E2E_ADMIN_DATABASE_URL ?? process.env.DATABASE_URL 
 if (!adminUrl) { console.error('Set DATABASE_URL (or E2E_ADMIN_DATABASE_URL) to a PostgreSQL server the tests may create a database on.'); process.exit(2); }
 const e2eName = `aven_e2e_${randomBytes(3).toString('hex')}`;
 const e2eUrl = (() => { const url = new URL(adminUrl); url.pathname = `/${e2eName}`; url.search = ''; return url.toString(); })();
-const ports = { api: 4100, web: 3100 };
+// Overridable when another program already uses one of these ports.
+const ports = { api: Number(process.env.E2E_API_PORT ?? 4100), web: Number(process.env.E2E_WEB_PORT ?? 3100) };
 if (!existsSync(`${apiDir}/dist/main.js`)) { console.log('Building the API first…'); if (spawnSync('npm', ['run', 'build'], { cwd: apiDir, stdio: 'inherit' }).status !== 0) process.exit(2); }
 
 const admin = new Client({ connectionString: adminUrl }); await admin.connect();
@@ -53,7 +54,7 @@ try {
   // backend API and deleted afterwards (finally, below). Never with a production key; never with a password: the tests sign in with one-time tickets.
   if (!process.env.E2E_CLERK_USER_EMAIL && (env.CLERK_SECRET_KEY ?? '').startsWith('sk_test_') && process.env.E2E_NO_TEST_USER !== '1') {
     const email = `aven-e2e-${randomBytes(4).toString('hex')}+clerk_test@example.com`;
-    const created = await fetch('https://api.clerk.com/v1/users', { method: 'POST', headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ email_address: [email], first_name: 'AVEN', last_name: 'E2E', skip_password_requirement: true }) });
+    const created = await fetch('https://api.clerk.com/v1/users', { method: 'POST', headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ email_address: [email], first_name: process.env.E2E_CAPTURE === '1' ? 'Mayu' : 'AVEN', last_name: process.env.E2E_CAPTURE === '1' ? 'Tanaka' : 'E2E', skip_password_requirement: true }) });
     if (created.ok) { clerkUserId = (await created.json()).id; process.env.E2E_CLERK_USER_EMAIL = email; console.log('Signed-in tests use a throwaway Clerk test user (deleted afterwards).'); }
     else console.log(`Could not create a Clerk test user (HTTP ${created.status}): signed-in tests will be skipped.`);
   }

@@ -15,7 +15,7 @@ const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 const actionLabels: Record<string, Key> = { create_task: 'as.proposedTask', update_task: 'as.proposedChange', create_document: 'as.proposedDocument', create_event: 'as.proposedEvent' };
 const confirmLabels: Record<string, Key> = { create_task: 'as.createTask', update_task: 'as.applyChange', create_document: 'as.createDocument', create_event: 'as.addToCalendar' };
 
-type Source = { type: string; id: string; title: string; href: string };
+type Source = { type: string; id: string; title: string; href: string; note?: string };
 type Action = { id: string; tool: string; summary?: string; details?: string[]; input: { title?: string }; status: 'pending' | 'confirmed' | 'declined' | 'failed'; result?: { id: string; title: string; href: string }; error?: string };
 type ChatMessage = { id: string; role: 'user' | 'assistant'; text: string; citations: Source[]; actions: Action[] };
 type Conversation = { id: string; title: string; agentKey: string };
@@ -165,7 +165,7 @@ export function AssistantChat() {
             {message.text ? <p>{message.text}</p> : message.role === 'assistant' && busy && !message.actions.length ? <p className="assistant__working">{working || t('as.thinking')}</p> : null}
             {message.citations.length > 0 && <div className="assistant__sources"><span>{t('as.sources')}</span>{message.citations.map((source) => source.type === 'web' && /^https?:\/\//i.test(source.href)
               ? <a key={`${source.type}-${source.id}`} href={source.href} target="_blank" rel="noopener noreferrer">{source.title}</a>
-              : <Link key={`${source.type}-${source.id}`} href={source.href}>{source.title}</Link>)}</div>}
+              : <Link key={`${source.type}-${source.id}`} href={source.href} className={source.note ? 'assistant__source--noted' : undefined}>{source.title}{source.note ? <small>{source.note}</small> : null}</Link>)}</div>}
             {message.actions.map((action) => <div key={action.id} className={`assistant__action assistant__action--${action.status}`}>
               <strong>{t(actionLabels[action.tool] ?? 'as.proposedChange')}</strong><p>{action.summary ?? action.input.title}</p>
               <small>{(action.details ?? []).join(' · ') || t('as.nothingChanges')}</small>

@@ -194,6 +194,16 @@ export class FilesService {
     return { stream: stored.stream, headers: { ...downloadHeaders(file.name, target.mimeType, query.inline === '1'), 'Content-Length': String(stored.size) } };
   }
 
+  /** The current contents of a file for a client space. The caller has already checked that the space shares this file; no member check here. */
+  async openShared(workspaceId: string, fileId: string) {
+    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, deletedAt: null }, select: { name: true, mimeType: true, storageKey: true } });
+    if (!file) throw new NotFoundException('File not found.');
+    let stored;
+    try { stored = await this.storage.get(file.storageKey); }
+    catch { throw new NotFoundException('The file contents are missing from storage.'); }
+    return { stream: stored.stream, headers: { ...downloadHeaders(file.name, file.mimeType, false), 'Content-Length': String(stored.size) } };
+  }
+
   /** Reads a stored text file and saves its text as a Knowledge entry, so it can be searched, linked and cited like any other. */
   async addToKnowledge(identity: AuthenticatedIdentity, workspaceId: string, fileId: string, input: unknown) {
     const userId = await this.member(identity, workspaceId, true);

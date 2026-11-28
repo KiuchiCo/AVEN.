@@ -34,6 +34,8 @@ const config: CapacitorConfig = {
   // Only the app's own address and Clerk's hosted sign-in pages open inside the app; every other link opens in Safari. The server address
   // is the bare origin: Capacitor treats an address as "inside the app" only when it starts with it, and signing in leaves /workspace.
   server: { url: origin, allowNavigation: [new URL(origin).hostname, '*.clerk.accounts.dev', '*.clerk.com', '*.clerk.services'], cleartext, errorPath: 'offline.html' },
+  // Lets the website send the app straight to /workspace instead of showing the marketing home page (see apps/web/proxy.ts).
+  appendUserAgent: 'AVEN-iOS',
   ios: { contentInset: 'always', backgroundColor: '#F8F6F1', scheme: 'AVEN', limitsNavigationsToAppBoundDomains: false },
   // Visible to the native layer (and the web app) so each knows which environment it is in.
   plugins: { AvenNative: { environment } },

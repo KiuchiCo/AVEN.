@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { durationMinutes, moveToDate, moveToHour, pixelsToMinutes, resizeBy } from '../app/workspace/calendar-moves.ts';
+import { durationMinutes, moveToDate, moveToHour, pixelsToMinutes, resizeBy, startOfWeek } from '../app/workspace/calendar-moves.ts';
 
 // Wall-clock helpers in the test process's own time zone, like the browser.
 const local = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
@@ -43,4 +43,12 @@ test('wall-clock times survive a daylight-saving change (Sydney, April and Octob
   assert.equal(clock(after.startsAt), '2026-04-06 09:00'); assert.equal(clock(after.endsAt), '2026-04-06 10:00');
   const spring = moveToDate({ startsAt: local(2026, 10, 3, 9, 0), endsAt: local(2026, 10, 3, 10, 0) }, '2026-10-05');
   assert.equal(clock(spring.startsAt), '2026-10-05 09:00'); assert.equal(clock(spring.endsAt), '2026-10-05 10:00');
+});
+
+test('a week starts at midnight on Monday, so early Monday events are inside it', () => {
+  const start = startOfWeek(new Date(2026, 10, 29, 12, 0)); // Sunday noon
+  assert.equal(clock(start.toISOString()), '2026-11-23 00:00');
+  assert.ok(new Date(local(2026, 11, 23, 9, 0)) >= start, 'Monday 9:00 is in the week');
+  assert.equal(clock(startOfWeek(new Date(2026, 10, 23, 0, 0)).toISOString()), '2026-11-23 00:00', 'Monday itself');
+  assert.equal(clock(startOfWeek(new Date(2027, 0, 1, 18, 0)).toISOString()), '2026-12-28 00:00', 'across a year boundary');
 });

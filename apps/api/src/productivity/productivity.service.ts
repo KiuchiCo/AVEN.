@@ -1033,6 +1033,12 @@ export class ProductivityService {
     const folderId = optionalUuid(body.folderId, 'Folder');
     if (folderId && !await this.prisma.documentFolder.findFirst({ where: { id: folderId, workspaceId }, select: { id: true } })) throw new NotFoundException('Folder not found in this workspace.');
     const docType = body.docType == null ? null : enumField(body.docType, documentTypes, 'Document type');
+    const clientRef = body.clientRef == null ? null : typeof body.clientRef === 'string' && /^local-[\w-]{8,64}$/.test(body.clientRef) ? body.clientRef : invalidText('clientRef must be the temporary id of an offline document.');
+    const include = { project: { select: { id: true, name: true } }, createdBy: { select: { id: true, displayName: true } } } as const;
+    // A device retrying the create of a document it made offline gets the document the first attempt made, never a second copy.
+    const earlier = () => clientRef ? this.prisma.document.findFirst({ where: { workspaceId, clientRef, createdById: actorId }, include }) : null;
+    const existing = await earlier();
+    if (existing) return existing;
     const document = await this.prisma.document.create({
       data: {
         workspaceId,
@@ -1042,9 +1048,15 @@ export class ProductivityService {
         createdById: actorId,
         title: textField(body.title, 'Document title', 200),
         content: typeof body.content === 'string' && body.content.length <= 100000 ? body.content : invalidText('Document content must be 100,000 characters or fewer.'),
+        clientRef,
       },
-      include: { project: { select: { id: true, name: true } }, createdBy: { select: { id: true, displayName: true } } },
+      include,
+    }).catch(async (error: unknown) => {
+      // Two retries arriving together: the unique key lets one through; the other returns what it made.
+      if ((error as { code?: string }).code === 'P2002' && clientRef) { const made = await earlier(); if (made) return { ...made, replayed: true as const }; }
+      throw error;
     });
+    if ('replayed' in document) { const { replayed: _replayed, ...made } = document; return made; }
     await this.recordActivity(workspaceId, actorId, 'DOCUMENT', document.id, `created document “${document.title}”`);
     return document;
   }
@@ -1213,14 +1225,19 @@ export class ProductivityService {
     return { revision: `${_count._all}-${_max.updatedAt?.getTime() ?? 0}` };
   }
 
+  /** Most events one list request returns. Above it the newest are kept (so upcoming events are never the ones cut) and the answer says it was cut. */
+  static readonly eventListLimit = 10_000;
+
   async listCalendarEvents(identity: AuthenticatedIdentity, workspaceId: string) {
     const userId = await this.requireMembership(identity, workspaceId);
-    const [events, hidden] = await Promise.all([this.prisma.calendarEvent.findMany({
+    const [newestFirst, hidden] = await Promise.all([this.prisma.calendarEvent.findMany({
       where: { workspaceId },
-      orderBy: { startsAt: 'asc' },
+      orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+      take: ProductivityService.eventListLimit + 1,
       include: { task: { select: { id: true, title: true } }, project: { select: { id: true, name: true } } },
     }), hiddenLinksFor(this.prisma, workspaceId, userId)]);
-    return events.map((event) => unlinkHidden(event, hidden));
+    const events = newestFirst.slice(0, ProductivityService.eventListLimit).reverse().map((event) => unlinkHidden(event, hidden));
+    return { events, truncated: newestFirst.length > ProductivityService.eventListLimit };
   }
 
   async searchWorkspace(identity: AuthenticatedIdentity, workspaceId: string, rawQuery: unknown) {
@@ -1231,7 +1248,7 @@ export class ProductivityService {
     const query = rawQuery.trim();
     const needle = query.toLocaleLowerCase();
     const contains = { contains: query, mode: 'insensitive' as const };
-    const [projects, tasks, documents, databases, records, knowledge, events] = await Promise.all([
+    const [projects, tasks, documents, databases, records, knowledge, events, decisions] = await Promise.all([
       this.prisma.project.findMany({ where: { workspaceId, AND: [visibleProjectWhere(seer)], OR: [{ name: contains }, { description: contains }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, name: true, description: true, updatedAt: true } }),
       this.prisma.task.findMany({ where: { workspaceId, AND: [visibleTaskWhere(seer)], OR: [{ title: contains }, { description: contains }, { labels: { has: query.toLocaleLowerCase() } }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, description: true, labels: true, updatedAt: true, project: { select: { name: true } } } }),
       this.prisma.document.findMany({ where: { workspaceId, OR: [{ title: contains }, { content: contains }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, content: true, updatedAt: true } }),
@@ -1239,6 +1256,7 @@ export class ProductivityService {
       this.searchDatabaseRecords(workspaceId, needle),
       this.prisma.knowledgeItem.findMany({ where: { workspaceId, archivedAt: null, OR: [{ title: contains }, { content: contains }, { tags: { has: query.toLocaleLowerCase() } }] }, orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }], take: 12, select: { id: true, title: true, content: true, tags: true, updatedAt: true } }),
       this.prisma.calendarEvent.findMany({ where: { workspaceId, OR: [{ title: contains }, { description: contains }, { location: contains }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, description: true, location: true, startsAt: true, updatedAt: true } }),
+      this.prisma.decision.findMany({ where: { workspaceId, OR: [{ title: contains }, { details: contains }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, details: true, status: true, kind: true, updatedAt: true } }),
     ]);
     const results = [
       ...projects.map((item) => ({ id: item.id, type: 'Project', title: item.name, detail: item.description ?? 'Project', href: '/workspace/projects', updatedAt: item.updatedAt })),
@@ -1250,6 +1268,7 @@ export class ProductivityService {
       ...databases.map((item) => ({ id: item.id, type: 'Database', title: item.name, detail: item.description ?? 'Workspace database', href: '/workspace/databases', updatedAt: item.updatedAt })),
       ...records.map((item) => ({ id: item.id, type: 'Record', title: recordTitle(item.values), detail: item.database.name, href: '/workspace/databases', updatedAt: item.updatedAt })),
       ...knowledge.map((item) => ({ id: item.id, type: 'Knowledge', title: item.title, detail: item.content.toLocaleLowerCase().includes(needle) ? excerpt(item.content, needle) : item.tags.join(' · ') || 'Workspace reference', href: '/workspace/knowledge', updatedAt: item.updatedAt })),
+      ...decisions.map((item) => ({ id: item.id, type: item.kind === 'COMMITMENT' ? 'Commitment' : 'Decision', title: item.title, detail: `${item.status.charAt(0)}${item.status.slice(1).toLowerCase()}${item.details ? ` · ${excerpt(item.details, needle)}` : ''}`, href: `/workspace/decisions/${item.id}`, updatedAt: item.updatedAt })),
       ...events.map((item) => ({ id: item.id, type: 'Event', title: item.title, detail: item.description ?? item.location ?? `Scheduled ${item.startsAt.toLocaleString()}`, href: '/workspace/calendar', updatedAt: item.updatedAt })),
     ].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()).slice(0, 40);
     return { query, results };

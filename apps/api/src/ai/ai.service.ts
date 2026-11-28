@@ -6,9 +6,11 @@ import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { ApprovalsService } from '../approvals/approvals.service.js';
+import { FreshnessService } from '../freshness/freshness.service.js';
 import { IntelligenceService } from '../productivity/intelligence.service.js';
 import { ProductivityService } from '../productivity/productivity.service.js';
-import { parseWritingRequest, writingPrompt, allTools, checkToolInput, citedSources, clip, creditsFor, describeAction, documentText, estimateTokens, isWriteTool, monthWindow, parseDecision, parseUserMessage, systemPrompt, toDocumentContent, windowHistory, type SourceRef, type StoredTurn } from './ai-rules.js';
+import { applyEdits, parseWritingRequest, writingPrompt, allTools, checkToolInput, citedSources, clip, creditsFor, describeAction, documentText, estimateTokens, isWriteTool, monthWindow, parseDecision, parseUserMessage, systemPrompt, toDocumentContent, windowHistory, type SourceRef, type StoredTurn } from './ai-rules.js';
 import { agentSection, generalAgent, systemAgents, type AgentDefinition } from './agents.js';
 import { LlmError, type LlmBlock, type LlmMessage } from './llm.js';
 import { AI_SETTINGS, LLM_PROVIDER, WEB_SEARCH, type AiSettings, type OptionalProvider, type OptionalWebSearch } from './tokens.js';
@@ -38,6 +40,8 @@ export class AiService {
     @Inject(WEB_SEARCH) private readonly web: OptionalWebSearch,
     @Inject(AI_SETTINGS) private readonly settings: AiSettings,
     private readonly entitlements: EntitlementsService,
+    private readonly approvals: ApprovalsService,
+    private readonly freshness: FreshnessService,
   ) {}
 
   // ---- status, usage ---------------------------------------------------------------------------------------
@@ -162,7 +166,9 @@ export class AiService {
     const provider = this.provider!;
     const workspace = await this.prisma.workspace.findUnique({ where: { id: context.workspaceId }, select: { name: true } });
     const system = systemPrompt(workspace?.name ?? 'workspace', new Date(), Boolean(this.web)) + agentSection(context.agent);
-    const tools = allToolsFor(context.agent.tools, context.canWrite).filter((tool) => tool.name !== 'search_web' || this.web);
+    const policy = await this.approvals.policyFor(context.workspaceId);
+    // The workspace policy narrows the tools the model is even offered; runTool checks again in case it asks for one anyway.
+    const tools = allToolsFor(context.agent.tools, context.canWrite && policy.allowProposals).filter((tool) => (tool.name !== 'search_web' || this.web) && (policy.allowRead || isWriteTool(tool.name)));
     const candidates: SourceRef[] = [];
     const actions: PendingAction[] = [];
     let creditsUsed = 0;
@@ -238,7 +244,7 @@ export class AiService {
 
   // ---- tools -----------------------------------------------------------------------------------------------
 
-  private async runTool(context: { identity: AuthenticatedIdentity; workspaceId: string; userId: string; canWrite: boolean; agent: AgentDefinition }, call: { id: string; name: string; input: Record<string, unknown> }, candidates: SourceRef[], actions: PendingAction[], emit: (event: AiEvent) => void): Promise<LlmBlock> {
+  private async runTool(context: { identity: AuthenticatedIdentity; workspaceId: string; userId: string; conversationId: string; canWrite: boolean; agent: AgentDefinition }, call: { id: string; name: string; input: Record<string, unknown> }, candidates: SourceRef[], actions: PendingAction[], emit: (event: AiEvent) => void): Promise<LlmBlock> {
     const answer = (content: string, isError = false): LlmBlock => ({ type: 'tool_result', tool_use_id: call.id, content: clip(content), ...(isError ? { is_error: true } : {}) });
     if (!context.agent.tools.includes(call.name)) return answer(`The ${context.agent.name} role does not have the ${call.name} tool.`, true);
     const checked = checkToolInput(call.name, call.input);
@@ -247,6 +253,7 @@ export class AiService {
     try {
       if (isWriteTool(call.name)) {
         if (!context.canWrite) return answer('This member has read-only access, so nothing can be changed.', true);
+        if (!(await this.approvals.policyFor(context.workspaceId)).allowProposals) return answer('This workspace’s AI policy does not allow proposing changes.', true);
         let taskTitle: string | undefined;
         if (call.name === 'update_task') {
           const task = await this.prisma.task.findFirst({ where: { id: input.taskId as string, workspaceId: context.workspaceId, ...visibleTaskWhere(await viewerOf(this.prisma, context.workspaceId, context.userId)) }, select: { title: true } });
@@ -254,9 +261,11 @@ export class AiService {
           taskTitle = task.title;
         }
         const action: PendingAction = { id: randomUUID(), tool: call.name, ...describeAction(call.name, input, taskTitle), input, status: 'pending' };
+        await this.approvals.recordProposal({ id: action.id, workspaceId: context.workspaceId, initiator: context.agent.name, proposedById: context.userId, conversationId: context.conversationId, tool: call.name, summary: action.summary ?? call.name, toolInput: input });
         actions.push(action); emit({ type: 'action', action });
         return answer('Proposed. Nothing has changed yet: the user must review and confirm it in the app.');
       }
+      if (!(await this.approvals.policyFor(context.workspaceId)).allowRead) return answer('This workspace’s AI policy does not allow reading workspace content.', true);
       const { text, sources } = await this.readTool(context, call.name, input);
       candidates.push(...sources);
       return answer(text);
@@ -276,7 +285,9 @@ export class AiService {
       }
       case 'search_workspace': {
         const found = (await this.productivity.searchWorkspace(identity, workspaceId, input.query)).results.slice(0, 15);
-        return { text: JSON.stringify(found.map((item) => ({ type: item.type, id: item.id, title: item.title, detail: String(item.detail).slice(0, 240) }))), sources: found.map((item) => ({ type: sourceType(item.type), id: item.id, title: item.title, href: sourceHref(item.type, item.id) })) };
+        // Knowledge items carry how current they are, so the answer can say when a source may be out of date.
+        const notes = await this.freshness.notesFor(workspaceId, found.filter((item) => item.type === 'Knowledge').map((item) => item.id));
+        return { text: JSON.stringify(found.map((item) => ({ type: item.type, id: item.id, title: item.title, detail: String(item.detail).slice(0, 240), ...(notes.has(item.id) ? { freshness: notes.get(item.id) } : {}) }))), sources: found.map((item) => ({ type: sourceType(item.type), id: item.id, title: item.title, href: sourceHref(item.type, item.id), ...(notes.has(item.id) ? { note: notes.get(item.id) } : {}) })) };
       }
       case 'list_tasks': {
         const seer = await viewerOf(this.prisma, workspaceId, userId);
@@ -310,16 +321,24 @@ export class AiService {
     const decision = parseDecision(body);
     const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId, decision === 'confirm');
     await this.own(userId, workspaceId, conversationId);
+    // Re-checked at approval time, not only when proposed: the policy may have changed, or the task may have been edited since.
+    if (decision === 'confirm') await this.approvals.checkBeforeApply(workspaceId, actionId);
     const claimed = await this.updateAction(conversationId, actionId, (action) => {
       if (action.status !== 'pending') throw new ConflictException('This proposal has already been handled.');
-      return { ...action, status: decision === 'confirm' ? 'confirmed' : 'declined' };
+      const edited = decision === 'confirm' ? applyEdits(action.tool, action.input, body) : { ok: true as const, value: action.input };
+      if (!edited.ok) throw new BadRequestException(edited.error);
+      return { ...action, input: edited.value, status: decision === 'confirm' ? 'confirmed' : 'declined' };
     });
-    if (decision === 'decline') return claimed;
+    if (decision === 'decline') { await this.approvals.recordOutcome(workspaceId, actionId, { status: 'REJECTED', decidedById: userId, tool: claimed.tool }); return claimed; }
+    if (claimed.tool === 'update_task') { const { taskId: _taskId, ...changes } = claimed.input; await this.approvals.updateAfter(workspaceId, actionId, changes); }
+    else await this.approvals.updateAfter(workspaceId, actionId, claimed.input);
     try {
       const result = await this.execute(identity, workspaceId, claimed);
+      await this.approvals.recordOutcome(workspaceId, actionId, { status: 'APPLIED', decidedById: userId, result, tool: claimed.tool });
       return await this.updateAction(conversationId, actionId, (action) => ({ ...action, result }));
     } catch (error) {
-      const message = error instanceof HttpException ? error.message : 'The task could not be created.';
+      const message = error instanceof HttpException ? error.message : 'The change could not be made.';
+      await this.approvals.recordOutcome(workspaceId, actionId, { status: 'FAILED', decidedById: userId, error: message, tool: claimed.tool });
       return await this.updateAction(conversationId, actionId, (action) => ({ ...action, status: 'failed', error: message }));
     }
   }

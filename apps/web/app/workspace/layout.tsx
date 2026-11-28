@@ -14,6 +14,9 @@ export interface WorkspaceSession {
 
 export const dynamic = 'force-dynamic';
 
+/** The signed-in app is never indexed by search engines. */
+export const metadata = { robots: { index: false, follow: false } };
+
 export default async function WorkspaceLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
     return <AuthSetupNotice />;

@@ -26,6 +26,7 @@ export function TaskLabels({ labels, taskTitle, disabled = false, onSave, compac
     if (!invalid) onSave?.([...new Set(normalized)]);
   }
 
+  if (!labels.length && !onSave) return null; // a read-only list of tasks has nothing to say about labels a task does not have
   return (
     <div className={`task-labels${compact ? ' task-labels--compact' : ''}`}>
       <div className="task-labels__items" aria-label={taskTitle ? `Labels for ${taskTitle}` : 'Task labels'}>
