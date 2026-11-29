@@ -3514,7 +3514,7 @@ export const de: Dictionary = {
   'ap.policy': "KI-Richtlinie für diesen Workspace",
   'ap.policyAdmins': "Nur Inhaber und Administratoren können das ändern.",
   'ap.p.allowRead': "Workspace-Inhalte lesen",
-  'ap.p.allowReadHint': "Suche, Aufgaben, Projekte und Dokumente, die du ohnehin sehen kannst.",
+  'ap.p.allowReadHint': "Suche, Aufgaben, Projekte und Dokumente, die du ohnehin sehen kannst, sowie Text aus dem Schreibassistenten und Meeting-Notizen.",
   'ap.p.allowProposals': "Änderungen vorschlagen",
   'ap.p.allowProposalsHint': "Aufgaben, Termine und Dokumente, jeweils mit Freigabe.",
   'ap.p.allowWebhookSteps': "Webhook-Schritte in Automationen",

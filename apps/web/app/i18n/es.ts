@@ -3514,7 +3514,7 @@ export const es: Dictionary = {
   'ap.policy': "Política de IA de este espacio",
   'ap.policyAdmins': "Solo los propietarios y administradores pueden cambiarlas.",
   'ap.p.allowRead': "Leer el contenido del espacio",
-  'ap.p.allowReadHint': "Búsqueda, tareas, proyectos y documentos que ya puedes ver.",
+  'ap.p.allowReadHint': "Búsqueda, tareas, proyectos y documentos que ya puedes ver, además del texto del asistente de escritura y las notas de reuniones.",
   'ap.p.allowProposals': "Proponer cambios",
   'ap.p.allowProposalsHint': "Tareas, eventos y documentos, cada uno con aprobación.",
   'ap.p.allowWebhookSteps': "Pasos de webhook en automatizaciones",

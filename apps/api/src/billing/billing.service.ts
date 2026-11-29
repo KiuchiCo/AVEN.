@@ -13,7 +13,7 @@ export const STRIPE = Symbol('STRIPE');
 export type OptionalStripe = StripeClient | null;
 
 type StripeObject = Record<string, any>;
-export type StripeEvent = { id: string; type: string; data: { object: StripeObject } };
+export type StripeEvent = { id: string; type: string; created?: number; data: { object: StripeObject } };
 
 const unix = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? new Date(value * 1000) : null);
 const knownStatus = (status: unknown) => (typeof status === 'string' ? status.toUpperCase().replace(/-/g, '_').slice(0, 20) : 'INCOMPLETE');
@@ -163,6 +163,10 @@ export class BillingService {
   private async apply(transaction: Prisma.TransactionClient, event: StripeEvent): Promise<string | null> {
     const object = event.data.object;
     const customer = typeof object.customer === 'string' ? object.customer : null;
+    const eventAt = unix(event.created);
+    // A late, older event (for example an "updated: active" retried after "deleted") must not bring back a state that a newer event replaced.
+    const stale = (existing: { providerEventAt: Date | null } | null) => Boolean(eventAt && existing?.providerEventAt && eventAt < existing.providerEventAt);
+    const stamp = eventAt ? { providerEventAt: eventAt } : {};
     switch (event.type) {
       case 'checkout.session.completed': {
         if (object.mode !== 'subscription') return null;
@@ -170,8 +174,9 @@ export class BillingService {
         const planKey = typeof object.metadata?.plan === 'string' && planKeys.includes(object.metadata.plan) ? object.metadata.plan : null;
         const existing = await transaction.subscription.findUnique({ where: { workspaceId } });
         if (existing?.providerCustomerId && customer && existing.providerCustomerId !== customer) return null;
+        if (stale(existing)) return null;
         const paid = object.payment_status === 'paid' || object.payment_status === 'no_payment_required';
-        const data = { provider: 'stripe', providerCustomerId: customer, providerSubscriptionId: typeof object.subscription === 'string' ? object.subscription : null, ...(planKey ? { planKey } : {}) };
+        const data = { provider: 'stripe', providerCustomerId: customer, providerSubscriptionId: typeof object.subscription === 'string' ? object.subscription : null, ...(planKey ? { planKey } : {}), ...stamp };
         await transaction.subscription.upsert({ where: { workspaceId }, create: { workspaceId, planKey: planKey ?? 'FREE', status: paid && planKey ? 'ACTIVE' : 'INCOMPLETE', seats: 1, ...data }, update: { ...data, ...(paid && planKey ? { status: 'ACTIVE' } : {}) } });
         return workspaceId;
       }
@@ -179,13 +184,14 @@ export class BillingService {
         const workspaceId = await this.workspaceFor(transaction, object); if (!workspaceId) return null;
         const existing = await transaction.subscription.findUnique({ where: { workspaceId } });
         if (existing?.providerCustomerId && customer && existing.providerCustomerId !== customer) return null;
+        if (stale(existing)) return null;
         const item = object.items?.data?.[0];
         const planKey = this.planFromPrice(item?.price?.id) ?? (planKeys.includes(object.metadata?.plan) ? object.metadata.plan as PlanKey : null) ?? (existing?.planKey as PlanKey | undefined) ?? null;
         if (!planKey) return null;
         const deleted = event.type === 'customer.subscription.deleted';
         const quantity = Number.isInteger(item?.quantity) && item.quantity > 0 ? item.quantity : 1;
         const data = { planKey, status: deleted ? 'CANCELED' : knownStatus(object.status), seats: quantity, currentPeriodEnd: unix(object.current_period_end ?? item?.current_period_end), cancelAtPeriodEnd: !deleted && object.cancel_at_period_end === true, provider: 'stripe', providerCustomerId: customer ?? existing?.providerCustomerId ?? null, providerSubscriptionId: typeof object.id === 'string' ? object.id : existing?.providerSubscriptionId ?? null };
-        await transaction.subscription.upsert({ where: { workspaceId }, create: { workspaceId, ...data }, update: data });
+        await transaction.subscription.upsert({ where: { workspaceId }, create: { workspaceId, ...data, ...stamp }, update: { ...data, ...stamp } });
         return workspaceId;
       }
       case 'invoice.paid': case 'invoice.payment_failed': case 'invoice.finalized': case 'invoice.updated': case 'invoice.voided': {

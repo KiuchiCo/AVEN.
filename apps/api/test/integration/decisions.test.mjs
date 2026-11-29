@@ -70,4 +70,10 @@ describe('decision and commitment graph', { skip }, () => {
     const search = (await t.call('member', 'GET', `${ws}/search?q=31st`)).body;
     assert.ok(search.results.some((result) => result.type === 'Decision' && result.href === `/workspace/decisions/${replacement.body.id}`), 'decisions are found by workspace search');
   });
+  test('filtering decisions by a team-only target you are outside confirms nothing; a bad filter is a 400', async () => {
+    await t.call('owner', 'POST', `${ws}/decisions`, { title: 'Team-only call', links: [{ targetType: 'TASK', targetId: hiddenTask.id, relation: 'DECIDES' }] });
+    assert.equal((await t.call('owner', 'GET', `${ws}/decisions?targetType=TASK&targetId=${hiddenTask.id}`)).body.length, 1);
+    assert.deepEqual((await t.call('member', 'GET', `${ws}/decisions?targetType=TASK&targetId=${hiddenTask.id}`)).body, [], 'filtering by a team-only task confirms nothing');
+    assert.equal((await t.call('member', 'GET', `${ws}/decisions?targetType=BOGUS&targetId=${task.id}`)).status, 400, 'a bad filter is a 400, not a server error');
+  });
 });

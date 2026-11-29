@@ -1054,6 +1054,8 @@ model Subscription {
   providerCustomerId     String?   @db.VarChar(100)
   providerSubscriptionId String?   @unique @db.VarChar(100)
   limitsOverride         Json?     @db.JsonB
+  /// When the provider created the newest event applied here. Stripe may deliver events late and out of order; an older one never overwrites a newer state.
+  providerEventAt        DateTime? @db.Timestamptz(3)
   createdAt              DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt              DateTime  @updatedAt @db.Timestamptz(3)
   workspace              Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)

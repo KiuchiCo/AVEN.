@@ -3513,7 +3513,7 @@ export const en = {
   'ap.policy': "AI policy for this workspace",
   'ap.policyAdmins': "Only owners and administrators can change these.",
   'ap.p.allowRead': "Read workspace content",
-  'ap.p.allowReadHint': "Search, tasks, projects and documents you can already see.",
+  'ap.p.allowReadHint': "Search, tasks, projects and documents you can already see, plus text sent from the writing assistant and meeting notes.",
   'ap.p.allowProposals': "Propose changes",
   'ap.p.allowProposalsHint': "Tasks, events and documents, each needing approval.",
   'ap.p.allowWebhookSteps': "Webhook steps in automations",

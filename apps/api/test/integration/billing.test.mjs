@@ -143,4 +143,18 @@ describe('plans, limits and billing', { skip }, () => {
     assert.equal((await hook(invoice(`in_${t.run}_3`, 'cus_nobody', '00000000-0000-4000-8000-000000000000'))).status, 200);
     assert.equal(await t.prisma.billingInvoice.count({ where: { providerInvoiceId: `in_${t.run}_3` } }), 0, 'a workspace that does not exist is ignored');
   });
+  test('a late, older subscription event never brings back a cancelled plan', async () => {
+    const late = (await t.call('olive', 'POST', '/session/workspaces', { name: 'Order check' })).body;
+    const L = late.id ?? late.workspace?.id;
+    const now = Math.floor(Date.now() / 1000);
+    const ordered = (type, created, fields) => ({ ...subscriptionEvent(type, L, { id: `sub_order_${t.run}`, customer: `cus_order_${t.run}`, ...fields }), created });
+    await hook(ordered('customer.subscription.created', now - 300, {}));
+    await hook(ordered('customer.subscription.deleted', now - 60, { status: 'canceled' }));
+    const retried = await hook(ordered('customer.subscription.updated', now - 200, { status: 'active' }));
+    assert.equal(retried.status, 200);
+    const row = await t.prisma.subscription.findUniqueOrThrow({ where: { workspaceId: L } });
+    assert.equal(row.status, 'CANCELED', 'the older "active" update arrived late and was ignored');
+    await hook(ordered('customer.subscription.updated', now - 10, { status: 'active' }));
+    assert.equal((await t.prisma.subscription.findUniqueOrThrow({ where: { workspaceId: L } })).status, 'ACTIVE', 'a genuinely newer event still applies');
+  });
 });

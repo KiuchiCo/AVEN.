@@ -11,6 +11,7 @@ test('security headers are set and the request continues; HSTS only in productio
   const dev = run(false); assert.equal(dev.called, true);
   assert.equal(dev.headers['X-Content-Type-Options'], 'nosniff'); assert.equal(dev.headers['X-Frame-Options'], 'DENY'); assert.match(dev.headers['Content-Security-Policy'], /frame-ancestors 'none'/);
   assert.equal('Strict-Transport-Security' in dev.headers, false);
+  assert.equal(dev.headers['Cache-Control'], 'private, no-store', 'workspace data is never cached by browsers or proxies');
   assert.match(run(true).headers['Strict-Transport-Security'], /max-age=\d+/);
 });
 test('TRUST_PROXY accepts true, false or a hop count and rejects anything else', () => {

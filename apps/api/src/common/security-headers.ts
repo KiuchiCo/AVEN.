@@ -11,6 +11,8 @@ export function securityHeaders(production: boolean) {
     response.setHeader('Referrer-Policy', 'no-referrer');
     response.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
     response.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+    // Workspace data must not be kept by a browser or shared cache; routes that may be cached (none today) set their own.
+    response.setHeader('Cache-Control', 'private, no-store');
     if (production) response.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
     next();
   };

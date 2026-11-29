@@ -121,6 +121,8 @@ export class AiService {
     const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId);
     const membership = await this.prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId, userId } }, select: { role: true } });
     if (membership?.role === 'GUEST') throw new ForbiddenException('Guests cannot use AI writing actions.');
+    // The writing assistant and meeting extraction send workspace text to the model, so the same switch that stops the assistant reading the workspace stops them.
+    if (!(await this.approvals.policyFor(workspaceId)).allowRead) throw new ForbiddenException('This workspace’s AI policy does not allow sending workspace content to AVEN Intelligence.');
     const request = parseWritingRequest(body);
     if (!this.provider) throw new ServiceUnavailableException('AVEN Intelligence needs a model provider. Set GOOGLE_AI_API_KEY for the API and restart it.');
     const creditLimit = await this.entitlements.limit(workspaceId, 'aiCredits');

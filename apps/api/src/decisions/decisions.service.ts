@@ -25,11 +25,14 @@ export class DecisionsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(identity: AuthenticatedIdentity, workspaceId: string, input: { q?: string; status?: string; targetType?: string; targetId?: string }) {
-    await requireWorkspaceMember(this.prisma, identity, workspaceId);
+    const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId);
     const query = input.q?.trim();
     if (query && query.length > 100) throw new BadRequestException('Search must be 100 characters or fewer.');
     const statuses = ['PROPOSED', 'ACTIVE', 'SUPERSEDED', 'RETIRED'];
     if (input.status && !statuses.includes(input.status)) throw new BadRequestException('Unknown status.');
+    if (input.targetType && !['TASK', 'PROJECT', 'DOCUMENT', 'EVENT', 'DECISION'].includes(input.targetType)) throw new BadRequestException('Unknown target type.');
+    // Asking which decisions touch a team-only project (or its task) you are outside would confirm it exists and what was decided about it.
+    if (input.targetId && (await hiddenLinksFor(this.prisma, workspaceId, userId)).has(input.targetId)) return [];
     const where: Prisma.DecisionWhereInput = {
       workspaceId,
       ...(input.status ? { status: input.status as never } : {}),

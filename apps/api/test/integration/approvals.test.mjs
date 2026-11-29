@@ -105,6 +105,7 @@ describe('AI action policies, approvals and undo', { skip }, () => {
     const offered = seen[0].tools?.[0]?.functionDeclarations?.map((tool) => tool.name) ?? [];
     assert.ok(!offered.includes('create_task') && offered.includes('list_tasks'), `tools offered: ${offered}`);
     await t.call('owner', 'PUT', `${ws}/ai-policy`, { allowRead: false, allowProposals: true });
+    assert.equal((await t.call('member', 'POST', `${ws}/ai/assist`, { action: 'summarize', text: 'Board minutes: we agreed the budget.' })).status, 403, 'the writing assistant obeys the same switch');
     seen.length = 0; await propose('member', 'hello');
     const readless = seen[0].tools?.[0]?.functionDeclarations?.map((tool) => tool.name) ?? [];
     assert.ok(!readless.includes('list_tasks') && readless.includes('create_task'), `tools offered: ${readless}`);
