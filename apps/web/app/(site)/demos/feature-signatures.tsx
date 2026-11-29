@@ -39,37 +39,6 @@ export function TaskAnatomy() {
   );
 }
 
-/* Documents: a typeset page, with the blocks it is built from named in the margin. */
-export function DocPaper() {
-  return (
-    <div className="site-sig site-paper-wrap">
-      <figure className="site-paper" aria-label="Example document: Autumn launch plan">
-        <aside className="site-paper-outline" aria-label="Outline">
-          <p>Outline</p>
-          <ol><li className="is-on">Overview</li><li>Timeline</li><li>Open questions</li></ol>
-        </aside>
-        <article>
-          <p className="site-paper-meta"><span className="site-doc-presence" aria-hidden="true">S</span> Sam is here · All changes saved</p>
-          <h2 className="site-paper-title">Autumn launch plan</h2>
-          <div className="site-paper-block" data-kind="Text"><p>We launch to existing customers first, then to the press a week later, so the people who use AVEN. hear it from us.</p></div>
-          <div className="site-paper-block" data-kind="Callout"><p className="site-paper-callout">Decision: the public launch moves to the 17th.</p></div>
-          <div className="site-paper-block" data-kind="To-do">
-            <ul className="site-paper-todo"><li className="is-done">Approve the press kit</li><li>Brief the support team</li></ul>
-          </div>
-          <div className="site-paper-block" data-kind="Table">
-            <table className="site-paper-table"><thead><tr><th scope="col">Channel</th><th scope="col">Date</th><th scope="col">Owner</th></tr></thead><tbody><tr><td>Customers</td><td>10 Oct</td><td>Mayu</td></tr><tr><td>Press</td><td>17 Oct</td><td>Sam</td></tr></tbody></table>
-          </div>
-          <div className="site-paper-block" data-kind="Quote"><blockquote>“Customers hear it from us first.”</blockquote></div>
-        </article>
-        <aside className="site-paper-comment" aria-label="Comment">
-          <p><b>Ana</b> on “a week later”</p>
-          <p>Can we confirm the press date with Sam before Friday?</p>
-        </aside>
-      </figure>
-    </div>
-  );
-}
-
 /* Databases: the property types and the seven views, as the columns of a table. */
 const props = [['Aa', 'Text'], ['#', 'Number'], ['☐', 'Checkbox'], ['◷', 'Date'], ['◉', 'Status'], ['↗', 'Relation'], ['ƒ', 'Formula'], ['Σ', 'Rollup']];
 export function SchemaStrip() {
@@ -163,6 +132,53 @@ export function RadarFacts() {
         <div><p className="site-kicker">What it might mean</p><p className="site-radar-estimate">Work that depends on it is likely to slip unless it moves.</p></div>
       </div>
       <figcaption>Rule: an open task past its due date that other open tasks depend on. <span>Next: open the delayed task.</span></figcaption>
+    </figure>
+  );
+}
+
+/* Project Radar hero: the warning in front, the project's other warnings stacked behind it. */
+export function RadarStack() {
+  return (
+    <div className="site-radar-stack">
+      <p className="site-radar-ghost is-back"><span className="site-pill is-calm">Warning</span> “Print the programme” is blocked and has no owner</p>
+      <p className="site-radar-ghost"><span className="site-pill is-calm">Warning</span> Milestone “Concepts presented” is 6 days away with work still open</p>
+      <RadarFacts />
+    </div>
+  );
+}
+
+/* Meetings to Action hero: one meeting, before, during and after. */
+const meetingStops = [
+  { when: 'Before', time: '09:45', title: 'Prepare', body: 'A suggested agenda from the linked project: what is due, what is blocked, open decisions. Keep what is useful.' },
+  { when: 'During', time: '10:00', title: 'Take notes', body: 'Typed during the meeting or pasted afterwards, transcript included. AVEN. never records or joins a call.' },
+  { when: 'After', time: '10:45', title: 'Review', body: 'Actions and decisions become proposals. Create, link or dismiss each one; nothing is created until you choose.' },
+];
+export function MeetingTimeline() {
+  return (
+    <div className="site-mtl">
+      <p className="site-mtl-event"><b aria-hidden="true" /> Launch review · Tuesday 10:00 · Autumn launch</p>
+      <ol>{meetingStops.map((stop) => (
+        <li key={stop.when}><span className="site-mtl-time">{stop.time}</span><strong>{stop.when}</strong><h2 className="site-h3">{stop.title}</h2><p className="site-body">{stop.body}</p></li>
+      ))}</ol>
+    </div>
+  );
+}
+
+/* Decisions & Commitments hero: one decision as a line in the register, with its status track. */
+export function DecisionRegister() {
+  return (
+    <figure className="site-register" aria-label="Example decision: Launch on 24 October">
+      <dl>
+        <div className="is-title"><dt>Decision</dt><dd>Launch on 24 October</dd></div>
+        <div><dt>Owner</dt><dd>Priya</dd></div>
+        <div><dt>Decided by</dt><dd>Launch team · 3 Oct</dd></div>
+        <div><dt>Review on</dt><dd>1 November</dd></div>
+        <div><dt>Linked work</dt><dd>1 project · 2 tasks · 1 document</dd></div>
+      </dl>
+      <div className="site-register-foot">
+        <p><b>Why</b> The venue moved our booking; the following week keeps the press slot.</p>
+        <ol aria-label="Status">{['Proposed', 'Active', 'Superseded', 'Retired'].map((status) => <li key={status} className={status === 'Active' ? 'is-on' : undefined} aria-current={status === 'Active' ? 'step' : undefined}>{status}</li>)}</ol>
+      </div>
     </figure>
   );
 }

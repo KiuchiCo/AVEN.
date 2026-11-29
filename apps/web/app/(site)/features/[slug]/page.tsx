@@ -11,7 +11,7 @@ import { AiDemo } from '../../demos/ai-demo';
 import { AutomationFlow } from '../../demos/automation-flow';
 import { ApprovalDemo, CaptureDemo, ClientSpaceDemo, DecisionDemo, KnowledgeConfidenceDemo, MeetingDemo, OfflineDemo, RadarDemo } from '../../demos/capability-demos';
 import { AnalyticsDemo, CalendarDemo, DatabaseDemo, DocumentDemo, FilesDemo, KnowledgeDemo, MessagesDemo, ProjectTimeline, RolesDemo, WhiteboardDemo } from '../../demos/feature-demos';
-import { AgentRoster, ApprovalBounds, ConfidenceScale, DocPaper, OfflineLedger, RadarFacts, SchemaStrip, TaskAnatomy } from '../../demos/feature-signatures';
+import { AgentRoster, ApprovalBounds, ConfidenceScale, DecisionRegister, MeetingTimeline, OfflineLedger, RadarStack, SchemaStrip, TaskAnatomy } from '../../demos/feature-signatures';
 import '../../site-features.css';
 
 export const dynamicParams = false;
@@ -53,24 +53,24 @@ const demos: Record<string, Demo> = {
  * how its capabilities are told (a numbered ledger, a process rail, large statements, columns or sticky notes), which signature visual
  * it gets, and in what order. Nothing is forced to have the same sections.
  */
-type Hero = 'editorial' | 'centred' | 'split' | 'flip' | 'stage' | 'index';
+type Hero = 'editorial' | 'centred' | 'split' | 'flip' | 'stage' | 'index' | 'timeline' | 'paper';
 type Caps = 'ledger' | 'rail' | 'statements' | 'columns' | 'notes' | 'none';
 type Section = 'shot' | 'caps' | 'demo' | 'demo-wide' | 'sig' | 'details';
-type Layout = { hero: Hero; visual?: 'demo' | 'shot'; tone?: 'night' | 'sand'; caps: Caps; sig?: () => ReactNode; order: Section[]; details: 'checks' | 'fine' | 'quote' };
+type Layout = { hero: Hero; visual?: 'demo' | 'shot' | 'sig'; heroClass?: string; tone?: 'night' | 'sand'; caps: Caps; sig?: () => ReactNode; order: Section[]; details: 'checks' | 'fine' | 'quote' };
 const layouts: Record<string, Layout> = {
   tasks: { hero: 'stage', visual: 'demo', tone: 'night', caps: 'columns', sig: () => <TaskAnatomy />, order: ['sig', 'shot', 'caps', 'details'], details: 'fine' },
   projects: { hero: 'split', visual: 'demo', caps: 'rail', order: ['shot', 'caps', 'details'], details: 'quote' },
-  'project-radar': { hero: 'editorial', caps: 'ledger', sig: () => <RadarFacts />, order: ['sig', 'demo-wide', 'caps', 'details'], details: 'checks' },
+  'project-radar': { hero: 'split', visual: 'sig', heroClass: 'is-signal', caps: 'ledger', sig: () => <RadarStack />, order: ['demo-wide', 'caps', 'details'], details: 'checks' },
   calendar: { hero: 'stage', visual: 'shot', caps: 'columns', order: ['demo', 'caps', 'details'], details: 'fine' },
-  meetings: { hero: 'editorial', caps: 'rail', order: ['caps', 'demo', 'details'], details: 'checks' },
+  meetings: { hero: 'timeline', caps: 'columns', sig: () => <MeetingTimeline />, order: ['demo', 'caps', 'details'], details: 'checks' },
   capture: { hero: 'flip', visual: 'demo', caps: 'rail', order: ['caps', 'details'], details: 'checks' },
-  documents: { hero: 'editorial', caps: 'statements', sig: () => <DocPaper />, order: ['sig', 'demo', 'caps', 'shot', 'details'], details: 'fine' },
+  documents: { hero: 'paper', caps: 'statements', order: ['demo', 'caps', 'shot', 'details'], details: 'fine' },
   databases: { hero: 'stage', visual: 'demo', caps: 'columns', sig: () => <SchemaStrip />, order: ['sig', 'caps', 'details'], details: 'fine' },
   whiteboards: { hero: 'stage', visual: 'demo', tone: 'sand', caps: 'notes', order: ['caps', 'details'], details: 'fine' },
   offline: { hero: 'split', visual: 'demo', caps: 'none', sig: () => <OfflineLedger />, order: ['sig', 'details'], details: 'checks' },
   knowledge: { hero: 'centred', caps: 'rail', order: ['demo-wide', 'caps', 'details'], details: 'checks' },
   'knowledge-confidence': { hero: 'index', caps: 'ledger', sig: () => <ConfidenceScale />, order: ['sig', 'demo', 'caps', 'details'], details: 'checks' },
-  decisions: { hero: 'editorial', caps: 'statements', order: ['demo', 'caps', 'details'], details: 'fine' },
+  decisions: { hero: 'stage', visual: 'sig', heroClass: 'is-register', caps: 'ledger', sig: () => <DecisionRegister />, order: ['demo', 'caps', 'details'], details: 'quote' },
   files: { hero: 'flip', visual: 'demo', caps: 'columns', order: ['caps', 'details'], details: 'checks' },
   intelligence: { hero: 'split', visual: 'demo', tone: 'night', caps: 'columns', sig: () => <AgentRoster />, order: ['sig', 'caps', 'details'], details: 'fine' },
   'ai-approvals': { hero: 'flip', visual: 'demo', caps: 'rail', sig: () => <ApprovalBounds />, order: ['sig', 'caps'], details: 'fine' },
@@ -100,14 +100,18 @@ function Hero({ feature, layout, demo, signedIn }: { feature: Feature; layout: L
     </div>
   );
   const kicker = <p className="site-kicker">{feature.group} · {feature.name}</p>;
+  // Every hero carries the feature's number, top right, set in the display face.
+  const number = String(features.indexOf(feature) + 1).padStart(2, '0');
+  const top = <div className="site-fx-top">{crumb}<span className="site-fx-index" data-n={number} aria-hidden="true" /></div>;
   const visual = layout.visual === 'demo' ? <div className="site-fx-visual">{layout.hero === 'stage' ? <DemoCaption demo={demo} /> : null}{demo.render()}{layout.hero === 'stage' ? null : <DemoCaption demo={demo} />}</div>
+    : layout.visual === 'sig' && layout.sig ? <div className="site-fx-visual">{layout.sig()}</div>
     : layout.visual === 'shot' && feature.shot ? <div className="site-fx-visual"><Shot src={feature.shot.src} alt={feature.shot.alt} priority /></div> : null;
-  const tone = layout.tone === 'night' ? ' site-night' : layout.tone === 'sand' ? ' site-section-sand' : '';
+  const tone = `${layout.tone === 'night' ? ' site-night' : layout.tone === 'sand' ? ' site-section-sand' : ''}${layout.heroClass ? ` ${layout.heroClass}` : ''}`;
 
   if (layout.hero === 'index') {
     return (
       <section className="site-fhero">
-        <span className="site-fhero-index" aria-hidden="true">{String(features.indexOf(feature) + 1).padStart(2, '0')}</span>
+        <span className="site-fhero-index" aria-hidden="true">{number}</span>
         <div className="site-wrap">{crumb}{kicker}<h1 className="site-h1" style={{ marginTop: 18 }}>{feature.title}</h1><p className="site-lead" style={{ marginTop: 24 }}>{feature.intro}</p>{actions}</div>
       </section>
     );
@@ -116,7 +120,7 @@ function Hero({ feature, layout, demo, signedIn }: { feature: Feature; layout: L
     return (
       <section className={`site-fx-hero site-fx-split${layout.hero === 'flip' ? ' is-flip' : ''}${tone}`}>
         <div className="site-wrap">
-          {crumb}
+          {top}
           <div className="site-fx-split-grid">
             <div className="site-fx-copy">{kicker}<h1 className="site-fx-h1">{feature.title}</h1><p className="site-lead">{feature.intro}</p>{actions}</div>
             {visual}
@@ -129,7 +133,7 @@ function Hero({ feature, layout, demo, signedIn }: { feature: Feature; layout: L
     return (
       <section className={`site-fx-hero site-fx-stage${tone}`}>
         <div className="site-wrap">
-          {crumb}
+          {top}
           <div className="site-fx-stage-head">
             <div>{kicker}<h1 className="site-fx-h1">{feature.title}</h1></div>
             <div><p className="site-lead">{feature.intro}</p>{actions}</div>
@@ -139,11 +143,44 @@ function Hero({ feature, layout, demo, signedIn }: { feature: Feature; layout: L
       </section>
     );
   }
+  if (layout.hero === 'timeline') {
+    // Meetings: the headline, then the meeting itself laid out across the page, before → during → after.
+    return (
+      <section className="site-fx-hero site-fx-timeline">
+        <div className="site-wrap">
+          {top}{kicker}
+          <div className="site-fx-timeline-head"><h1 className="site-fx-h1">{feature.title}</h1><div><p className="site-lead">{feature.intro}</p>{actions}</div></div>
+          {layout.sig?.()}
+        </div>
+      </section>
+    );
+  }
+  if (layout.hero === 'paper') {
+    // Documents: the hero is itself a document, with its outline, the type of each block, presence and a comment in the margin.
+    return (
+      <section className="site-fx-hero site-fx-paperhero">
+        <div className="site-wrap">
+          {top}
+          <div className="site-paper site-fx-sheet">
+            <aside className="site-paper-outline" aria-label="Outline"><p>Outline</p><ol>{feature.capabilities.map((item, i) => <li key={item.title} className={i === 0 ? 'is-on' : undefined}>{item.title}</li>)}</ol></aside>
+            <div className="site-fx-sheet-body">
+              <p className="site-paper-meta"><span className="site-doc-presence" aria-hidden="true">S</span> Sam is here · All changes saved</p>
+              {kicker}
+              <div className="site-paper-block" data-kind="Heading 1"><h1 className="site-fx-h1">{feature.title}</h1></div>
+              <div className="site-paper-block" data-kind="Text"><p className="site-lead">{feature.intro}</p></div>
+              {actions}
+            </div>
+            <aside className="site-paper-comment" aria-label="Comment"><p><b>Ana</b> on “at once”</p><p>Comments sit on any passage, like this one. Try writing alongside Sam below.</p></aside>
+          </div>
+        </div>
+      </section>
+    );
+  }
   // editorial and centred: typography carries the page; no visual above the fold.
   return (
     <section className={`site-fx-hero site-fx-editorial${layout.hero === 'centred' ? ' is-centred' : ''}`}>
       <div className="site-wrap">
-        {crumb}{kicker}
+        {top}{kicker}
         <h1 className="site-fx-display">{feature.title.replace(/\.$/, '')}<span className="site-dot" /></h1>
         <div className="site-fx-editorial-foot"><p className="site-lead">{feature.intro}</p>{actions}</div>
       </div>

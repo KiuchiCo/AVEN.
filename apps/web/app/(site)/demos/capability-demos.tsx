@@ -147,14 +147,16 @@ export function RadarDemo() {
 /* Universal Capture: type a request and see it classified with reasons; triage an inbox item, with a possible duplicate. */
 const people = ['Priya', 'Sam', 'Lee'];
 const projects = ['Autumn launch', 'Website refresh'];
-function classify(text: string) {
+function classify(text: string, from: string | null = null) {
   const lower = text.toLowerCase(); const reasons: string[] = []; let signals = 0;
   let type = 'Task';
   if (/\b(decide|decision|approve|sign[- ]?off)\b/.test(lower)) { type = 'Decision'; reasons.push('Asks for a decision or approval.'); signals += 1; }
   else if (/\?\s*$/.test(text.trim())) { type = 'Question'; reasons.push('Ends with a question.'); signals += 1; }
   else reasons.push('Reads as a piece of work to do.');
-  const project = projects.find((name) => lower.includes(name.toLowerCase())) ?? null;
-  if (project) { reasons.push(`Mentions the project “${project}”.`); signals += 1; }
+  // A request from a client space already belongs to that space's project, as in AVEN. ("Submitted for this project").
+  if (from) { reasons.push(`Submitted from the client space for “${from}”.`); signals += 1; }
+  const project = from ?? projects.find((name) => lower.includes(name.toLowerCase())) ?? null;
+  if (project && !from) { reasons.push(`Mentions the project “${project}”.`); signals += 1; }
   const owner = people.find((name) => lower.includes(`@${name.toLowerCase()}`)) ?? null;
   if (owner) { reasons.push(`Mentions @${owner}.`); signals += 1; }
   let priority = 'Medium';
@@ -166,15 +168,15 @@ function classify(text: string) {
 }
 const inbox = [
   { id: 'c1', text: 'Urgent: update the launch FAQ for Autumn launch @Sam by Friday', source: 'Quick capture', duplicate: 'Update the launch FAQ' },
-  { id: 'c2', text: 'Could we see a darker colour option?', source: 'Client space · Acme', duplicate: null },
-  { id: 'c3', text: 'Please approve the new venue supplier', source: 'Quick capture', duplicate: null },
+  { id: 'c2', text: 'Could @Lee show us a darker colour option for the homepage by Thursday?', source: 'Client space · Acme', project: 'Website refresh', duplicate: null },
+  { id: 'c3', text: '@Priya please approve the new venue supplier for Autumn launch by Tuesday', source: 'Quick capture', duplicate: 'Choose the venue supplier' },
 ];
 export function CaptureDemo() {
-  const [items, setItems] = useState(inbox.map((item) => ({ ...item, status: 'New' })));
+  const [items, setItems] = useState<{ id: string; text: string; source: string; project?: string; duplicate: string | null; status: string }[]>(inbox.map((item) => ({ ...item, status: 'New' })));
   const [chosen, setChosen] = useState('c1');
   const [draft, setDraft] = useState('');
   const item = items.find((entry) => entry.id === chosen)!;
-  const suggestion = classify(item.text);
+  const suggestion = classify(item.text, item.project ?? null);
   const route = (status: string) => setItems((list) => list.map((entry) => (entry.id === chosen ? { ...entry, status } : entry)));
   const add = (event: FormEvent) => {
     event.preventDefault(); if (!draft.trim()) return;
