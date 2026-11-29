@@ -53,6 +53,8 @@ export type ApiEnvironment = {
   /** Stripe Managed Payments (Stripe handles indirect tax, fraud and order support). Off unless STRIPE_MANAGED_PAYMENTS=true. */
   stripeManagedPayments: boolean;
   stripePrices: Partial<Record<'PLUS' | 'PRO' | 'BUSINESS', string>>;
+  /** The yearly prices (STRIPE_PRICE_<PLAN>_YEARLY). A plan without one can only be bought monthly. */
+  stripeYearlyPrices: Partial<Record<'PLUS' | 'PRO' | 'BUSINESS', string>>;
   calendar: { tokenKey?: Buffer; apiPublicUrl: string; google?: CalendarOAuth; microsoft?: CalendarOAuth; syncDisabled: boolean };
 };
 
@@ -219,9 +221,10 @@ export function readApiEnvironment(source: EnvironmentSource = process.env): Api
     if (!(url.protocol === 'https:' || (url.protocol === 'http:' && local))) throw new Error();
   } catch { errors.push('STRIPE_BASE_URL must be an HTTPS URL (HTTP is only allowed for localhost)'); }
   const stripePrices: ApiEnvironment['stripePrices'] = {};
-  for (const plan of ['PLUS', 'PRO', 'BUSINESS'] as const) {
-    const price = source[`STRIPE_PRICE_${plan}`]?.trim();
-    if (price) { if (/^price_[A-Za-z0-9_]+$/.test(price)) stripePrices[plan] = price; else errors.push(`STRIPE_PRICE_${plan} must be a Stripe price id such as price_123`); }
+  const stripeYearlyPrices: ApiEnvironment['stripeYearlyPrices'] = {};
+  for (const plan of ['PLUS', 'PRO', 'BUSINESS'] as const) for (const [name, target] of [[`STRIPE_PRICE_${plan}`, stripePrices], [`STRIPE_PRICE_${plan}_YEARLY`, stripeYearlyPrices]] as const) {
+    const price = source[name]?.trim();
+    if (price) { if (/^price_[A-Za-z0-9_]+$/.test(price)) target[plan] = price; else errors.push(`${name} must be a Stripe price id such as price_123`); }
   }
 
   const secureUrl = (value: string, name: string) => {
@@ -250,7 +253,7 @@ export function readApiEnvironment(source: EnvironmentSource = process.env): Api
   if (isProduction && (!clerkIssuer || (!clerkSecretKey && !clerkJwtKey))) errors.push('production requires CLERK_ISSUER and a Clerk verification key');
   if (errors.length) throw new Error(`Invalid API environment: ${errors.join('; ')}.`);
 
-  return { stripeManagedPayments, aiProvider: aiProvider === 'anthropic' ? 'anthropic' : 'gemini', apiPort, webOrigins, databaseUrl, clerkSecretKey, clerkJwtKey, clerkIssuer, isProduction, trustProxy, apns, rateLimitStore: rateLimitRaw === 'postgres' ? 'postgres' : 'memory', realtimeBus: realtimeRaw === 'postgres' ? 'postgres' : 'memory', monitoring: { errorTrackingDsn, errorTrackingEnvironment: source.ERROR_TRACKING_ENVIRONMENT?.trim() || source.NODE_ENV || 'production', release: source.APP_RELEASE?.trim() || undefined, metricsToken }, storageDriver: storageDriver === 's3' ? 's3' : 'local', s3, storageDir, maxUploadBytes, storageQuotaBytes, aiApiKey, push, webSearch, embeddings, aiModel, aiBaseUrl, aiMonthlyCredits, aiMaxOutputTokens, workflowAllowPrivateWebhooks, emailApiKey, emailFrom, contactInbox, emailBaseUrl, webBaseUrl: webOrigins[0] ?? 'http://localhost:3000', billingPlanOverrides: parsedOverrides.overrides, calendar, stripeSecretKey, stripeWebhookSecret, stripeBaseUrl, stripePrices };
+  return { stripeManagedPayments, aiProvider: aiProvider === 'anthropic' ? 'anthropic' : 'gemini', apiPort, webOrigins, databaseUrl, clerkSecretKey, clerkJwtKey, clerkIssuer, isProduction, trustProxy, apns, rateLimitStore: rateLimitRaw === 'postgres' ? 'postgres' : 'memory', realtimeBus: realtimeRaw === 'postgres' ? 'postgres' : 'memory', monitoring: { errorTrackingDsn, errorTrackingEnvironment: source.ERROR_TRACKING_ENVIRONMENT?.trim() || source.NODE_ENV || 'production', release: source.APP_RELEASE?.trim() || undefined, metricsToken }, storageDriver: storageDriver === 's3' ? 's3' : 'local', s3, storageDir, maxUploadBytes, storageQuotaBytes, aiApiKey, push, webSearch, embeddings, aiModel, aiBaseUrl, aiMonthlyCredits, aiMaxOutputTokens, workflowAllowPrivateWebhooks, emailApiKey, emailFrom, contactInbox, emailBaseUrl, webBaseUrl: webOrigins[0] ?? 'http://localhost:3000', billingPlanOverrides: parsedOverrides.overrides, calendar, stripeSecretKey, stripeWebhookSecret, stripeBaseUrl, stripePrices, stripeYearlyPrices };
 }
 
 

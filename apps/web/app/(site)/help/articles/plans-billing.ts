@@ -11,7 +11,7 @@ export const plansBilling: HelpArticle[] = [
     related: ['how-billing-works', 'change-or-cancel-your-plan', 'members-seats-and-guests', 'ai-credits'],
     sections: [
       section('The plans at a glance',
-        p('Every workspace has its own plan. Prices are monthly, in Australian dollars, and the [Pricing page](/pricing) always shows the current figures. The table shows the standard limits.'),
+        p('Every workspace has its own plan. Prices are shown per month in Australian dollars (paying yearly costs ten months’ price), and the [Pricing page](/pricing) always shows the current figures. The table shows the standard limits.'),
         table('Standard plan limits', ['', 'Free', 'Plus', 'Pro', 'Business', 'Enterprise'], [
           ['Price', 'A$0', 'A$9.99 a month', 'A$19.99 a month', 'A$29.99 per seat a month', 'By agreement'],
           ['Members (guests are free)', '3', '3', '5', 'Unlimited', 'Unlimited'],
@@ -59,7 +59,7 @@ export const plansBilling: HelpArticle[] = [
       section('How payment works',
         list(
           'Payments are taken by Stripe on its own secure checkout page. AVEN. never sees or stores your card number.',
-          'Plans are billed **monthly** in Australian dollars. Annual billing is not offered at the moment.',
+          'Plans are billed **monthly** or **yearly** in Australian dollars. Yearly costs ten months’ price, so two months are free. Choose **Monthly** or **Yearly** above the plans before you pick one; to switch later, use **Manage billing**.',
           'Plus and Pro are a flat price per workspace. Business is billed per seat (see [Members, seats and guests](/help/members-seats-and-guests)).',
         ),
       ),

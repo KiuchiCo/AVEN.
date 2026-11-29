@@ -11,9 +11,10 @@ import { formatBytes } from '../files/types';
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 
 type Limits = Record<'projects' | 'databases' | 'workflows' | 'customAgents' | 'members' | 'storageBytes' | 'aiCredits', number | null>;
-type Plan = { key: string; name: string; tagline?: string; priceCents: number | null; perSeat: boolean; selfServe: boolean; purchasable: boolean; limits?: Limits; perSeatLimits?: Partial<Pick<Limits, 'storageBytes' | 'aiCredits'>> | null; features?: string[] };
+type Interval = 'month' | 'year';
+type Plan = { key: string; name: string; tagline?: string; priceCents: number | null; yearlyPriceCents?: number | null; perSeat: boolean; selfServe: boolean; purchasable: boolean; purchasableYearly?: boolean; limits?: Limits; perSeatLimits?: Partial<Pick<Limits, 'storageBytes' | 'aiCredits'>> | null; features?: string[] };
 type Overview = {
-  plan: { key: string; name: string; priceCents: number | null; perSeat: boolean }; status: string; seats: number; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean;
+  plan: { key: string; name: string; priceCents: number | null; yearlyPriceCents?: number | null; perSeat: boolean }; interval?: Interval; status: string; seats: number; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean;
   limits: Limits; usage: Record<keyof Limits, number>; providerConfigured: boolean; canManage: boolean; hasBillingAccount: boolean;
   plans: Plan[];
   invoices: { id: string; number: string | null; status: string; amountCents: number; currency: string; hostedUrl: string | null; createdAt: string }[];
@@ -33,6 +34,8 @@ export function BillingCard() {
   const [data, setData] = useState<Overview | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  // How plans are shown and bought (yearly costs ten months' price). Opens on yearly when the pricing page sent the owner here with yearly chosen.
+  const [interval, setBillingInterval] = useState<Interval>(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('interval') === 'year' ? 'year' : 'month'));
   const money = (cents: number, currency = 'aud') => new Intl.NumberFormat(pageLanguage(), { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100);
   const number = (value: number) => new Intl.NumberFormat(pageLanguage()).format(value);
   const planName = (plan: { key: string; name: string }) => (knownPlans.includes(plan.key) ? t(`bill.plan.${plan.key}` as Key) : plan.name);
@@ -56,9 +59,14 @@ export function BillingCard() {
 
   if (!data) return <div className="workspace-settings-card"><div><h2>{t('bill.title')}</h2>{message ? <p role="alert">{message}</p> : <p role="status">{t('bill.loading')}</p>}</div></div>;
 
-  const price = (plan: Pick<Plan, 'priceCents' | 'perSeat'>) => plan.priceCents === null ? t('bill.byAgreement') : t(plan.perSeat ? 'bill.pricePerSeat' : 'bill.price', { price: money(plan.priceCents) });
+  const price = (plan: Pick<Plan, 'priceCents' | 'yearlyPriceCents' | 'perSeat'>, every: Interval = interval) => {
+    if (plan.priceCents === null) return t('bill.byAgreement');
+    if (every === 'year' && plan.yearlyPriceCents != null && plan.priceCents > 0) return t(plan.perSeat ? 'bill.pricePerSeatYear' : 'bill.priceYear', { price: money(plan.yearlyPriceCents) });
+    return t(plan.perSeat ? 'bill.pricePerSeat' : 'bill.price', { price: money(plan.priceCents) });
+  };
   const status = data.status !== 'FREE' && data.status !== 'ACTIVE' ? (knownStatuses.includes(data.status) ? t(`bill.s.${data.status}` as Key) : data.status.toLowerCase().replace(/_/g, ' ')) : '';
-  const summary = [planName(data.plan), data.plan.priceCents ? price(data.plan) : '', data.plan.perSeat ? t(data.seats === 1 ? 'bill.seatOne' : 'bill.seats', { n: data.seats }) : '', status, data.cancelAtPeriodEnd && data.currentPeriodEnd ? t('bill.endsOn', { date: new Date(data.currentPeriodEnd).toLocaleDateString(pageLanguage()) }) : ''].filter(Boolean).join(' · ');
+  const yearly = data.interval === 'year';
+  const summary = [planName(data.plan), data.plan.priceCents ? price(data.plan, yearly ? 'year' : 'month') : '', yearly ? t('bill.billedYearly') : '', data.plan.perSeat ? t(data.seats === 1 ? 'bill.seatOne' : 'bill.seats', { n: data.seats }) : '', status, data.cancelAtPeriodEnd && data.currentPeriodEnd ? t('bill.endsOn', { date: new Date(data.currentPeriodEnd).toLocaleDateString(pageLanguage()) }) : ''].filter(Boolean).join(' · ');
   const subscribed = data.status !== 'FREE';
   const highlights = (plan: Plan) => {
     const limits = plan.limits; if (!limits) return [];
@@ -82,13 +90,20 @@ export function BillingCard() {
     })}</div>
 
     <section className="billing-plans" aria-labelledby="billing-plans-title">
-      <h3 id="billing-plans-title">{t('bill.plans')}</h3>
+      <div className="billing-plans__head">
+        <h3 id="billing-plans-title">{t('bill.plans')}</h3>
+        <div className="billing-interval" role="radiogroup" aria-label={t('bill.interval')}>
+          {(['month', 'year'] as const).map((every) => <button key={every} type="button" role="radio" aria-checked={interval === every} onClick={() => setBillingInterval(every)}>{t(every === 'year' ? 'bill.yearly' : 'bill.monthly')}</button>)}
+          <span className="billing-interval__note">{t('bill.yearlyNote')}</span>
+        </div>
+      </div>
       <ul>{data.plans.map((plan) => {
         const current = plan.key === data.plan.key;
+        const buyable = interval === 'year' ? Boolean(plan.purchasableYearly) : plan.purchasable;
         const action = !data.canManage || current ? null
           : !plan.selfServe && plan.key !== 'FREE' ? <p className="billing-plan__note">{t('bill.enterprise')}</p>
           : subscribed ? <p className="billing-plan__note">{t('bill.changeInPortal')}</p>
-          : <><button type="button" className="rd-btn rd-btn--small" disabled={busy || !plan.purchasable} aria-describedby={!plan.purchasable ? `plan-${plan.key}-why` : undefined} onClick={() => void go('/checkout', { plan: plan.key })}>{t('bill.choose', { plan: planName(plan) })}</button>{!plan.purchasable && data.providerConfigured && <p id={`plan-${plan.key}-why`} className="billing-plan__note">{t('bill.notBuyable')}</p>}{!plan.purchasable && !data.providerConfigured && <span id={`plan-${plan.key}-why`} className="visually-hidden">{t('bill.notConfigured')}</span>}</>;
+          : <><button type="button" className="rd-btn rd-btn--small" disabled={busy || !buyable} aria-describedby={!buyable ? `plan-${plan.key}-why` : undefined} onClick={() => void go('/checkout', { plan: plan.key, interval })}>{t('bill.choose', { plan: planName(plan) })}</button>{!buyable && data.providerConfigured && <p id={`plan-${plan.key}-why`} className="billing-plan__note">{t(interval === 'year' && plan.purchasable ? 'bill.monthlyOnly' : 'bill.notBuyable')}</p>}{!buyable && !data.providerConfigured && <span id={`plan-${plan.key}-why`} className="visually-hidden">{t('bill.notConfigured')}</span>}</>;
         return <li key={plan.key} className={`billing-plan${current ? ' is-current' : ''}`}>
           <div className="billing-plan__head"><h4>{planName(plan)}</h4>{current && <span className="billing-plan__current">{t('bill.current')}</span>}</div>
           <p className="billing-plan__price">{price(plan)}</p>

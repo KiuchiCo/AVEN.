@@ -101,3 +101,13 @@ test('payment settings are validated and default to off', () => {
   assert.deepEqual([set.stripePrices.PLUS, set.stripePrices.BUSINESS, set.stripePrices.PRO], ['price_abc123', 'price_biz', undefined]);
   for (const bad of [{ STRIPE_SECRET_KEY: 'sk_test_x' }, { STRIPE_PRICE_PLUS: 'plus' }, { STRIPE_PRICE_PRO: 'prod_123' }, { STRIPE_BASE_URL: 'http://example.com' }]) assert.throws(() => readApiEnvironment({ ...base, ...bad }), /Invalid API environment/, JSON.stringify(bad));
 });
+
+test('yearly costs ten months of the monthly price, follows a changed monthly price, and can be set on its own', () => {
+  assert.deepEqual(planKeys.map((key) => catalog[key].yearlyPriceCents), [0, 9990, 19990, 29990, null]);
+  const moved = buildCatalog(env, parsePlanOverrides(JSON.stringify({ PRO: { priceCents: 2500 } })).overrides);
+  assert.equal(moved.PRO.yearlyPriceCents, 25000, 'a new monthly price brings its yearly price along');
+  const own = buildCatalog(env, parsePlanOverrides(JSON.stringify({ PRO: { priceCents: 2500, yearlyPriceCents: 24000 } })).overrides);
+  assert.equal(own.PRO.yearlyPriceCents, 24000);
+  assert.ok(parsePlanOverrides(JSON.stringify({ PRO: { yearlyPriceCents: -1 } })).errors[0].includes('yearlyPriceCents'));
+  for (const key of ['PLUS', 'PRO', 'BUSINESS']) assert.ok(catalog[key].yearlyPriceCents < catalog[key].priceCents * 12, `${key}: yearly is cheaper than twelve months`);
+});

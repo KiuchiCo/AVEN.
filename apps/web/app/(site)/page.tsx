@@ -150,7 +150,7 @@ export default async function HomePage() {
           <div className="site-section-head" data-reveal>
             <p className="site-kicker">Pricing</p>
             <h2 className="site-statement">Start free. <em>Grow</em> when you need to.</h2>
-            <p className="site-lead">Prices in Australian dollars, billed monthly per workspace.</p>
+            <p className="site-lead">Prices in Australian dollars per workspace, billed monthly or yearly.</p>
           </div>
           <PlanCards plans={plans} signedIn={signedIn} />
           <p className="site-actions"><Link className="site-arrow-link" href="/pricing">Compare every plan</Link></p>

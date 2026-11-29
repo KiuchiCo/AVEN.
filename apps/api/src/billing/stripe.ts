@@ -50,11 +50,12 @@ export class StripeClient {
     throw new BillingProviderError(`The payment provider refused the request${message ? `: ${message.slice(0, 160)}` : '.'}`);
   }
 
-  async createCheckout(input: { priceId: string; quantity: number; workspaceId: string; planKey: string; customerId?: string; customerEmail?: string; successUrl: string; cancelUrl: string }): Promise<string> {
+  async createCheckout(input: { priceId: string; quantity: number; workspaceId: string; planKey: string; interval?: 'month' | 'year'; customerId?: string; customerEmail?: string; successUrl: string; cancelUrl: string }): Promise<string> {
     const form: Record<string, string> = {
       mode: 'subscription', 'line_items[0][price]': input.priceId, 'line_items[0][quantity]': String(input.quantity),
       client_reference_id: input.workspaceId, 'metadata[workspaceId]': input.workspaceId, 'metadata[plan]': input.planKey,
       'subscription_data[metadata][workspaceId]': input.workspaceId, 'subscription_data[metadata][plan]': input.planKey,
+      'metadata[interval]': input.interval ?? 'month', 'subscription_data[metadata][interval]': input.interval ?? 'month',
       success_url: input.successUrl, cancel_url: input.cancelUrl,
     };
     if (input.customerId) form.customer = input.customerId; else if (input.customerEmail) form.customer_email = input.customerEmail;
@@ -83,6 +84,13 @@ export class StripeClient {
     const item = ((subscription.items as { data?: Array<{ id?: string }> } | undefined)?.data ?? [])[0];
     if (!item?.id) throw new BillingProviderError('The subscription has no items to update.');
     await this.request('POST', `/v1/subscription_items/${encodeURIComponent(item.id)}`, { quantity: String(quantity), proration_behavior: 'create_prorations' });
+  }
+
+  /** Adds the yearly price to a plan's product. Its id goes in STRIPE_PRICE_<PLAN>_YEARLY. Used by the setup script only. */
+  async createYearlyPrice(input: { productId: string; planKey: string; currency: string; unitAmount: number }): Promise<string> {
+    const price = await this.request('POST', '/v1/prices', { product: input.productId, currency: input.currency, unit_amount: String(input.unitAmount), 'recurring[interval]': 'year', 'metadata[plan]': input.planKey, 'metadata[interval]': 'year' });
+    if (typeof price.id !== 'string') throw new BillingProviderError('The payment provider did not return the yearly price.');
+    return price.id;
   }
 
   /**

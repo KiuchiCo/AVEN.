@@ -49,6 +49,6 @@ export class PublicPlansController {
 
   @Get()
   list() {
-    return { plans: Object.values(this.entitlements.catalog()).map(({ key, name, tagline, priceCents, currency, perSeat, selfServe, limits, perSeatLimits, features }) => ({ key, name, tagline, priceCents, currency, perSeat, selfServe, limits, perSeatLimits: perSeatLimits ?? null, features })) };
+    return { plans: Object.values(this.entitlements.catalog()).map(({ key, name, tagline, priceCents, yearlyPriceCents, currency, perSeat, selfServe, limits, perSeatLimits, features }) => ({ key, name, tagline, priceCents, yearlyPriceCents, currency, perSeat, selfServe, limits, perSeatLimits: perSeatLimits ?? null, features })) };
   }
 }

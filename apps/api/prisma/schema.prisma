@@ -1063,6 +1063,8 @@ model Subscription {
   /// ACTIVE, TRIALING, PAST_DUE keep paid limits; anything else counts as Free.
   status                 String    @db.VarChar(20)
   seats                  Int       @default(1)
+  /// month or year: how often the subscription is billed (from the price the provider charges).
+  billingInterval        String    @default("month") @db.VarChar(10)
   currentPeriodEnd       DateTime? @db.Timestamptz(3)
   cancelAtPeriodEnd      Boolean   @default(false)
   provider               String?   @db.VarChar(20)

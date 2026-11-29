@@ -2,12 +2,13 @@ import Link from 'next/link';
 import { faqGroups } from '../faq/faq-content';
 import { Rich } from '../help/rich';
 import { featureNames, formatBytes, formatLimit, loadPlans, type PublicPlan } from '../plans';
-import { Cta, PlanCards } from '../site-parts';
+import { Cta, planHighlights } from '../site-parts';
 import { isSignedIn } from '../site-auth';
-import { SeatCalculator } from '../demos/seat-calculator';
+import { PricingBoard } from './pricing-board';
+import './pricing.css';
 import { pageMeta } from '../site-meta';
 
-export const metadata = pageMeta('/pricing', 'Pricing', 'AVEN. plans in Australian dollars: Free, Plus, Pro, Business per seat, and Enterprise. Compare limits and features.');
+export const metadata = pageMeta('/pricing', 'Pricing', 'AVEN. plans in Australian dollars, billed monthly or yearly (two months free): Free, Plus, Pro, Business per seat, and Enterprise. Compare limits and features.');
 
 const storage = (plan: PublicPlan) => (plan.limits.storageBytes === null ? 'Unlimited' : plan.perSeatLimits?.storageBytes ? `${formatBytes(plan.perSeatLimits.storageBytes)} per seat` : formatBytes(plan.limits.storageBytes));
 const credits = (plan: PublicPlan) => (plan.limits.aiCredits === null ? 'Unlimited' : plan.perSeatLimits?.aiCredits ? `${plan.perSeatLimits.aiCredits.toLocaleString('en-AU')} per seat` : plan.limits.aiCredits.toLocaleString('en-AU'));
@@ -24,21 +25,26 @@ const rows: [string, (plan: PublicPlan) => string][] = [
 export default async function PricingPage() {
   const [plans, signedIn] = await Promise.all([loadPlans(), isSignedIn()]);
   const billing = faqGroups.find((group) => group.id === 'plans-billing')!;
-  const business = plans?.find((plan) => plan.key === 'BUSINESS');
+  const shown = plans?.filter((plan) => plan.key !== 'ENTERPRISE').map((plan) => ({ ...plan, yearlyPriceCents: plan.yearlyPriceCents ?? null })) ?? [];
   return (
     <>
-      <section className="site-page-hero is-centred">
+      <section className="site-pricing-hero">
         <div className="site-wrap">
-          <p className="site-eyebrow">Pricing</p>
-          <h1 className="site-display-xl" style={{ fontSize: 'clamp(2.8rem, 1.2rem + 5vw, 6rem)' }}>Simple plans for every <em>stage</em><span className="site-dot" /></h1>
-          <p className="site-lead">Every plan includes the core of AVEN. Plans differ in how much room you have, and analytics and a few advanced features come with Pro and above. Prices are in Australian dollars, billed monthly per workspace.</p>
+          <p className="site-kicker">Pricing</p>
+          <div className="site-pricing-hero-grid">
+            <h1 className="site-pricing-title">Pay for room, not for <em>the basics</em><span className="site-dot" /></h1>
+            <div>
+              <p className="site-lead">Every plan includes the core of AVEN. Plans differ in how much room you have; analytics and a few advanced features come with Pro and above.</p>
+              <ul className="site-pricing-facts"><li>Australian dollars, per workspace</li><li>Monthly, or yearly with two months free</li><li>Paid securely through Stripe</li></ul>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section className="site-section">
+      <section className="site-section site-pricing-board-section">
         <div className="site-wrap">
-          <PlanCards plans={plans} signedIn={signedIn} />
-          {business?.priceCents ? <SeatCalculator priceCents={business.priceCents} storagePerSeatGb={business.perSeatLimits?.storageBytes ? Math.round(business.perSeatLimits.storageBytes / 1024 ** 3) : null} creditsPerSeat={business.perSeatLimits?.aiCredits ?? null} /> : null}
+          {plans ? <PricingBoard plans={shown} highlights={Object.fromEntries(shown.map((plan) => [plan.key, planHighlights(plan)]))} enterprise={plans.find((plan) => plan.key === 'ENTERPRISE') ?? null} signedIn={signedIn} />
+            : <p className="site-notice" role="status">Prices could not be loaded just now. Current prices are always shown in your workspace settings, or contact us and we will send them.</p>}
         </div>
       </section>
 

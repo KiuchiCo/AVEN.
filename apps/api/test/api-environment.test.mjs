@@ -98,3 +98,9 @@ test('Cloudflare R2 is configured through the S3 settings: region auto and the a
   assert.throws(() => readApiEnvironment({ ...base, STORAGE_DRIVER: 's3', S3_BUCKET: 'b' }), /S3_ACCESS_KEY_ID/);
   assert.equal(readApiEnvironment(base).storageDriver, 'local', 'with nothing set, files stay on local disk');
 });
+
+test('monthly and yearly Stripe prices are read separately, and a malformed yearly id is refused', () => {
+  const environment = readApiEnvironment({ DATABASE_URL: databaseUrl, STRIPE_PRICE_PRO: 'price_pro', STRIPE_PRICE_PRO_YEARLY: 'price_pro_year' });
+  assert.deepEqual([environment.stripePrices, environment.stripeYearlyPrices], [{ PRO: 'price_pro' }, { PRO: 'price_pro_year' }]);
+  assert.throws(() => readApiEnvironment({ DATABASE_URL: databaseUrl, STRIPE_PRICE_PLUS_YEARLY: 'yearly' }), /STRIPE_PRICE_PLUS_YEARLY/);
+});

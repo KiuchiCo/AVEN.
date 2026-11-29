@@ -6,7 +6,7 @@ import { readApiEnvironment } from '../config/api-environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { EntitlementsService } from './entitlements.service.js';
-import { planKeys, type PlanKey } from './plans.js';
+import { planKeys, type BillingInterval, type PlanKey } from './plans.js';
 import { BillingProviderError, StripeClient } from './stripe.js';
 
 export const STRIPE = Symbol('STRIPE');
@@ -34,16 +34,19 @@ export class BillingService {
       this.prisma.billingInvoice.findMany({ where: { workspaceId }, orderBy: { createdAt: 'desc' }, take: 12, select: { id: true, number: true, status: true, amountCents: true, currency: true, hostedUrl: true, createdAt: true } }),
       this.prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId, userId } }, select: { role: true } }),
     ]);
-    const { stripePrices } = readApiEnvironment();
+    const { stripePrices, stripeYearlyPrices } = readApiEnvironment();
     const catalog = Object.values(this.entitlements.catalog());
+    const interval: BillingInterval = entitlements.planKey !== 'FREE' && subscription?.billingInterval === 'year' ? 'year' : 'month';
     return {
-      plan: { key: entitlements.planKey, name: entitlements.plan.name, priceCents: entitlements.plan.priceCents, perSeat: entitlements.plan.perSeat },
+      plan: { key: entitlements.planKey, name: entitlements.plan.name, priceCents: entitlements.plan.priceCents, yearlyPriceCents: entitlements.plan.yearlyPriceCents, perSeat: entitlements.plan.perSeat },
+      interval,
       status: subscription && entitlements.planKey !== 'FREE' ? subscription.status : 'FREE',
       subscriptionStatus: subscription?.status ?? null,
       seats: entitlements.seats, currentPeriodEnd: subscription?.currentPeriodEnd ?? null, cancelAtPeriodEnd: subscription?.cancelAtPeriodEnd ?? false,
       limits: entitlements.limits, usage, features: [...entitlements.features],
       providerConfigured: this.stripe !== null, canManage: role?.role === 'OWNER', hasBillingAccount: Boolean(subscription?.providerCustomerId),
-      plans: catalog.map((plan) => ({ key: plan.key, name: plan.name, tagline: plan.tagline, priceCents: plan.priceCents, currency: plan.currency, perSeat: plan.perSeat, selfServe: plan.selfServe, limits: plan.limits, perSeatLimits: plan.perSeatLimits ?? null, features: plan.features, purchasable: this.stripe !== null && plan.selfServe && Boolean(stripePrices[plan.key as 'PLUS']) })),
+      plans: catalog.map((plan) => ({ key: plan.key, name: plan.name, tagline: plan.tagline, priceCents: plan.priceCents, yearlyPriceCents: plan.yearlyPriceCents, currency: plan.currency, perSeat: plan.perSeat, selfServe: plan.selfServe, limits: plan.limits, perSeatLimits: plan.perSeatLimits ?? null, features: plan.features,
+        purchasable: this.stripe !== null && plan.selfServe && Boolean(stripePrices[plan.key as 'PLUS']), purchasableYearly: this.stripe !== null && plan.selfServe && Boolean(stripeYearlyPrices[plan.key as 'PLUS']) })),
       invoices,
     };
   }
@@ -66,23 +69,27 @@ export class BillingService {
 
   // ---- changing plan ---------------------------------------------------------------------------------------
 
-  /** Starts a Stripe Checkout for a new subscription. Changes to an existing subscription go through the portal. */
+  /** Starts a Stripe Checkout for a new subscription, billed monthly or yearly. Changes to an existing subscription go through the portal. */
   async checkout(identity: AuthenticatedIdentity, workspaceId: string, body: unknown) {
     const { email } = await this.owner(identity, workspaceId);
     const stripe = this.requireProvider();
     const planKey = body && typeof body === 'object' ? (body as { plan?: unknown }).plan : undefined;
+    const requested = body && typeof body === 'object' ? (body as { interval?: unknown }).interval : undefined;
+    if (requested !== undefined && requested !== 'month' && requested !== 'year') throw new BadRequestException('Choose monthly or yearly billing.');
+    const interval: BillingInterval = requested === 'year' ? 'year' : 'month';
     const plan = typeof planKey === 'string' && planKeys.includes(planKey as PlanKey) ? this.entitlements.catalog()[planKey as PlanKey] : null;
     if (!plan) throw new BadRequestException('Choose a plan.');
     if (!plan.selfServe) throw new BadRequestException(plan.key === 'ENTERPRISE' ? 'Enterprise plans are arranged directly rather than bought here.' : 'That plan can’t be purchased.');
-    const { stripePrices, webBaseUrl } = readApiEnvironment();
-    const priceId = stripePrices[plan.key as 'PLUS'];
-    if (!priceId) throw new ServiceUnavailableException(`The ${plan.name} plan isn’t available to buy yet: its price hasn’t been set up with the payment provider.`);
-    // The price in Stripe is what actually gets charged. If it is not the price AVEN shows (wrong currency or amount, archived, not monthly), stop before anyone pays it.
+    const { stripePrices, stripeYearlyPrices, webBaseUrl } = readApiEnvironment();
+    const priceId = (interval === 'year' ? stripeYearlyPrices : stripePrices)[plan.key as 'PLUS'];
+    const setting = `STRIPE_PRICE_${plan.key}${interval === 'year' ? '_YEARLY' : ''}`;
+    if (!priceId) throw new ServiceUnavailableException(`The ${plan.name} plan isn’t available to buy ${interval === 'year' ? 'yearly' : 'yet'}: its ${interval === 'year' ? 'yearly ' : ''}price hasn’t been set up with the payment provider.`);
+    // The price in Stripe is what actually gets charged. If it is not the price AVEN shows (wrong currency, amount or interval, archived), stop before anyone pays it.
     await this.wrap(async () => {
       const price = await stripe.getPrice(priceId);
-      const expected = plan.priceCents ?? -1;
-      if (!price.active || price.currency.toLowerCase() !== plan.currency.toLowerCase() || price.unitAmount !== expected || price.interval !== 'month' || price.usageType !== 'licensed') {
-        throw new ServiceUnavailableException(`The ${plan.name} plan can’t be bought right now: the price configured in Stripe (STRIPE_PRICE_${plan.key}) doesn’t match the ${plan.currency.toUpperCase()} ${(expected / 100).toFixed(2)} per month that AVEN shows. An administrator needs to fix it.`);
+      const expected = (interval === 'year' ? plan.yearlyPriceCents : plan.priceCents) ?? -1;
+      if (!price.active || price.currency.toLowerCase() !== plan.currency.toLowerCase() || price.unitAmount !== expected || price.interval !== interval || price.usageType !== 'licensed') {
+        throw new ServiceUnavailableException(`The ${plan.name} plan can’t be bought right now: the price configured in Stripe (${setting}) doesn’t match the ${plan.currency.toUpperCase()} ${(expected / 100).toFixed(2)} per ${interval} that AVEN shows. An administrator needs to fix it.`);
       }
     });
     const current = await this.entitlements.forWorkspace(workspaceId);
@@ -90,7 +97,7 @@ export class BillingService {
     if (subscription?.providerSubscriptionId && current.planKey !== 'FREE') throw new ConflictException('This workspace already has a subscription. Use “Manage billing” to change or cancel it.');
     const seats = plan.perSeat ? Math.max(1, await this.entitlements.memberCount(workspaceId)) : 1;
     const base = webBaseUrl.replace(/\/$/, '');
-    const url = await this.wrap(() => stripe.createCheckout({ priceId, quantity: seats, workspaceId, planKey: plan.key, customerId: subscription?.providerCustomerId ?? undefined, customerEmail: email, successUrl: `${base}/workspace/settings?billing=success`, cancelUrl: `${base}/workspace/settings?billing=cancelled` }));
+    const url = await this.wrap(() => stripe.createCheckout({ priceId, quantity: seats, workspaceId, planKey: plan.key, interval, customerId: subscription?.providerCustomerId ?? undefined, customerEmail: email, successUrl: `${base}/workspace/settings?billing=success`, cancelUrl: `${base}/workspace/settings?billing=cancelled` }));
     return { url };
   }
 
@@ -147,9 +154,14 @@ export class BillingService {
     }
   }
 
-  private planFromPrice(priceId: unknown): PlanKey | null {
-    const { stripePrices } = readApiEnvironment();
-    return (Object.entries(stripePrices).find(([, id]) => id === priceId)?.[0] as PlanKey | undefined) ?? null;
+  /** The plan and billing interval a configured Stripe price stands for. */
+  private planFromPrice(priceId: unknown): { planKey: PlanKey; interval: BillingInterval } | null {
+    const { stripePrices, stripeYearlyPrices } = readApiEnvironment();
+    for (const [prices, interval] of [[stripePrices, 'month'], [stripeYearlyPrices, 'year']] as const) {
+      const planKey = Object.entries(prices).find(([, id]) => id === priceId)?.[0] as PlanKey | undefined;
+      if (planKey) return { planKey, interval };
+    }
+    return null;
   }
 
   private async workspaceFor(transaction: Prisma.TransactionClient, object: StripeObject): Promise<string | null> {
@@ -176,7 +188,8 @@ export class BillingService {
         if (existing?.providerCustomerId && customer && existing.providerCustomerId !== customer) return null;
         if (stale(existing)) return null;
         const paid = object.payment_status === 'paid' || object.payment_status === 'no_payment_required';
-        const data = { provider: 'stripe', providerCustomerId: customer, providerSubscriptionId: typeof object.subscription === 'string' ? object.subscription : null, ...(planKey ? { planKey } : {}), ...stamp };
+        const interval = object.metadata?.interval === 'year' || object.metadata?.interval === 'month' ? { billingInterval: object.metadata.interval as string } : {};
+        const data = { provider: 'stripe', providerCustomerId: customer, providerSubscriptionId: typeof object.subscription === 'string' ? object.subscription : null, ...(planKey ? { planKey } : {}), ...interval, ...stamp };
         await transaction.subscription.upsert({ where: { workspaceId }, create: { workspaceId, planKey: planKey ?? 'FREE', status: paid && planKey ? 'ACTIVE' : 'INCOMPLETE', seats: 1, ...data }, update: { ...data, ...(paid && planKey ? { status: 'ACTIVE' } : {}) } });
         return workspaceId;
       }
@@ -186,11 +199,15 @@ export class BillingService {
         if (existing?.providerCustomerId && customer && existing.providerCustomerId !== customer) return null;
         if (stale(existing)) return null;
         const item = object.items?.data?.[0];
-        const planKey = this.planFromPrice(item?.price?.id) ?? (planKeys.includes(object.metadata?.plan) ? object.metadata.plan as PlanKey : null) ?? (existing?.planKey as PlanKey | undefined) ?? null;
+        const known = this.planFromPrice(item?.price?.id);
+        const planKey = known?.planKey ?? (planKeys.includes(object.metadata?.plan) ? object.metadata.plan as PlanKey : null) ?? (existing?.planKey as PlanKey | undefined) ?? null;
         if (!planKey) return null;
+        // The price Stripe charges says how often: a switch between monthly and yearly in the portal arrives here.
+        const recurring = item?.price?.recurring?.interval;
+        const billingInterval = known?.interval ?? (recurring === 'year' || recurring === 'month' ? recurring : existing?.billingInterval ?? 'month');
         const deleted = event.type === 'customer.subscription.deleted';
         const quantity = Number.isInteger(item?.quantity) && item.quantity > 0 ? item.quantity : 1;
-        const data = { planKey, status: deleted ? 'CANCELED' : knownStatus(object.status), seats: quantity, currentPeriodEnd: unix(object.current_period_end ?? item?.current_period_end), cancelAtPeriodEnd: !deleted && object.cancel_at_period_end === true, provider: 'stripe', providerCustomerId: customer ?? existing?.providerCustomerId ?? null, providerSubscriptionId: typeof object.id === 'string' ? object.id : existing?.providerSubscriptionId ?? null };
+        const data = { planKey, billingInterval, status: deleted ? 'CANCELED' : knownStatus(object.status), seats: quantity, currentPeriodEnd: unix(object.current_period_end ?? item?.current_period_end), cancelAtPeriodEnd: !deleted && object.cancel_at_period_end === true, provider: 'stripe', providerCustomerId: customer ?? existing?.providerCustomerId ?? null, providerSubscriptionId: typeof object.id === 'string' ? object.id : existing?.providerSubscriptionId ?? null };
         await transaction.subscription.upsert({ where: { workspaceId }, create: { workspaceId, ...data, ...stamp }, update: { ...data, ...stamp } });
         return workspaceId;
       }

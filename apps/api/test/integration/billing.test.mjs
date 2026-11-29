@@ -14,12 +14,12 @@ describe('plans, limits and billing', { skip }, () => {
   const event = (type, object) => ({ id: `evt_${++seq}_${t.run}`, type, data: { object } });
   const subscriptionEvent = (type, workspaceId, fields = {}) => event(type, { object: 'subscription', id: `sub_${t.run}`, customer: `cus_${t.run}`, status: 'active', metadata: { workspaceId, plan: 'PRO' }, cancel_at_period_end: false, current_period_end: Math.floor(Date.now() / 1000) + 86400 * 30, items: { data: [{ price: { id: 'price_pro' }, quantity: 1 }] }, ...fields });
 
-  const stripePrices = { price_plus: { currency: 'aud', unit_amount: 999 }, price_pro: { currency: 'aud', unit_amount: 1999 }, price_business: { currency: 'aud', unit_amount: 2999 } };
+  const stripePrices = { price_plus: { currency: 'aud', unit_amount: 999 }, price_pro: { currency: 'aud', unit_amount: 1999 }, price_business: { currency: 'aud', unit_amount: 2999 }, price_pro_year: { currency: 'aud', unit_amount: 19990, recurring: { interval: 'year', usage_type: 'licensed' } } };
   before(async () => {
     stripeCalls = [];
     stripe = createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => { stripeCalls.push({ method: req.method, url: req.url, body: b }); res.setHeader('content-type', 'application/json'); if (req.url.startsWith('/v1/prices/')) { const id = req.url.split('?')[0].split('/').pop(); return res.end(JSON.stringify({ id, active: true, recurring: { interval: 'month', usage_type: 'licensed' }, ...stripePrices[id] })); } if (req.url === '/v1/checkout/sessions') return res.end(JSON.stringify({ url: 'https://checkout.stripe.test/session' })); if (req.url === '/v1/billing_portal/sessions') return res.end(JSON.stringify({ url: 'https://billing.stripe.test/portal' })); if (req.method === 'GET') return res.end(JSON.stringify({ items: { data: [{ id: 'si_1' }] } })); res.end('{}'); }); });
     await new Promise((resolve) => stripe.listen(0, '127.0.0.1', resolve));
-    t = await boot({ STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: SECRET, STRIPE_BASE_URL: `http://127.0.0.1:${stripe.address().port}`, STRIPE_PRICE_PLUS: 'price_plus', STRIPE_PRICE_PRO: 'price_pro', STRIPE_PRICE_BUSINESS: 'price_business' });
+    t = await boot({ STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: SECRET, STRIPE_BASE_URL: `http://127.0.0.1:${stripe.address().port}`, STRIPE_PRICE_PLUS: 'price_plus', STRIPE_PRICE_PRO: 'price_pro', STRIPE_PRICE_BUSINESS: 'price_business', STRIPE_PRICE_PRO_YEARLY: 'price_pro_year' });
     for (const name of ['olive', 'mia']) await t.user(name);
     W = await t.workspace('olive'); await t.member(W.id, 'mia', 'MEMBER');
   });
@@ -115,6 +115,32 @@ describe('plans, limits and billing', { skip }, () => {
     const blocked = await t.call('mia', 'POST', `${ws(F)}/members/invitations`, { email: 'new@integration.test', role: 'MEMBER' });
     assert.equal(blocked.status, 402);
     assert.equal((await t.call('mia', 'POST', `${ws(F)}/members/invitations`, { email: 'guest@integration.test', role: 'GUEST' })).status, 201);
+  });
+
+  test('yearly checkout charges the yearly price, only where one is set, and the subscription remembers it is yearly', async () => {
+    const Y = (await t.call('olive', 'POST', '/session/workspaces', { name: `Yearly ${t.run}` })).body;
+    const overview = (await t.call('olive', 'GET', `${ws(Y)}/billing`)).body;
+    const pro = overview.plans.find((p) => p.key === 'PRO');
+    assert.deepEqual([pro.yearlyPriceCents, pro.purchasableYearly, overview.plans.find((p) => p.key === 'PLUS').purchasableYearly, overview.interval], [19990, true, false, 'month']);
+    assert.equal((await t.call('olive', 'POST', `${ws(Y)}/billing/checkout`, { plan: 'PRO', interval: 'week' })).status, 400);
+    const plusYearly = await t.call('olive', 'POST', `${ws(Y)}/billing/checkout`, { plan: 'PLUS', interval: 'year' });
+    assert.equal(plusYearly.status, 503); assert.match(plusYearly.body.message, /yearly/);
+    const ok = await t.call('olive', 'POST', `${ws(Y)}/billing/checkout`, { plan: 'PRO', interval: 'year' });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    const session = new URLSearchParams(stripeCalls.filter((c) => c.url === '/v1/checkout/sessions').at(-1).body);
+    assert.deepEqual([session.get('line_items[0][price]'), session.get('metadata[interval]'), session.get('subscription_data[metadata][interval]')], ['price_pro_year', 'year', 'year']);
+    // The monthly price must not be sold as the yearly one, nor the other way round.
+    const swapped = { ...stripePrices.price_pro_year };
+    try { stripePrices.price_pro_year.recurring = { interval: 'month', usage_type: 'licensed' }; const refused = await t.call('olive', 'POST', `${ws(Y)}/billing/checkout`, { plan: 'PRO', interval: 'year' }); assert.equal(refused.status, 503); assert.match(refused.body.message, /STRIPE_PRICE_PRO_YEARLY/); }
+    finally { Object.assign(stripePrices.price_pro_year, swapped); }
+    const sub = (fields) => event('customer.subscription.updated', { object: 'subscription', id: `sub_y_${t.run}`, customer: `cus_y_${t.run}`, status: 'active', metadata: { workspaceId: Y.id, plan: 'PRO' }, cancel_at_period_end: false, current_period_end: Math.floor(Date.now() / 1000) + 86400 * 365, items: { data: [{ price: { id: 'price_pro_year', recurring: { interval: 'year' } }, quantity: 1 }] }, ...fields });
+    assert.equal((await hook(sub({}))).status, 200);
+    let after = (await t.call('olive', 'GET', `${ws(Y)}/billing`)).body;
+    assert.deepEqual([after.plan.key, after.interval], ['PRO', 'year']);
+    // Switching to monthly in the provider's portal arrives as an update with the monthly price.
+    assert.equal((await hook(sub({ items: { data: [{ price: { id: 'price_pro', recurring: { interval: 'month' } }, quantity: 1 }] } }))).status, 200);
+    after = (await t.call('olive', 'GET', `${ws(Y)}/billing`)).body;
+    assert.deepEqual([after.plan.key, after.interval], ['PRO', 'month']);
   });
 
   test('checkout refuses to start when the price in Stripe is not the price AVEN shows', async () => {

@@ -398,6 +398,12 @@ html { scrollbar-gutter: stable; } /* a page with a scrollbar and one without mu
 /* Billing: what each plan offers, side by side. */
 .billing-plans { margin-top: 18px; }
 .billing-plans > h3 { margin: 0 0 10px; font: 600 14px var(--aven-interface-font); color: var(--m-ink); }
+.billing-plans__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 10px; }
+.billing-plans__head > h3 { margin: 0; font: 600 14px var(--aven-interface-font); color: var(--m-ink); }
+.billing-interval { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px; border: 1px solid var(--m-border); border-radius: 999px; background: var(--m-card); }
+.billing-interval button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; font: 500 13px var(--aven-interface-font); color: var(--m-muted); cursor: pointer; }
+.billing-interval button[aria-checked='true'] { background: var(--m-ink); color: var(--m-card-solid); }
+.billing-interval__note { padding: 0 10px 0 4px; font-size: 12px; color: var(--m-muted); }
 .billing-plans > ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .billing-plan { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--m-border); border-radius: var(--ds-radius-lg); background: var(--m-card-solid); }
 .billing-plan.is-current { border-color: var(--m-focus); background: var(--m-active-soft); }

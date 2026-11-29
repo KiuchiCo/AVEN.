@@ -29,6 +29,8 @@ export type Plan = {
   tagline: string;
   /** Per month, in `currency`. Null for plans priced by agreement. */
   priceCents: number | null;
+  /** For twelve months, billed once a year (per seat on per-seat plans). Defaults to ten months' price: two months free. */
+  yearlyPriceCents: number | null;
   currency: 'aud';
   perSeat: boolean;
   selfServe: boolean;
@@ -40,12 +42,17 @@ export type Plan = {
 
 const GB = 1024 ** 3;
 
+/** Paying yearly costs this many months of the monthly price: two months free, about 17% less. */
+export const YEARLY_MONTHS_CHARGED = 10;
+export const yearlyPrice = (monthlyCents: number | null) => (monthlyCents === null ? null : monthlyCents * YEARLY_MONTHS_CHARGED);
+export type BillingInterval = 'month' | 'year';
+
 /** Free-plan limits that already existed as environment settings keep following them. */
 export type EnvDefaults = { storageBytes: number; aiCredits: number };
 
 /** The built-in prices and limits. Prices are provisional: override them with BILLING_PLAN_OVERRIDES. */
 export function defaultCatalog(env: EnvDefaults): Record<PlanKey, Plan> {
-  return {
+  const plans: Record<PlanKey, Omit<Plan, 'yearlyPriceCents'>> = {
     FREE: { key: 'FREE', name: 'Free', tagline: 'Core modules for getting started', priceCents: 0, currency: 'aud', perSeat: false, selfServe: false, features: [],
       limits: { projects: 5, databases: 3, workflows: 3, customAgents: 0, members: 3, storageBytes: env.storageBytes, aiCredits: env.aiCredits } },
     PLUS: { key: 'PLUS', name: 'Plus', tagline: 'More room for individual work', priceCents: 999, currency: 'aud', perSeat: false, selfServe: true, features: [],
@@ -57,9 +64,10 @@ export function defaultCatalog(env: EnvDefaults): Record<PlanKey, Plan> {
     ENTERPRISE: { key: 'ENTERPRISE', name: 'Enterprise', tagline: 'Custom terms and limits, arranged directly', priceCents: null, currency: 'aud', perSeat: false, selfServe: false, features: ['advancedAutomation', 'aiAgents', 'analytics', 'auditLog', 'rolePermissions'],
       limits: { projects: null, databases: null, workflows: null, customAgents: null, members: null, storageBytes: null, aiCredits: null } },
   };
+  return Object.fromEntries(planKeys.map((key) => [key, { ...plans[key], yearlyPriceCents: yearlyPrice(plans[key].priceCents) }])) as Record<PlanKey, Plan>;
 }
 
-export type PlanOverrides = Partial<Record<PlanKey, { priceCents?: number | null; name?: string; tagline?: string; limits?: Partial<Limits>; perSeatLimits?: Plan['perSeatLimits'] }>>;
+export type PlanOverrides = Partial<Record<PlanKey, { priceCents?: number | null; yearlyPriceCents?: number | null; name?: string; tagline?: string; limits?: Partial<Limits>; perSeatLimits?: Plan['perSeatLimits'] }>>;
 
 const limitKeys: LimitKey[] = ['projects', 'databases', 'workflows', 'customAgents', 'members', 'storageBytes', 'aiCredits'];
 
@@ -74,8 +82,8 @@ export function parsePlanOverrides(raw: string | undefined): { overrides: PlanOv
     if (!planKeys.includes(key as PlanKey)) { errors.push(`BILLING_PLAN_OVERRIDES has an unknown plan “${key}”`); continue; }
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) { errors.push(`BILLING_PLAN_OVERRIDES.${key} must be an object`); continue; }
     const e = entry as Record<string, unknown>; const clean: NonNullable<PlanOverrides[PlanKey]> = {};
-    for (const field of Object.keys(e)) if (!['priceCents', 'name', 'tagline', 'limits', 'perSeatLimits'].includes(field)) errors.push(`BILLING_PLAN_OVERRIDES.${key} has an unknown field “${field}”`);
-    if ('priceCents' in e) { if (e.priceCents === null || (Number.isInteger(e.priceCents) && (e.priceCents as number) >= 0 && (e.priceCents as number) <= 10_000_000)) clean.priceCents = e.priceCents as number | null; else errors.push(`BILLING_PLAN_OVERRIDES.${key}.priceCents must be a whole number of cents or null`); }
+    for (const field of Object.keys(e)) if (!['priceCents', 'yearlyPriceCents', 'name', 'tagline', 'limits', 'perSeatLimits'].includes(field)) errors.push(`BILLING_PLAN_OVERRIDES.${key} has an unknown field “${field}”`);
+    for (const field of ['priceCents', 'yearlyPriceCents'] as const) if (field in e) { const amount = e[field]; if (amount === null || (Number.isInteger(amount) && (amount as number) >= 0 && (amount as number) <= 100_000_000)) clean[field] = amount as number | null; else errors.push(`BILLING_PLAN_OVERRIDES.${key}.${field} must be a whole number of cents or null`); }
     for (const field of ['name', 'tagline'] as const) if (field in e) { if (typeof e[field] === 'string' && (e[field] as string).length <= 120) clean[field] = e[field] as string; else errors.push(`BILLING_PLAN_OVERRIDES.${key}.${field} must be text up to 120 characters`); }
     for (const group of ['limits', 'perSeatLimits'] as const) if (group in e) {
       const source = e[group];
@@ -98,7 +106,9 @@ export function buildCatalog(env: EnvDefaults, overrides: PlanOverrides = {}): R
   for (const key of planKeys) {
     const o = overrides[key]; if (!o) continue;
     const plan = catalog[key];
-    catalog[key] = { ...plan, ...(o.priceCents !== undefined ? { priceCents: o.priceCents } : {}), ...(o.name ? { name: o.name } : {}), ...(o.tagline ? { tagline: o.tagline } : {}), limits: { ...plan.limits, ...(o.limits ?? {}) }, ...(plan.perSeatLimits || o.perSeatLimits ? { perSeatLimits: { ...plan.perSeatLimits, ...(o.perSeatLimits ?? {}) } } : {}) };
+    // A new monthly price brings its yearly price along (ten months' worth) unless the yearly price is set as well.
+    const priceCents = o.priceCents !== undefined ? o.priceCents : plan.priceCents;
+    catalog[key] = { ...plan, priceCents, yearlyPriceCents: o.yearlyPriceCents !== undefined ? o.yearlyPriceCents : yearlyPrice(priceCents), ...(o.name ? { name: o.name } : {}), ...(o.tagline ? { tagline: o.tagline } : {}), limits: { ...plan.limits, ...(o.limits ?? {}) }, ...(plan.perSeatLimits || o.perSeatLimits ? { perSeatLimits: { ...plan.perSeatLimits, ...(o.perSeatLimits ?? {}) } } : {}) };
   }
   return catalog;
 }

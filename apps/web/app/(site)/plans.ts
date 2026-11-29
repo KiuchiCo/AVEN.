@@ -1,7 +1,9 @@
 /** The price list, read from the API's public catalogue (GET /plans): the same one the app bills by, so the website can never quote a different price. */
 export type PublicPlan = {
   key: 'FREE' | 'PLUS' | 'PRO' | 'BUSINESS' | 'ENTERPRISE';
-  name: string; tagline: string; priceCents: number | null; currency: 'aud'; perSeat: boolean; selfServe: boolean;
+  name: string; tagline: string; priceCents: number | null;
+  /** Twelve months, billed once a year (ten months' price). Optional while an older API without it is still running. */
+  yearlyPriceCents: number | null; currency: 'aud'; perSeat: boolean; selfServe: boolean;
   limits: Record<'projects' | 'databases' | 'workflows' | 'customAgents' | 'members' | 'storageBytes' | 'aiCredits', number | null>;
   perSeatLimits: { storageBytes?: number; aiCredits?: number } | null;
   features: ('advancedAutomation' | 'aiAgents' | 'analytics' | 'auditLog' | 'rolePermissions')[];
