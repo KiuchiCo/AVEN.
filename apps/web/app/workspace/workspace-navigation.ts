@@ -24,8 +24,14 @@ export const workspaceNavigation = [
   { key: 'nav.people', label: 'People', href: '/workspace/members', icon: 'people' },
 ] as const satisfies readonly { key: Key; label: string; href: string; icon: string }[];
 
-/** The sidebar's two groups, in the order they appear. Everything in workspaceNavigation is in exactly one of them. */
-export const navigationGroups = [
-  { label: null, key: null, hrefs: ['/workspace', '/workspace/inbox', '/workspace/intake', '/workspace/calendar', '/workspace/tasks', '/workspace/activity'] },
-  { label: 'Workspace', key: 'group.workspace' as const, hrefs: ['/workspace/projects', '/workspace/documents', '/workspace/databases', '/workspace/knowledge', '/workspace/decisions', '/workspace/meetings', '/workspace/whiteboards', '/workspace/messages', '/workspace/files', '/workspace/automations', '/workspace/intelligence', '/workspace/approvals', '/workspace/analytics', '/workspace/labels', '/workspace/members'] },
+/**
+ * The dock's order: every destination, everyday places first. Search and Settings close the list; pinned pages follow them.
+ * Each entry is a workspaceNavigation href, '/workspace/search' or '/workspace/settings'. The test in tests/dock-destinations.test.mjs
+ * keeps this complete: every module appears exactly once.
+ */
+export const dockOrder = [
+  '/workspace', '/workspace/inbox', '/workspace/tasks', '/workspace/calendar', '/workspace/projects', '/workspace/documents', '/workspace/intelligence',
+  '/workspace/messages', '/workspace/meetings', '/workspace/decisions', '/workspace/knowledge', '/workspace/databases', '/workspace/whiteboards', '/workspace/files',
+  '/workspace/intake', '/workspace/activity', '/workspace/automations', '/workspace/approvals', '/workspace/analytics', '/workspace/labels', '/workspace/members',
+  '/workspace/search', '/workspace/settings',
 ] as const;

@@ -56,7 +56,7 @@ export const troubleshooting: HelpArticle[] = [
     sections: [
       section('Work through these in order',
         steps(
-          '**Right workspace?** Open the workspace menu at the top of the sidebar. Everything belongs to exactly one workspace.',
+          '**Right workspace?** Open the workspace menu at the top left, next to AVEN. Everything belongs to exactly one workspace.',
           '**Search** for its name (at least two characters).',
           '**Filters:** in task and database views, clear filters and check saved views.',
           '**Archived?** Projects with status Archived and archived Knowledge items are kept, just set aside. Check archived filters.',

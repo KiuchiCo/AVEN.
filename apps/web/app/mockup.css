@@ -7,7 +7,6 @@
   --aven-interface-font: var(--font-interface), Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --m-page: #f8f6f1;
   --m-page-wash: linear-gradient(135deg, #fbf9f5 0%, #f6f1e9 55%, #f1eadf 100%);
-  --m-sidebar: rgb(246 242 235 / 88%);
   --m-card: rgb(255 255 255 / 76%);
   --m-card-solid: #fffdfa;
   --m-border: rgb(107 87 70 / 11%);
@@ -25,8 +24,7 @@
   --m-hero-opacity: 1;
 }
 :root[data-theme='dark'] {
-  --m-page: #151310; --m-page-wash: linear-gradient(135deg, #17140f 0%, #13110e 100%);
-  --m-sidebar: rgb(30 27 23 / 90%); --m-card: rgb(40 36 31 / 78%); --m-card-solid: #231f1a; --m-border: rgb(255 255 255 / 8%);
+  --m-page: #151310; --m-page-wash: linear-gradient(135deg, #17140f 0%, #13110e 100%); --m-card: rgb(40 36 31 / 78%); --m-card-solid: #231f1a; --m-border: rgb(255 255 255 / 8%);
   --m-shadow: 0 1px 0 rgb(0 0 0 / 24%); --m-field: rgb(44 40 34 / 90%); --m-chip: #332e27; --m-active: #3a342b;
   --m-ink: #e8e3da; --m-muted: #a29b8f; --m-primary: #e9e3d9; --m-primary-ink: #1d1a16;
   --m-pill-high: #4a3123; --m-pill-high-ink: #f0a97d; --m-pill-medium: #25374a; --m-pill-medium-ink: #8fb6dd; --m-pill-low: #38332c; --m-pill-low-ink: #b2aa9c;
@@ -34,8 +32,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme='system'] {
-    --m-page: #151310; --m-page-wash: linear-gradient(135deg, #17140f 0%, #13110e 100%);
-    --m-sidebar: rgb(30 27 23 / 90%); --m-card: rgb(40 36 31 / 78%); --m-card-solid: #231f1a; --m-border: rgb(255 255 255 / 8%);
+    --m-page: #151310; --m-page-wash: linear-gradient(135deg, #17140f 0%, #13110e 100%); --m-card: rgb(40 36 31 / 78%); --m-card-solid: #231f1a; --m-border: rgb(255 255 255 / 8%);
     --m-shadow: 0 1px 0 rgb(0 0 0 / 24%); --m-field: rgb(44 40 34 / 90%); --m-chip: #332e27; --m-active: #3a342b;
     --m-ink: #e8e3da; --m-muted: #a29b8f; --m-primary: #e9e3d9; --m-primary-ink: #1d1a16;
     --m-pill-high: #4a3123; --m-pill-high-ink: #f0a97d; --m-pill-medium: #25374a; --m-pill-medium-ink: #8fb6dd; --m-pill-low: #38332c; --m-pill-low-ink: #b2aa9c;
@@ -48,33 +45,11 @@ body { background: var(--m-page-wash) fixed; color: var(--m-ink); font-family: v
 .workspace-content h1 { font-family: var(--aven-display-font); font-weight: 500; letter-spacing: -.012em; color: var(--m-ink); }
 .workspace-content h2 { font-family: var(--aven-display-font); font-weight: 500; }
 
-/* ---- sidebar ---------------------------------------------------------------------------------------------- */
-.workspace-sidebar { width: 252px; padding: 30px 18px 18px; background: var(--m-sidebar); border-right: 1px solid var(--m-border); backdrop-filter: blur(14px); }
-.workspace-sidebar__brand { padding: 0 8px 22px; }
-.workspace-sidebar__brand .auth-brand__wordmark { color: var(--m-ink); font-family: var(--aven-display-font); font-size: 38px; font-weight: 400; letter-spacing: .035em; line-height: 1; }
-.workspace-sidebar__brand .auth-brand__wordmark span { color: var(--aven-bronze); }
-.workspace-sidebar__brand p { margin: 10px 0 0; color: var(--m-muted); font-size: 13px; letter-spacing: 0; }
+/* ---- workspace switcher (in the top bar) ----------------------------------------------------------------- */
+
 .workspace-switcher { height: 52px; margin-bottom: 20px; padding: 0 14px; border: 1px solid var(--m-border); border-radius: 15px; background: var(--m-card-solid); box-shadow: 0 2px 8px rgb(107 87 70 / 5%); }
 .workspace-switcher__copy strong { color: var(--m-ink); font-size: 14px; font-weight: 600; }
 .workspace-switcher__copy small { font-size: 11px; }
-.workspace-nav { gap: 0; padding-top: 0; }
-.workspace-nav__group { display: grid; gap: 2px; }
-.workspace-nav__label { margin: 20px 12px 8px; color: var(--m-muted); font-size: 12px; font-weight: 600; letter-spacing: 0; }
-.workspace-nav__rule { display: block; height: 1px; margin: 14px 6px 0; background: var(--m-border); }
-.workspace-nav__item { height: 42px; gap: 14px; padding: 0 13px; border-radius: 12px; color: var(--m-ink); font-size: 14.5px; font-weight: 450; }
-.workspace-nav__item svg { width: 21px; height: 21px; stroke-width: 1.45; color: #5f5a52; }
-.workspace-nav__item:hover { background: var(--m-chip); }
-.workspace-nav__item--active { background: var(--m-active); color: var(--m-ink); font-weight: 500; }
-.workspace-nav__item--active svg { color: var(--aven-umber); }
-.workspace-nav__badge { display: grid; min-width: 24px; height: 24px; margin-left: auto; padding: 0 7px; place-items: center; border-radius: 999px; background: var(--m-active); color: var(--m-ink); font-size: 12px; font-weight: 600; font-style: normal; }
-.workspace-nav__item--active .workspace-nav__badge { background: var(--m-card-solid); }
-.workspace-sidebar__bottom { padding-top: 14px; }
-.workspace-profile { gap: 12px; padding: 14px 6px 2px; border-top: 1px solid var(--m-border); }
-.workspace-profile__text strong { color: var(--m-ink); font-size: 14.5px; font-weight: 600; }
-.workspace-profile__text span { color: var(--m-muted); font-size: 12.5px; text-transform: none; }
-.workspace-profile__settings { display: grid; width: 34px; height: 34px; margin-left: auto; place-items: center; border-radius: 10px; color: var(--m-muted); }
-.workspace-profile__settings:hover { background: var(--m-chip); color: var(--m-ink); }
-.workspace-profile__settings svg { width: 20px; height: 20px; }
 
 /* ---- top bar and the hero landscape ----------------------------------------------------------------------- */
 .workspace-main { position: relative; }
@@ -208,7 +183,6 @@ body { background: var(--m-page-wash) fixed; color: var(--m-ink); font-family: v
 .favourite-star:hover { background: var(--m-chip); color: var(--m-ink); }
 .favourite-star.is-on { color: var(--aven-bronze); }
 .favourite-star__error { color: var(--aven-error); font-size: 12px; }
-.workspace-nav__favourites .workspace-nav__item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Files shared in messages */
 .chat-files { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }

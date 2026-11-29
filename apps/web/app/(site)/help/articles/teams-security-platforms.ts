@@ -268,7 +268,7 @@ export const platforms: HelpArticle[] = [
         limit('Native apps for Mac, Windows, iPhone and iPad are being prepared and are not yet available in app stores. Until then, the browser version works on all of these devices. There is no Android app; use the browser.'),
       ),
       section('Phones and tablets',
-        p('The interface adapts to small screens: the sidebar becomes a menu with a tab bar at the bottom. Some things work best on larger screens: dragging events and editing whiteboards are designed for computers and tablets.'),
+        p('The interface adapts to small screens: the navigation dock becomes a compact bar along the bottom that you swipe sideways. Some things work best on larger screens: dragging events and editing whiteboards are designed for computers and tablets.'),
       ),
     ],
   },

@@ -85,6 +85,39 @@ test.describe('working journeys', () => {
     await page.reload(); await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByRole('radio', { name: /light/i }).click();
   });
+
+  test('dock: every destination in one bar, seven at a time with the next peeking, arrows and keys move along it, and Left or Right is saved on the account', async ({ page }) => {
+    await signIn(page); await page.goto('/workspace');
+    const app = page.locator('.workspace-app');
+    const dock = page.getByRole('navigation', { name: 'Workspace navigation' });
+    const list = dock.locator('.dock__items');
+    await expect(app).toHaveAttribute('data-dock', 'bottom');
+    await expect(dock.getByRole('button', { name: 'Apps' })).toHaveCount(0); // nothing is hidden behind a menu
+    for (const name of ['Home', 'Inbox', 'Tasks', 'Calendar', 'Projects', 'Documents', 'AI', 'Messages', 'Meetings', 'Decisions', 'Knowledge', 'Databases', 'Whiteboards', 'Files', 'Intake', 'Activity', 'Automations', 'Approvals', 'Analytics', 'Task Labels', 'People', 'Search', 'Settings']) await expect(dock.getByRole('link', { name, exact: true })).toHaveCount(1);
+    // On a desktop window: seven whole destinations, the eighth cut by the dock’s edge.
+    const fit = await list.evaluate((el) => { const box = el.getBoundingClientRect(); const items = [...el.querySelectorAll('.dock__item')].map((item) => item.getBoundingClientRect()); return { full: items.filter((r) => r.left >= box.left - 1 && r.right <= box.right + 1).length, peek: items.filter((r) => r.left < box.right - 1 && r.right > box.right + 1).length }; });
+    expect(fit).toEqual({ full: 7, peek: 1 });
+    await expect(dock.getByRole('button', { name: 'Show earlier destinations' })).toBeDisabled();
+    await dock.getByRole('button', { name: 'Show more destinations' }).click();
+    await expect.poll(() => list.evaluate((el) => Math.round(el.scrollLeft))).toBeGreaterThan(400);
+    await expect(dock.getByRole('button', { name: 'Show earlier destinations' })).toBeEnabled();
+    await dock.getByRole('link', { name: 'Knowledge', exact: true }).click(); await page.waitForURL(/\/workspace\/knowledge$/);
+    await expect(dock.getByRole('link', { name: 'Knowledge', exact: true })).toHaveAttribute('aria-current', 'page');
+    await page.goto('/workspace/knowledge/review'); await expect(dock.getByRole('link', { name: 'Knowledge', exact: true })).toHaveAttribute('aria-current', 'page'); // a nested page lights its parent
+    await expect(dock.getByRole('link', { name: 'Knowledge', exact: true })).toBeInViewport({ ratio: 1 }); // and the dock scrolls it into view
+    await dock.getByRole('link', { name: 'Knowledge', exact: true }).focus(); await page.keyboard.press('ArrowRight');
+    await expect(dock.getByRole('link', { name: 'Databases', exact: true })).toBeFocused();
+    await page.keyboard.press('End'); await expect(dock.locator('.dock__item').last()).toBeFocused();
+    await page.goBack(); await page.waitForURL(/\/workspace\/knowledge$/); await expect(dock.getByRole('link', { name: 'Knowledge', exact: true })).toHaveAttribute('aria-current', 'page');
+    await page.goto('/workspace/settings');
+    const saved = page.waitForResponse((response) => response.url().endsWith('/session/me') && response.request().method() === 'PATCH');
+    await page.locator('label.dock-choice').filter({ hasText: 'Left' }).click();
+    await expect(app).toHaveAttribute('data-dock', 'left'); expect((await saved).ok()).toBe(true);
+    await expect(page.getByRole('radio', { name: /^Left/ })).toBeChecked();
+    await page.reload(); await expect(page.locator('.workspace-app')).toHaveAttribute('data-dock', 'left'); // from the account, not this page
+    expect(await sidewaysOverflow(page), 'sideways overflow in px').toBeLessThanOrEqual(1);
+    await page.locator('label.dock-choice').filter({ hasText: 'Bottom' }).click(); await expect(page.locator('.workspace-app')).toHaveAttribute('data-dock', 'bottom');
+  });
 });
 
 const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;

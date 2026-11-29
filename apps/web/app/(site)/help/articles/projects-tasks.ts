@@ -65,7 +65,7 @@ export const projectsTasks: HelpArticle[] = [
         p('The project owner, its creator and workspace owners and administrators can change its settings, team and visibility and delete it. Other members can work on its tasks.'),
       ),
       section('Someone can’t see a project',
-        steps('Check its visibility in the project’s **Settings**.', 'If it is team-only, add them on the **Team** tab.', 'Check they are in the right workspace (the workspace menu at the top of the sidebar).'),
+        steps('Check its visibility in the project’s **Settings**.', 'If it is team-only, add them on the **Team** tab.', 'Check they are in the right workspace (the workspace menu at the top left, next to AVEN.).'),
       ),
     ],
   },

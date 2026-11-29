@@ -16,7 +16,7 @@ export type Feature = {
   intro: string;
   capabilities: { title: string; body: string }[];
   details: string[];
-  /** A real screenshot in /public/site/shots, when one exists. */
+  /** A real screenshot in /public/site/workspace, when one exists. */
   shot?: { src: string; alt: string };
   related: string[];
 };
@@ -36,7 +36,7 @@ export const features: Feature[] = [
       { title: 'My Tasks', body: 'One board of everything assigned to you across the workspace, with quick filters to narrow it down.' },
     ],
     details: ['Statuses: to do, in progress, in review, completed and cancelled', 'Priorities: low, medium, high and urgent', 'Undo after completing a task by mistake', 'Works offline: changes made without a connection are kept and sent when you are back online'],
-    shot: { src: '/site/shots/tasks.jpg', alt: 'My Tasks in AVEN., with tasks grouped by when they are due' },
+    shot: { src: '/site/workspace/tasks.jpg', alt: 'My Tasks in AVEN., with tasks grouped by when they are due' },
     related: ['projects', 'calendar', 'automations'],
   },
   {
@@ -51,7 +51,7 @@ export const features: Feature[] = [
       { title: 'Budgets', body: 'Keep a budget per project in Australian dollars next to the work it pays for.' },
     ],
     details: ['Progress from real task completion, not a number someone typed', 'Project files sit next to the tasks they belong to'],
-    shot: { src: '/site/shots/projects.jpg', alt: 'An AVEN. project overview with milestones and progress' },
+    shot: { src: '/site/workspace/projects.jpg', alt: 'An AVEN. project overview with milestones and progress' },
     related: ['tasks', 'files', 'analytics', 'project-radar'],
   },
   {
@@ -82,7 +82,7 @@ export const features: Feature[] = [
       { title: 'Two-way sync', body: 'Connect Google Calendar or Microsoft Outlook. Events you add or change in either place appear in the other.' },
     ],
     details: ['Times kept correct across time zones and daylight saving', 'Export your calendar as iCal for any other calendar app', 'If someone else changes an event while you edit it, you are told instead of their change being overwritten'],
-    shot: { src: '/site/shots/calendar.jpg', alt: 'The AVEN. calendar in week view' },
+    shot: { src: '/site/workspace/calendar.jpg', alt: 'The AVEN. calendar in week view' },
     related: ['tasks', 'integrations', 'intelligence', 'meetings'],
   },
   {
@@ -129,7 +129,7 @@ export const features: Feature[] = [
       { title: 'Share and export', body: 'Share a read-only link with anyone, with or without downloads, and export as PDF or Word.' },
     ],
     details: ['Document library with folders, favourites and recent documents', 'Synced blocks that show the same content in several documents', 'Writing help from AVEN Intelligence: rewrite, fix grammar, change the tone, summarise, expand or outline'],
-    shot: { src: '/site/shots/documents.jpg', alt: 'A document open in the AVEN. editor' },
+    shot: { src: '/site/workspace/documents.jpg', alt: 'A document open in the AVEN. editor' },
     related: ['knowledge', 'databases', 'intelligence'],
   },
   {

@@ -40,7 +40,7 @@ export default async function ProductPage() {
         </div>
       </section>
 
-      <section className="site-wrap"><Shot src="/site/shots/home.jpg" alt="The AVEN. home screen" priority /></section>
+      <section className="site-wrap"><Shot src="/site/workspace/home.jpg" alt="The AVEN. home screen" priority /></section>
 
       <section className="site-section">
         <div className="site-wrap">

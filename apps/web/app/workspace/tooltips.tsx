@@ -24,6 +24,13 @@ export function TooltipLayer() {
     };
     const place = (node: HTMLElement) => {
       const anchor = node.getBoundingClientRect(); const size = box.getBoundingClientRect(); const gap = 8; const edge = 8;
+      const beside = node.dataset.tipSide; // a side dock: the tooltip sits beside the icon, towards the page
+      if (beside === 'left' || beside === 'right') {
+        const x = beside === 'right' ? anchor.right + gap + 4 : anchor.left - gap - 4 - size.width;
+        box.style.left = `${Math.round(Math.min(Math.max(edge, x), window.innerWidth - size.width - edge))}px`;
+        box.style.top = `${Math.round(Math.min(Math.max(edge, anchor.top + anchor.height / 2 - size.height / 2), window.innerHeight - size.height - edge))}px`;
+        box.dataset.side = beside; return;
+      }
       const below = anchor.bottom + gap; const above = anchor.top - gap - size.height;
       const top = below + size.height <= window.innerHeight - edge || above < edge ? below : above;
       const left = Math.min(Math.max(edge, anchor.left + anchor.width / 2 - size.width / 2), window.innerWidth - size.width - edge);

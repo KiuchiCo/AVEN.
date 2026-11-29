@@ -37,7 +37,7 @@ export function HeroStage() {
 
   return (
     <div className="site-stage" ref={stage} role="group" aria-label="Interactive preview of AVEN. Nothing here is saved.">
-      <div className="site-stage-frame"><Image src="/site/shots/home.jpg" alt="The AVEN. home screen: today’s tasks, meetings and the assistant" width={1440} height={900} priority sizes="(min-width: 1080px) 56vw, 100vw" /></div>
+      <div className="site-stage-frame"><Image src="/site/workspace/home.jpg" alt="The AVEN. home screen: today’s tasks, meetings and the assistant" width={1440} height={900} priority sizes="(min-width: 1080px) 56vw, 100vw" /></div>
 
       <svg className="site-stage-links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <path d="M 52 24 C 48 28, 47 32, 44 36" vectorEffect="non-scaling-stroke" />

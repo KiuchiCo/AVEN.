@@ -631,12 +631,7 @@
 /* One page grid for every workspace page: same width, same centring. Messages and Home keep their own full layouts. */
 
 /* Sidebar: no sideways scroll, a slim vertical scrollbar, labels that fit the nav width. */
-.workspace-nav { overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(164 135 102 / 45%) transparent; scrollbar-gutter: stable; }
-.workspace-nav::-webkit-scrollbar { width: 6px; height: 0; } .workspace-nav::-webkit-scrollbar-thumb { border-radius: 6px; background: rgb(164 135 102 / 45%); } .workspace-nav::-webkit-scrollbar-track { background: transparent; }
-.workspace-nav__group, .workspace-nav__item { box-sizing: border-box; min-width: 0; max-width: 100%; }
-.workspace-nav__item { width: 100%; }
-.workspace-nav__item > span:not(.workspace-nav__badge) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-nav__item svg { flex: none; }
+
 .msgs-list { overflow-x: hidden; } .msgs-group li button { min-width: 0; }
 
 /* Document editor: the pieces added for writing (slash menu, selection bar, rendered text, drag). They reuse the existing tokens. */

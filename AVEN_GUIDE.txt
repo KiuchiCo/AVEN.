@@ -1042,7 +1042,7 @@ Product images are real screenshots of the app, never mock-ups:
 
     npm run capture:site --workspace @aven/web
 
-This runs e2e/tests/site-shots.spec.ts against a throwaway database and Clerk test user, fills a demo workspace through the API and writes public/site/shots/*.jpg. If port 3100 is taken, set E2E_WEB_PORT=3200. node apps/web/e2e/make-og.mjs renders the 1200 × 630 social card public/site/og.png.
+This runs e2e/tests/site-shots.spec.ts against a throwaway database and Clerk test user, fills a demo workspace through the API and writes public/site/workspace/*.jpg. Browsers and the image optimiser cache these by URL, so a recapture that changes how the product looks should also move them to a new folder name (and update the references), or visitors keep seeing the old pictures. If port 3100 is taken, set E2E_WEB_PORT=3200. node apps/web/e2e/make-og.mjs renders the 1200 × 630 social card public/site/og.png.
 
 Settings
 --------
@@ -1105,6 +1105,24 @@ Typography
 - Use serif type selectively for page titles, editorial panels, and prominent briefing headings.
 - Use sans-serif type for navigation, forms, tables, buttons, and dense content.
 - Keep control text readable at 14–16px, metadata at 11–12px, and use uppercase letter-spaced labels sparingly.
+
+Navigation dock
+---------------
+
+The signed-in app has no sidebar. One floating dock (app/workspace/dock.tsx, styles in app/dock.css) holds every
+destination: all of workspaceNavigation plus Search and Settings, in dockOrder, then the person's pinned pages. Nothing
+is behind a menu.
+- Position: Bottom (default), Left or Right, chosen in Settings (settings/dock-card.tsx). Saved on the account as
+  users.dockPosition (null = bottom) through PATCH /session/me and returned by /session/bootstrap, so it follows the
+  person to every device and is right on the first paint. The change applies at once and is undone if the save fails.
+- Layout: .workspace-app[data-dock] sets --safe-left/--safe-right/--safe-bottom; the main column and full-height pages
+  (messages, whiteboards) keep clear of the dock with those. Pages are full width; the document page centres its text.
+- Scrolling: a bottom dock shows as many whole destinations as fit (7 at most) and a faded slice of the next one; it
+  scrolls with swipe, trackpad, mouse wheel or mouse drag (a drag never opens a page), snaps to whole destinations,
+  and its arrows page by one whole set. The fades show only where there is more. Side docks scroll vertically.
+- The current page (and any page beneath it, e.g. a task under My Tasks) is highlighted and scrolled into view.
+- Keyboard: Tab reaches the dock; arrow keys move along it, Home and End go to its ends.
+- Phones (<=720px): always a compact bottom bar (about 5 whole destinations, swiping), hidden while the keyboard is open.
 
 Geometry and layout
 -------------------

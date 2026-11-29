@@ -1,0 +1,147 @@
+/*
+ * The workspace frame around the floating navigation dock (workspace/dock.tsx).
+ * There is no sidebar: pages run the full width of the window, and `data-dock` on .workspace-app keeps content clear of the dock,
+ * which floats above it at the bottom (default), or down the left or right side. Phones always get the bottom bar.
+ */
+:root {
+  --dock-gap: 14px;          /* between the dock and the window edge */
+  --dock-bar-h: 64px;        /* the bottom dock's height */
+  --dock-rail-w: 86px;       /* a side dock's width */
+  --dock-bg: color-mix(in srgb, var(--m-card-solid) 86%, transparent);
+  --dock-border: rgb(107 87 70 / 14%);
+  --dock-shadow: inset 0 1px 0 rgb(255 255 255 / 65%), 0 18px 40px -14px rgb(52 40 28 / 26%), 0 3px 10px rgb(52 40 28 / 7%);
+  --dock-active: color-mix(in srgb, var(--aven-bronze, #a48766) 24%, var(--m-card-solid));
+  --dock-hover: color-mix(in srgb, var(--aven-bronze, #a48766) 10%, transparent);
+}
+:root[data-theme='dark'] { --dock-border: rgb(255 255 255 / 10%); --dock-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 18px 40px -14px rgb(0 0 0 / 60%); --dock-active: color-mix(in srgb, var(--aven-bronze, #a48766) 30%, var(--m-card-solid)); }
+@media (prefers-color-scheme: dark) { :root[data-theme='system'] { --dock-border: rgb(255 255 255 / 10%); --dock-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 18px 40px -14px rgb(0 0 0 / 60%); --dock-active: color-mix(in srgb, var(--aven-bronze, #a48766) 30%, var(--m-card-solid)); } }
+
+/* ---- Frame: one column, with room kept for the dock on whichever side it sits ------------------------------------------------------ */
+.workspace-app { display: block; min-height: 100vh; min-height: 100dvh; --safe-left: 0px; --safe-right: 0px; --safe-bottom: 0px; }
+.workspace-app[data-dock='bottom'] { --safe-bottom: calc(var(--dock-bar-h) + var(--dock-gap) * 2 + env(safe-area-inset-bottom)); }
+.workspace-app[data-dock='left'] { --safe-left: calc(var(--dock-rail-w) + var(--dock-gap) * 2); }
+.workspace-app[data-dock='right'] { --safe-right: calc(var(--dock-rail-w) + var(--dock-gap) * 2); }
+.workspace-main { min-width: 0; min-height: 100vh; min-height: 100dvh; padding-left: var(--safe-left); padding-right: var(--safe-right); }
+.workspace-content { padding-bottom: calc(var(--ds-section-gap, 32px) + var(--safe-bottom)); }
+/* Pages use the window: the old centred column is gone. Reading-length text keeps its own measure inside each page. */
+:root { --ds-page-max: 100%; }
+.workspace-content > :not(.msgs):not(:has(.board)), .workspace-content > .home, .settings-tabs, .ds-skeleton { width: 100%; max-width: none; }
+
+/* ---- Top bar: brand, workspace, then search, notifications, create, settings and account --------------------------------------------- */
+.workspace-topbar__leading { min-width: 0; }
+.workspace-topbar__brand { flex: none; color: var(--m-ink); font: 400 27px/1 var(--aven-display-font); letter-spacing: .035em; text-decoration: none; }
+.workspace-topbar__brand span { color: var(--aven-bronze, #a48766); }
+.workspace-topbar .workspace-switcher-wrap { min-width: 0; }
+.workspace-topbar .workspace-switcher { width: auto; max-width: 260px; height: 40px; margin: 0; padding: 0 10px 0 8px; gap: 8px; border-radius: 12px; }
+.workspace-topbar .workspace-switcher__mark { width: 26px; height: 26px; font-size: 13px; }
+.workspace-topbar .workspace-switcher__copy small { display: none; }
+.workspace-topbar .workspace-switcher__copy strong { font-size: 13.5px; }
+.workspace-topbar .workspace-switcher__chevron { margin-left: 2px; font-size: 15px; }
+.workspace-topbar .workspace-menu { right: auto; width: 300px; }
+/* The breadcrumb repeats the page's heading and the dock's highlight, so it gives way first when the bar is short of room. */
+.workspace-breadcrumb { white-space: nowrap; }
+@media (max-width: 1199px) { .workspace-breadcrumb { display: none; } }
+.workspace-topbar__settings { display: grid; flex: none; width: 40px; height: 40px; place-items: center; border-radius: 11px; color: var(--m-muted); }
+.workspace-topbar__settings:hover { background: var(--m-chip); color: var(--m-ink); }
+.workspace-topbar__settings svg { width: 20px; height: 20px; }
+.workspace-topbar__account { display: grid; flex: none; place-items: center; min-width: 32px; }
+.workspace-topbar :is(a, button):focus-visible { outline: 2px solid var(--m-focus); outline-offset: 2px; }
+
+/* ---- The dock: every destination in one floating bar that scrolls when they do not all fit ------------------------------------------- */
+.dock { position: fixed; z-index: 45; display: flex; align-items: center; gap: 2px; padding: 6px; border: 1px solid var(--dock-border); border-radius: 26px; background: var(--dock-bg); box-shadow: var(--dock-shadow); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); }
+.dock[data-position='bottom'] { left: 50%; bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom)); transform: translateX(-50%); }
+.dock[data-position='left'], .dock[data-position='right'] { top: calc(var(--ds-header-h, 72px) + var(--dock-gap)); bottom: var(--dock-gap); flex-direction: column; max-height: calc(100dvh - var(--ds-header-h, 72px) - 2 * var(--dock-gap)); height: fit-content; margin-block: auto; padding: 5px; border-radius: 24px; }
+.dock[data-position='left'] { left: var(--dock-gap); }
+.dock[data-position='right'] { right: var(--dock-gap); }
+.dock.is-hidden { display: none; }
+.dock__items { position: relative; display: flex; flex: 1 1 auto; gap: 2px; min-width: 0; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x; --dock-item-w: 88px; --dock-peek: 40px; --fade-a: 0px; --fade-b: 0px; -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); }
+.dock__items::-webkit-scrollbar { display: none; }
+/* A bottom dock is as wide as its whole destinations plus a slice of the next: that slice fades towards the edge, on whichever side has more. */
+.dock[data-position='bottom'] .dock__items { flex: none; width: calc(var(--dock-visible, 7) * (var(--dock-item-w) + 2px) + var(--dock-peek)); max-width: max-content; }
+/* Mid-way, whole destinations start at the left edge, so only a narrow hint shows there; at the end the first one is cut, and fades fully. */
+.dock[data-prev] .dock__items { --fade-a: 12px; }
+.dock[data-prev]:not([data-next]) .dock__items { --fade-a: var(--dock-peek); }
+.dock[data-next] .dock__items { --fade-b: var(--dock-peek); }
+.dock:is([data-position='left'], [data-position='right'])[data-prev] .dock__items { --fade-a: 26px; }
+.dock:is([data-position='left'], [data-position='right'])[data-next] .dock__items { --fade-b: 26px; }
+.dock:is([data-position='left'], [data-position='right']) .dock__items { flex-direction: column; overflow-x: hidden; overflow-y: auto; scroll-snap-type: y proximity; scroll-padding-block: 4px; touch-action: pan-y; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), transparent 100%); }
+.dock__items > li { flex: none; scroll-snap-align: start; }
+.dock.is-dragging .dock__items { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+.dock.is-dragging .dock__item { pointer-events: none; }
+.dock__item { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; width: var(--dock-item-w); height: calc(var(--dock-bar-h) - 12px); padding: 0 4px; border: 0; border-radius: 20px; background: transparent; color: color-mix(in srgb, var(--m-ink) 76%, transparent); font: 500 12.5px/1.1 var(--aven-interface-font); text-decoration: none; cursor: pointer; transition: background-color .16s ease, color .16s ease; -webkit-tap-highlight-color: transparent; -webkit-user-drag: none; }
+.dock__item svg { width: 22px; height: 22px; stroke-width: 1.6; }
+.dock__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock__item:hover { background: var(--dock-hover); color: var(--m-ink); }
+.dock__item.is-active { background: var(--dock-active); color: var(--m-ink); font-weight: 600; }
+.dock__item:focus-visible { outline: 2px solid var(--m-focus); outline-offset: -2px; }
+.dock__badge { position: absolute; top: 4px; left: calc(50% + 5px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--aven-bronze, #a48766); color: #fff; font: 700 10.5px/18px var(--aven-interface-font); text-align: center; }
+.dock__item--pinned svg { color: var(--aven-bronze, #a48766); }
+/* Side docks keep the names, smaller, under each icon. */
+.dock:is([data-position='left'], [data-position='right']) .dock__item { width: calc(var(--dock-rail-w) - 12px); height: 58px; padding: 0 4px; border-radius: 16px; font-size: 11px; }
+.dock:is([data-position='left'], [data-position='right']) .dock__item svg { width: 21px; height: 21px; }
+
+/* The arrows at the dock's ends: they page through it, fade when that end is reached, and are hidden when everything fits. */
+.dock__arrow { display: grid; flex: none; place-items: center; width: 28px; height: calc(var(--dock-bar-h) - 12px); padding: 0; border: 0; border-radius: 14px; background: transparent; color: var(--m-muted); cursor: pointer; transition: opacity .16s ease, background-color .16s ease, color .16s ease; }
+.dock__arrow svg { width: 17px; height: 17px; }
+.dock__arrow:hover:not(:disabled) { background: var(--dock-hover); color: var(--m-ink); }
+.dock__arrow:disabled { opacity: .28; cursor: default; }
+.dock:not([data-prev]):not([data-next]) .dock__arrow { display: none; }
+.dock:is([data-position='left'], [data-position='right']) .dock__arrow { width: calc(var(--dock-rail-w) - 12px); height: 26px; }
+.dock:is([data-position='left'], [data-position='right']) .dock__arrow svg { transform: rotate(90deg); }
+
+/* Pages that fill the window's height (messages, the whiteboard canvas) end above the dock instead of under it. */
+.workspace-app .msgs { height: calc(100dvh - var(--ds-header-h) - var(--safe-bottom)); }
+.workspace-app :is(.board, .chat) { height: calc(100dvh - 160px - var(--safe-bottom)); }
+.workspace-app .workspace-content:has(.msgs) { padding-bottom: 0; }
+@media (max-width: 760px) { .workspace-app .workspace-content .msgs-panel > .chat-compose { bottom: var(--safe-bottom); } .workspace-app .msgs { height: auto; } }
+
+/* The document page fills the width like every other page, but its writing keeps a readable measure in the middle. */
+@media (min-width: 821px) { .document-studio__paper { padding-inline: max(clamp(22px, 5vw, 62px), calc((100% - 1040px) / 2)); } }
+
+/* Floating panels and toasts stay clear of the dock. */
+.workspace-app .rd-toast, .workspace-app .ds-toast { bottom: calc(var(--safe-bottom) + 16px); }
+
+/* ---- Tablets and phones ----------------------------------------------------------------------------------------------------------------- */
+@media (max-width: 1100px) and (min-width: 901px) { .workspace-topbar__search { width: clamp(150px, 22vw, 260px); } }
+@media (max-width: 900px) { /* the workspace's name is in its menu; the bar keeps its mark */
+  .workspace-topbar .workspace-switcher__copy { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* still the button's name for screen readers */
+}
+@media (max-width: 720px) {
+  /* Phones: the dock is always a compact bar along the bottom, whatever the setting says, and swipes sideways. */
+  .workspace-app[data-dock] { --dock-bar-h: 58px; --dock-gap: 8px; --safe-left: 0px; --safe-right: 0px; --safe-bottom: calc(var(--dock-bar-h) + var(--dock-gap) * 2 + env(safe-area-inset-bottom)); }
+  .dock[data-position] { top: auto; right: auto; bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom)); left: 50%; flex-direction: row; max-width: calc(100vw - 2 * var(--dock-gap) - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: none; height: auto; margin: 0; padding: 4px; transform: translateX(-50%); border-radius: 22px; }
+  @media (pointer: coarse) { .dock[data-position] .dock__arrow { display: none; } } /* touch phones swipe; the arrows are for a narrow desktop window */
+  .dock[data-position] .dock__items { --dock-item-w: 60px; --dock-peek: 26px; flex: none; width: calc(var(--dock-visible, 5) * (var(--dock-item-w) + 2px) + var(--dock-peek)); max-width: max-content; flex-direction: row; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; touch-action: pan-x; -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); }
+  .dock[data-position] .dock__item { width: var(--dock-item-w); height: calc(var(--dock-bar-h) - 8px); padding: 0 3px; gap: 3px; border-radius: 16px; font-size: 10.5px; }
+  .dock[data-position] .dock__item svg { width: 21px; height: 21px; }
+  .dock[data-position] .dock__arrow { width: 22px; height: calc(var(--dock-bar-h) - 8px); }
+  .dock[data-position] .dock__arrow svg { transform: none; }
+  .dock[data-position][data-prev] .dock__items { --fade-a: 10px; } .dock[data-position][data-prev]:not([data-next]) .dock__items { --fade-a: var(--dock-peek); } .dock[data-position][data-next] .dock__items { --fade-b: var(--dock-peek); }
+  .workspace-topbar__brand { font-size: 23px; }
+  .workspace-topbar .workspace-switcher { max-width: 44px; padding: 0 8px; }
+  .workspace-topbar .workspace-switcher__chevron { display: none; }
+  .workspace-topbar .workspace-menu { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; }
+  .workspace-topbar__settings { display: none; } /* Settings is in the dock on phones */
+}
+@media (prefers-reduced-motion: reduce) { .dock__item, .dock__arrow { transition: none; } }
+
+/* ---- Settings: three previews of the dock's position --------------------------------------------------------------------------------- */
+.dock-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 180px)); gap: 12px; margin: 0; padding: 0; border: 0; }
+.dock-choice { position: relative; display: grid; gap: 9px; padding: 10px 10px 12px; border: 1px solid var(--m-border); border-radius: 16px; background: var(--m-card-solid); cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
+.dock-choice:hover { border-color: color-mix(in srgb, var(--aven-bronze, #a48766) 45%, transparent); }
+.dock-choice.is-selected { border-color: var(--aven-bronze, #a48766); box-shadow: 0 0 0 3px rgb(164 135 102 / 18%); }
+.dock-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.dock-choice:has(input:focus-visible) { outline: 2px solid var(--m-focus); outline-offset: 2px; }
+.dock-choice__preview { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 10px; background: var(--m-page); box-shadow: inset 0 0 0 1px var(--m-border); }
+.dock-choice__preview i { position: absolute; inset: 9px 10px auto; height: 7px; border-radius: 4px; background: var(--m-chip); } /* the top bar */
+.dock-choice__preview b { position: absolute; display: flex; gap: 4px; padding: 4px; border-radius: 99px; background: var(--m-card-solid); box-shadow: 0 2px 6px rgb(52 40 28 / 16%), inset 0 0 0 1px var(--m-border); }
+.dock-choice__preview em { width: 8px; height: 8px; border-radius: 3px; background: var(--m-chip); }
+.dock-choice__preview em:first-child { background: var(--dock-active); }
+.dock-choice__preview[data-position='bottom'] b { bottom: 8px; left: 50%; transform: translateX(-50%); }
+.dock-choice__preview[data-position='left'] b, .dock-choice__preview[data-position='right'] b { top: 50%; flex-direction: column; transform: translateY(-40%); }
+.dock-choice__preview[data-position='left'] b { left: 8px; }
+.dock-choice__preview[data-position='right'] b { right: 8px; }
+.dock-choice__name { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; color: var(--m-ink); font: 600 13.5px var(--aven-interface-font); }
+.dock-choice__name small { color: var(--m-muted); font-weight: 400; font-size: 12px; }
+.workspace-settings-status.is-error { color: var(--m-bad-ink, #b0402f); }
+@media (max-width: 720px) { .dock-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .dock-choice__name { flex-direction: column; gap: 2px; } }

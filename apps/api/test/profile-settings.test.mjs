@@ -76,3 +76,13 @@ test('language must be a supported one or null', async () => {
   assert.throws(() => parseProfileUpdate({ language: 'xx' }), /supported language/);
   assert.throws(() => parseProfileUpdate({ language: 5 }), /supported language/);
 });
+
+test('dock position is bottom, left or right; bottom and null both mean the default', async () => {
+  const { parseProfileUpdate, dockPositions } = await import('../dist/auth/profile.js');
+  assert.deepEqual([...dockPositions], ['bottom', 'left', 'right']);
+  assert.equal(parseProfileUpdate({ dockPosition: 'left' }).dockPosition, 'left');
+  assert.equal(parseProfileUpdate({ dockPosition: 'right' }).dockPosition, 'right');
+  assert.equal(parseProfileUpdate({ dockPosition: 'bottom' }).dockPosition, null);
+  assert.equal(parseProfileUpdate({ dockPosition: null }).dockPosition, null);
+  for (const bad of ['top', 'LEFT', '', 3, ['left'], { left: true }]) assert.throws(() => parseProfileUpdate({ dockPosition: bad }), /dock position/);
+});

@@ -12,7 +12,7 @@ export default function PrivacyPage() {
 
       <h2>What we collect</h2>
       <ul>
-        <li><strong>Account details:</strong> your name, email address and the settings you choose, such as language, time zone and appearance.</li>
+        <li><strong>Account details:</strong> your name, email address and the settings you choose, such as language, time zone, appearance and where the navigation dock sits.</li>
         <li><strong>Your content:</strong> everything you and your workspace create or upload: tasks, projects, documents, databases, events, files, knowledge, messages, whiteboards, automations and AI conversations.</li>
         <li><strong>Billing details:</strong> your plan, number of seats and payment status. Card details are entered on Stripe’s page and never reach AVEN.</li>
         <li><strong>Technical information:</strong> the minimum needed to keep the service running and secure, such as error reports from your browser (with addresses reduced to a page pattern) and request logs.</li>
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Sign-in cookies set by Clerk, which keep you signed in.</li>
         <li><code>aven-lang</code>, which remembers your language, and <code>aven-workspace-id</code>, which remembers the workspace you last opened.</li>
-        <li>Browser storage for your appearance and sidebar preferences, and for work saved while offline until it can be sent.</li>
+        <li>Browser storage for your appearance preference, and for work saved while offline until it can be sent.</li>
       </ul>
 
       <h2>Who can see your content</h2>

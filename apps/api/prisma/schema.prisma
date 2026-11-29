@@ -102,6 +102,8 @@ model User {
   timeZone                    String?             @db.VarChar(64)
   /// Interface language (see auth/profile.ts). Null means English.
   language                    String?             @db.VarChar(8)
+  /// Where the navigation dock sits: bottom, left or right (see auth/profile.ts). Null means bottom.
+  dockPosition                String?             @db.VarChar(8)
   emailEnabledAt              DateTime?           @db.Timestamptz(3)
   identityIssuer              String?             @db.VarChar(512)
   identitySubject             String?             @db.VarChar(255)

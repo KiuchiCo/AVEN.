@@ -5,11 +5,11 @@ import { useEffect, useRef, useState } from 'react';
 
 /** "A day in AVEN.": as each moment of the day scrolls past, the real screen beside it changes. On phones the screens sit inline instead. */
 const moments = [
-  { time: '08:30', title: 'Your day, at a glance', body: 'Home gathers what is due, today’s meetings and the projects that need you, with the assistant ready to brief you.', shot: '/site/shots/home.jpg', alt: 'AVEN. Home with today’s tasks and meetings' },
-  { time: '10:00', title: 'Plan the work', body: 'My Tasks groups everything by when it is due. Quick filters, priorities and projects keep a long list calm.', shot: '/site/shots/tasks.jpg', alt: 'My Tasks grouped by due date' },
-  { time: '13:00', title: 'Move the meeting', body: 'The design critique moves. Drag it to Thursday: the workspace calendar updates, and so do connected Google or Outlook calendars. Undo is one click away.', shot: '/site/shots/calendar.jpg', alt: 'The calendar week view with the week’s events' },
-  { time: '15:00', title: 'Write it down once', body: 'The launch plan lives in a document the whole team edits together, with decisions, checklists and a table of owners.', shot: '/site/shots/documents.jpg', alt: 'The launch plan document in the AVEN. editor' },
-  { time: '17:30', title: 'See where it stands', body: 'The project shows real progress from real tasks, what needs attention next, and the milestones ahead.', shot: '/site/shots/projects.jpg', alt: 'The Autumn product launch project overview' },
+  { time: '08:30', title: 'Your day, at a glance', body: 'Home gathers what is due, today’s meetings and the projects that need you, with the assistant ready to brief you.', shot: '/site/workspace/home.jpg', alt: 'AVEN. Home with today’s tasks and meetings' },
+  { time: '10:00', title: 'Plan the work', body: 'My Tasks groups everything by when it is due. Quick filters, priorities and projects keep a long list calm.', shot: '/site/workspace/tasks.jpg', alt: 'My Tasks grouped by due date' },
+  { time: '13:00', title: 'Move the meeting', body: 'The design critique moves. Drag it to Thursday: the workspace calendar updates, and so do connected Google or Outlook calendars. Undo is one click away.', shot: '/site/workspace/calendar.jpg', alt: 'The calendar week view with the week’s events' },
+  { time: '15:00', title: 'Write it down once', body: 'The launch plan lives in a document the whole team edits together, with decisions, checklists and a table of owners.', shot: '/site/workspace/documents.jpg', alt: 'The launch plan document in the AVEN. editor' },
+  { time: '17:30', title: 'See where it stands', body: 'The project shows real progress from real tasks, what needs attention next, and the milestones ahead.', shot: '/site/workspace/projects.jpg', alt: 'The Autumn product launch project overview' },
 ];
 
 export function DayStory() {

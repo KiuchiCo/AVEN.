@@ -10,7 +10,7 @@ import { WithClerk } from '../clerk-provider';
 import { InitialTokenProvider } from './use-token';
 
 export interface WorkspaceSession {
-  user: { id: string; displayName: string; email: string; timeZone?: string | null; language?: string | null };
+  user: { id: string; displayName: string; email: string; timeZone?: string | null; language?: string | null; dockPosition?: string | null };
   workspace: { id: string; name: string; role: string | null; memberCount?: number; isPersonal?: boolean };
 }
 

@@ -2,13 +2,17 @@ import { BadRequestException } from '@nestjs/common';
 
 export const dashboardWidgets = ['stats', 'nextUp', 'projects', 'events', 'documents', 'activity', 'insights'] as const;
 
-export const profileSelect = { id: true, email: true, displayName: true, notifyTeamActivity: true, notifyTaskUpdates: true, dashboardHiddenWidgets: true, emailNotifications: true, timeZone: true, language: true } as const;
+export const profileSelect = { id: true, email: true, displayName: true, notifyTeamActivity: true, notifyTaskUpdates: true, dashboardHiddenWidgets: true, emailNotifications: true, timeZone: true, language: true, dockPosition: true } as const;
 
-export type ProfileUpdate = { displayName?: string; notifyTeamActivity?: boolean; notifyTaskUpdates?: boolean; dashboardHiddenWidgets?: string[]; emailNotifications?: boolean; timeZone?: string | null; language?: Language | null };
+export type ProfileUpdate = { displayName?: string; notifyTeamActivity?: boolean; notifyTaskUpdates?: boolean; dashboardHiddenWidgets?: string[]; emailNotifications?: boolean; timeZone?: string | null; language?: Language | null; dockPosition?: DockPosition | null };
 
 /** Interface languages. The web app ships a dictionary for each. */
 export const languages = ['en', 'es', 'fr', 'de'] as const;
 export type Language = (typeof languages)[number];
+
+/** Where the navigation dock sits. Null (or bottom) is the default. */
+export const dockPositions = ['bottom', 'left', 'right'] as const;
+export type DockPosition = (typeof dockPositions)[number];
 
 /** True for a real IANA time zone such as "Australia/Sydney" or "UTC". */
 export function isTimeZone(value: unknown): value is string {
@@ -20,7 +24,7 @@ export function isTimeZone(value: unknown): value is string {
 export function parseProfileUpdate(input: unknown): ProfileUpdate {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new BadRequestException('A JSON object is required.');
   const body = input as Record<string, unknown>;
-  const allowed = ['displayName', 'notifyTeamActivity', 'notifyTaskUpdates', 'dashboardHiddenWidgets', 'emailNotifications', 'timeZone', 'language'];
+  const allowed = ['displayName', 'notifyTeamActivity', 'notifyTaskUpdates', 'dashboardHiddenWidgets', 'emailNotifications', 'timeZone', 'language', 'dockPosition'];
   const unknown = Object.keys(body).find((key) => !allowed.includes(key));
   if (unknown) throw new BadRequestException(`Unknown setting “${unknown}”.`);
 
@@ -43,6 +47,10 @@ export function parseProfileUpdate(input: unknown): ProfileUpdate {
   if ('language' in body) {
     if (body.language !== null && !(languages as readonly unknown[]).includes(body.language)) throw new BadRequestException(`Choose a supported language: ${languages.join(', ')}.`);
     update.language = body.language as Language | null;
+  }
+  if ('dockPosition' in body) {
+    if (body.dockPosition !== null && !(dockPositions as readonly unknown[]).includes(body.dockPosition)) throw new BadRequestException(`Choose a dock position: ${dockPositions.join(', ')}.`);
+    update.dockPosition = body.dockPosition === 'bottom' ? null : body.dockPosition as DockPosition | null;
   }
   if ('dashboardHiddenWidgets' in body) {
     const value = body.dashboardHiddenWidgets;

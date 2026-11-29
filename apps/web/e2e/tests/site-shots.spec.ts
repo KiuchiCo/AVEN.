@@ -3,14 +3,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
 /**
- * Captures the product screenshots used on the public website (public/site/shots), from the real app in the throwaway e2e workspace,
+ * Captures the product screenshots used on the public website (public/site/workspace), from the real app in the throwaway e2e workspace,
  * filled with demo content through the API. Runs only with `npm run capture:site` (E2E_CAPTURE=1); ordinary test runs skip it.
  */
 const email = process.env.E2E_CLERK_USER_EMAIL;
 test.skip(process.env.E2E_CAPTURE !== '1' || !email, 'captures the website screenshots only when E2E_CAPTURE=1 (npm run capture:site)');
 test.use({ bypassCSP: true, viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, colorScheme: 'light' });
 
-const out = `${process.cwd()}/public/site/shots/`; // Playwright runs from apps/web
+const out = `${process.cwd()}/public/site/workspace/`; // Playwright runs from apps/web
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '4100'}/api/v1`;
 type Json = Record<string, unknown> | null;
 const idOf = (value: Json): string => (typeof value?.id === 'string' ? value.id : (Object.values(value ?? {}).find((item) => item && typeof item === 'object' && 'id' in (item as object)) as { id: string } | undefined)?.id ?? '');
