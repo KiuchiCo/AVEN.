@@ -1,3 +1,4 @@
+import { Prisma } from '../generated/prisma/client.js';
 import type { Role } from './member-rules.js';
 
 export type ProjectAccessor = { userId: string; role: Role };
@@ -23,6 +24,17 @@ export function startBeforeDue(startAt: Date | null, dueAt: Date | null): boolea
 export function visibleTaskWhere(actor: ProjectAccessor) {
   const projects = visibleProjectWhere(actor);
   return Object.keys(projects).length ? { OR: [{ projectId: null }, { project: projects }] } : {};
+}
+
+/**
+ * visibleTaskWhere as SQL, for the few queries Prisma cannot express (counting labels with unnest). `task` is the tasks alias
+ * and `project` a LEFT JOIN of projects on the task's projectId (a join, not a per-row subquery: 143 ms became 57 ms on 50,000
+ * tasks). Keep the two in step: test/integration/task-overview.test.mjs checks they agree for every role.
+ */
+export function visibleTaskSql(actor: ProjectAccessor, task: string, project: string) {
+  if (actor.role === 'OWNER' || actor.role === 'ADMINISTRATOR') return Prisma.sql`TRUE`;
+  const t = Prisma.raw(`"${task.replace(/"/g, '')}"`); const p = Prisma.raw(`"${project.replace(/"/g, '')}"`);
+  return Prisma.sql`(${t}."projectId" IS NULL OR ${p}.visibility = 'WORKSPACE' OR ${p}."ownerId" = ${actor.userId}::uuid OR ${p}."createdById" = ${actor.userId}::uuid OR EXISTS (SELECT 1 FROM project_members pm WHERE pm."projectId" = ${p}.id AND pm."userId" = ${actor.userId}::uuid))`;
 }
 
 /** The member as the visibility rules see them. */

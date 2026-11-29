@@ -1,0 +1,73 @@
+/*
+ * Text fields, selects and text areas in the signed-in app, its dialogs and client spaces: one quiet, consistent design.
+ * Every rule here has zero specificity (:where), so a field with a purpose-built look of its own (a document title, an
+ * inline cell editor) keeps it; ordinary fields — and the shared .rd-* field classes, which use the same tokens — share this.
+ */
+:root {
+  --f-h: var(--ds-control-h, 42px);
+  --f-radius: var(--ds-radius-md, 10px);
+  --f-pad-x: 13px;
+  --f-bg: rgb(255 255 255 / 92%);
+  --f-bg-disabled: rgb(107 87 70 / 5%);
+  --f-border: rgb(107 87 70 / 17%);
+  --f-border-hover: rgb(107 87 70 / 32%);
+  --f-border-focus: #a48766;
+  --f-ring: 0 0 0 3px rgb(164 135 102 / 20%);
+  --f-shadow: inset 0 1px 1px rgb(43 42 39 / 3%);
+  --f-error: #b0402f;
+  --f-error-ring: 0 0 0 3px rgb(176 64 47 / 16%);
+  --f-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%236b6a63' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+}
+:root[data-theme='dark'] {
+  --f-bg: rgb(44 40 34 / 92%); --f-bg-disabled: rgb(255 255 255 / 4%);
+  --f-border: rgb(255 255 255 / 13%); --f-border-hover: rgb(255 255 255 / 24%); --f-border-focus: #c4a87f;
+  --f-ring: 0 0 0 3px rgb(196 168 127 / 24%); --f-shadow: none; --f-error: #ef8a7c; --f-error-ring: 0 0 0 3px rgb(239 138 124 / 18%);
+  --f-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a29b8f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] {
+    --f-bg: rgb(44 40 34 / 92%); --f-bg-disabled: rgb(255 255 255 / 4%);
+    --f-border: rgb(255 255 255 / 13%); --f-border-hover: rgb(255 255 255 / 24%); --f-border-focus: #c4a87f;
+    --f-ring: 0 0 0 3px rgb(196 168 127 / 24%); --f-shadow: none; --f-error: #ef8a7c; --f-error-ring: 0 0 0 3px rgb(239 138 124 / 18%);
+    --f-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a29b8f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  }
+}
+
+:where(.workspace-main, .pw-modal, .dl-popover, .portal) :where(input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color'], [type='hidden'], [type='submit'], [type='button'], [type='reset'], [type='image']), select:not([multiple]), textarea) {
+  box-sizing: border-box;
+  min-height: var(--f-h);
+  padding: 0 var(--f-pad-x);
+  border: 1px solid var(--f-border);
+  border-radius: var(--f-radius);
+  background-color: var(--f-bg);
+  box-shadow: var(--f-shadow);
+  color: var(--m-ink);
+  font: 400 14px/1.4 var(--aven-interface-font);
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+:where(.workspace-main, .pw-modal, .dl-popover, .portal) :where(textarea) { padding: 10px var(--f-pad-x); line-height: 1.55; resize: vertical; }
+:where(.workspace-main, .pw-modal, .dl-popover, .portal) :where(input, textarea)::placeholder { color: var(--m-muted); opacity: .85; }
+:where(.workspace-main, .pw-modal, .dl-popover, .portal) :where(input, select, textarea):where(:hover:not(:disabled, :focus)) { border-color: var(--f-border-hover); }
+:where(.workspace-main, .pw-modal, .dl-popover, .portal) :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea):where(:focus-visible, :focus) { outline: none; border-color: var(--f-border-focus); box-shadow: var(--f-ring); }
+:where(.workspace-main, .pw-modal, .dl-popover, .portal) :where(input, select, textarea):where(:disabled) { background-color: var(--f-bg-disabled); color: var(--m-muted); cursor: not-allowed; }
+:where(.workspace-main, .pw-modal, .dl-popover, .portal) :where(input, select, textarea):where([aria-invalid='true'], :user-invalid) { border-color: var(--f-error); }
+:where(.workspace-main, .pw-modal, .dl-popover, .portal) :where(input, select, textarea):where([aria-invalid='true'], :user-invalid):where(:focus) { box-shadow: var(--f-error-ring); }
+
+/* Selects draw one chevron, the same distance from the text and the edge everywhere, instead of the browser's own. */
+:where(.workspace-main, .pw-modal, .dl-popover, .portal) :where(select:not([multiple])) {
+  appearance: none;
+  padding-right: 36px !important; /* the chevron is always drawn here, so no component's padding may run text under it */
+  background-image: var(--f-chevron);
+  background-repeat: no-repeat;
+  background-position: right 13px center;
+  background-size: 12px 12px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+/* The clear button of search fields, in AVEN's muted ink rather than the browser's blue. */
+:where(.workspace-main, .pw-modal, .dl-popover, .portal) :where(input[type='search'])::-webkit-search-cancel-button {
+  appearance: none; width: 14px; height: 14px; margin-left: 6px; cursor: pointer; opacity: .65;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%236b6a63' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M3.5 3.5l7 7M10.5 3.5l-7 7'/%3E%3C/svg%3E") center / 12px no-repeat;
+}
+:where(.workspace-main, .pw-modal, .dl-popover, .portal) :where(input[type='search'])::-webkit-search-cancel-button:hover { opacity: 1; }

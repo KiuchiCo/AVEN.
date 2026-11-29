@@ -7,6 +7,7 @@ import { requestLanguage } from '../i18n/request-language';
 import { AuthSetupNotice } from '../auth-setup-notice';
 import { WorkspaceShell } from './workspace-shell';
 import { WithClerk } from '../clerk-provider';
+import { InitialTokenProvider } from './use-token';
 
 export interface WorkspaceSession {
   user: { id: string; displayName: string; email: string; timeZone?: string | null; language?: string | null };
@@ -65,5 +66,6 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
 
   // No saved language yet: follow this device's choice or the browser, as the sign-in pages and Clerk do, rather than defaulting to English.
   const language = session.user.language ?? await requestLanguage();
-  return <WithClerk><WorkspaceShell session={{ ...session, user: { ...session.user, language } }}>{children}</WorkspaceShell></WithClerk>;
+  // The token the server just used goes to the page too, so its first API calls need not wait for Clerk's scripts (see use-token.ts).
+  return <WithClerk><InitialTokenProvider token={token}><WorkspaceShell session={{ ...session, user: { ...session.user, language } }}>{children}</WorkspaceShell></InitialTokenProvider></WithClerk>;
 }

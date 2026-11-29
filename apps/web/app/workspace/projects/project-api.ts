@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
+import { useAuth } from '../use-token';
 import { useCallback } from 'react';
 import { useWorkspaceSession } from '../workspace-shell';
 import { connectionError, apiFetch } from '../connection-error';

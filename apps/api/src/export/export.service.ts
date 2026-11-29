@@ -7,10 +7,12 @@ import { FilesService } from '../files/files.service.js';
 import { ProductivityService } from '../productivity/productivity.service.js';
 import { buildExportDocument, contentDisposition, exportFilename, type Resolver } from './document-model.js';
 import { renderDocx } from './docx.js';
-import { renderPdf } from './pdf.js';
+import { paperSizes, renderPdf, type Paper } from './pdf.js';
 
 export type ExportFormat = 'pdf' | 'docx';
 export const parseFormat = (value: unknown): ExportFormat => { if (value === 'pdf' || value === 'docx') return value; throw new BadRequestException('Choose pdf or docx.'); };
+/** No paper asked for is A4; anything outside the list is refused rather than guessed. */
+export const parsePaper = (value: unknown): Paper => { if (value === undefined || value === '') return 'a4'; if (typeof value === 'string' && Object.hasOwn(paperSizes, value)) return value as Paper; throw new BadRequestException('Choose a4, letter, legal, a3 or a5.'); };
 const MIME: Record<ExportFormat, string> = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024; const MAX_IMAGES = 40; const MAX_CONCURRENT = 3;
 
@@ -55,13 +57,13 @@ export class ExportService {
   }
 
   /** Builds the file from a saved snapshot. Errors are logged without any of the document's content. */
-  async render(source: { id: string; title: string; content: string; updatedAt: Date }, workspaceId: string, format: ExportFormat, mode: { kind: 'member' } | { kind: 'public'; includeEmbeds: boolean }) {
+  async render(source: { id: string; title: string; content: string; updatedAt: Date }, workspaceId: string, format: ExportFormat, mode: { kind: 'member' } | { kind: 'public'; includeEmbeds: boolean }, paper: Paper = 'a4') {
     // shortcut: documents are built in memory, a few at a time per API process; a very large export queue would belong in a background job
     if (this.running >= MAX_CONCURRENT) throw new HttpException('Exports are busy. Please try again in a moment.', 503);
     this.running += 1;
     try {
       const model = await buildExportDocument(source, this.resolver(workspaceId, mode));
-      const body = format === 'pdf' ? await renderPdf(model) : await renderDocx(model);
+      const body = format === 'pdf' ? await renderPdf(model, paper) : await renderDocx(model);
       return { body, contentType: MIME[format], filename: exportFilename(source.title, format) };
     } catch (error) {
       this.log.error(`Export of document ${source.id} as ${format} failed: ${error instanceof Error ? error.message : 'unknown error'}`);
@@ -74,11 +76,11 @@ export class ExportService {
   }
 
   /** A member exports with their own permissions; the content includes text typed in the last moment. */
-  async exportForMember(identity: AuthenticatedIdentity, workspaceId: string, documentId: string, requested: unknown) {
+  async exportForMember(identity: AuthenticatedIdentity, workspaceId: string, documentId: string, requested: unknown, requestedPaper?: unknown) {
     const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId); // not a member: 404, like every other workspace route, before anything else is looked at
-    const format = parseFormat(requested);
+    const format = parseFormat(requested); const paper = parsePaper(requestedPaper);
     const document = await this.productivity.getDocument(identity, workspaceId, documentId); // also folds in text typed in the last moment
-    const file = await this.render({ id: document.id, title: document.title, content: document.content, updatedAt: document.updatedAt }, workspaceId, format, { kind: 'member' });
+    const file = await this.render({ id: document.id, title: document.title, content: document.content, updatedAt: document.updatedAt }, workspaceId, format, { kind: 'member' }, paper);
     await this.prisma.workspaceActivity.create({ data: { workspaceId, actorId: userId, entityType: 'DOCUMENT', entityId: documentId, message: `exported “${document.title}” as ${format.toUpperCase()}`.slice(0, 240) } }).catch(() => undefined);
     return file;
   }

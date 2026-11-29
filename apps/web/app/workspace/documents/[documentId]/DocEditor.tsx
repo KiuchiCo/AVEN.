@@ -9,7 +9,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { Gapcursor, UndoRedo } from '@tiptap/extensions';
 import { useT } from '../../../i18n';
 import type { Key } from '../../../i18n/en';
-import { Doc, Text, Title, TextBlock, UniqueBlockIds, Decorations, emptyLive, liveKey, type LiveState } from './editor-extensions';
+import { Doc, Text, Title, TextBlock, UniqueBlockIds, Decorations, emptyLive, liveKey, markRanges, type LiveState } from './editor-extensions';
 import { AtomBlockView, EnvContext, SourceBlockView, SyncedBlockView, ToggleBlockView, type EditorEnv, type HostEnv } from './editor-nodeviews';
 import { applyCellOp, type CellOp } from './table-rules';
 import { blocksToDoc, hasInlineContent, nodeNameFor } from './editor-convert';
@@ -23,6 +23,7 @@ import { FormatBar, SlashMenu } from './editor-ui';
 import { readRecent, recordRecent } from './recent-blocks';
 import { FindBar } from './FindBar';
 import { AiPanel, type AiRequest, type AiTarget } from './AiAssist';
+import { docFontVariables } from '../doc-fonts';
 
 export type DocEditorApi = {
   insertEntry: (entry: CatalogEntry, afterId?: string) => void;
@@ -122,7 +123,7 @@ export function DocEditor({ title, blocks, readOnly, env, cursors, others, onLoc
   const extensions = useMemo(() => [Doc, Text, Title, TextBlock, ToggleBlockView, SourceBlockView, SyncedBlockView, AtomBlockView, UniqueBlockIds, Decorations.configure({ live: () => live }), UndoRedo, Gapcursor], [live]);
 
   // The editor is created once; its event handlers reach the latest versions of these functions through this ref.
-  const handlers = useRef<{ keyDown: (event: KeyboardEvent) => boolean; textInput: (from: number, to: number, text: string) => boolean; paste: (event: ClipboardEvent) => boolean; gutterClick: (event: MouseEvent) => boolean; linkClick: (event: MouseEvent) => boolean; refreshAssist: () => void; reportSelection: () => void; pushFormat: () => void } | null>(null);
+  const handlers = useRef<{ keyDown: (event: KeyboardEvent) => boolean; textInput: (from: number, to: number, text: string) => boolean; paste: (event: ClipboardEvent) => boolean; gutterClick: (event: MouseEvent) => boolean; linkClick: (event: MouseEvent) => boolean; revealAt: (pos: number) => boolean; refreshAssist: () => void; reportSelection: () => void; pushFormat: () => void } | null>(null);
   const editor = useEditor({
     extensions, content: blocksToDoc(title, blocks), editable: !readOnly, immediatelyRender: false, shouldRerenderOnTransaction: false,
     editorProps: {
@@ -132,6 +133,7 @@ export function DocEditor({ title, blocks, readOnly, env, cursors, others, onLoc
       handlePaste: (_view, event) => handlers.current?.paste(event) ?? false,
       handleDOMEvents: { mousedown: (_view, event) => handlers.current?.gutterClick(event) ?? false },
       handleClick: (_view, _pos, event) => handlers.current?.linkClick(event) ?? false,
+      handleDoubleClick: (_view, pos) => handlers.current?.revealAt(pos) ?? false,
       // A block being dragged by its handle is moved by our own drop handler; the editor must not also insert its id as text.
       handleDrop: () => dragRef.current !== null,
     },
@@ -430,6 +432,7 @@ export function DocEditor({ title, blocks, readOnly, env, cursors, others, onLoc
   function keyDown(event: KeyboardEvent): boolean {
     if (!editor || event.isComposing) return false;
     const { state } = editor;
+    if (event.key === 'Escape' && live.reveal) { share(live, { reveal: null }); editor.view.dispatch(state.tr.setMeta(liveKey, 'refresh').setMeta('addToHistory', false).setMeta('aven-external', true)); return true; }
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'f') { event.preventDefault(); const picked = editor.state.doc.textBetween(state.selection.from, state.selection.to); setFind((current) => ({ query: picked && !picked.includes('\n') ? picked : current?.query ?? '', replace: current?.replace ?? '', index: 0 })); return true; }
     if (latest.current.readOnly) return false;
     if (pickedRef.current && pickedKey(event, pickedRef.current)) return true;
@@ -499,7 +502,20 @@ export function DocEditor({ title, blocks, readOnly, env, cursors, others, onLoc
     return false;
   }
 
+  /** A double-click on formatted words shows that block's formatting marks ({red:…}, **…**) until the caret leaves it or Esc. The click still selects the word. */
+  function revealAt(pos: number): boolean {
+    if (!editor) return false;
+    const $pos = editor.state.doc.resolve(pos); if ($pos.depth < 1) return false;
+    const node = $pos.node(1); const id = String(node.attrs.blockId ?? '');
+    if (!id || live.reveal === id || markRanges(node).length === 0) return false;
+    share(live, { reveal: id });
+    editor.view.dispatch(editor.state.tr.setMeta(liveKey, 'refresh').setMeta('addToHistory', false).setMeta('aven-external', true));
+    return false;
+  }
+
   function textInput(from: number, to: number, text: string): boolean {
+    // A brace typed by hand stays text: an invisible word joiner after it keeps "{red:" from being read as formatting. Formatting comes from the toolbar.
+    if (editor && !latest.current.readOnly && text === '{') { editor.view.dispatch(editor.state.tr.insertText('{\u2060', from, to)); return true; }
     if (!editor || latest.current.readOnly || text !== ' ') return false;
     const sel = selectionInBlock(editor.state);
     if (!sel?.inline || sel.node.type.name !== 'textBlock' || sel.node.attrs.type !== 'PARAGRAPH') return false;
@@ -537,7 +553,7 @@ export function DocEditor({ title, blocks, readOnly, env, cursors, others, onLoc
     window.open(href, '_blank', 'noopener,noreferrer'); return true;
   }
 
-  useEffect(() => { handlers.current = { keyDown, textInput, paste, gutterClick, linkClick, refreshAssist, reportSelection, pushFormat }; });
+  useEffect(() => { handlers.current = { keyDown, textInput, paste, gutterClick, linkClick, revealAt, refreshAssist, reportSelection, pushFormat }; });
 
   // ---- keep the editor in step with the block list ------------------------------------------------------------------------------
   useEffect(() => {
@@ -679,7 +695,7 @@ export function DocEditor({ title, blocks, readOnly, env, cursors, others, onLoc
     editor.view.dispatch(editor.state.tr.setMeta(liveKey, 'refresh').setMeta('addToHistory', false).setMeta('aven-external', true));
   }, [folded, activeTabs, editor, live]);
   return <EnvContext.Provider value={full}>
-    <div className="aven-editor" ref={wrapper} onClick={(event) => { const mark = (event.target as HTMLElement).closest?.<HTMLElement>('.md-commented'); if (mark && onCommentClick && window.getSelection()?.isCollapsed !== false) onCommentClick(mark.dataset.comment ?? ''); }} onMouseMove={onMove} onMouseLeave={() => { if (!dragRef.current) setHover(null); }} onDragOver={overBlock} onDrop={drop}>
+    <div className={`aven-editor ${docFontVariables}`} ref={wrapper} onClick={(event) => { const mark = (event.target as HTMLElement).closest?.<HTMLElement>('.md-commented'); if (mark && onCommentClick && window.getSelection()?.isCollapsed !== false) onCommentClick(mark.dataset.comment ?? ''); }} onMouseMove={onMove} onMouseLeave={() => { if (!dragRef.current) setHover(null); }} onDragOver={overBlock} onDrop={drop}>
       {ai && onAssist && <AiPanel target={ai} run={onAssist} onReplace={aiReplace} onInsert={aiInsert} onTasks={(titles) => env.createTasks(ai.kind === 'selection' ? ai.blockId : currentBlocks()[0]?.id ?? '', titles)} onClose={() => { setAi(null); editor?.view.focus(); }} />}
       {find && <FindBar query={find.query} replace={find.replace} count={matches.length} current={currentMatch} readOnly={readOnly} onQuery={(query) => setFind({ ...find, query, index: 0 })} onReplaceText={(replace) => setFind({ ...find, replace })} onStep={(step) => setFind({ ...find, index: currentMatch + step })} onReplace={replaceMatches} onClose={closeFind} />}
       {picked && <p className="sr-only" role="status">{t('ed.pickedCount', { n: picked.ids.length })}</p>}

@@ -97,6 +97,21 @@ test('the PDF is a real PDF: A4 pages, embedded fonts, an image, clickable links
   assert.equal((small.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length, 1);
 });
 
+test('the PDF uses the paper the reader chose; no choice is A4 and an unknown paper is refused', async () => {
+  const doc = await build([b('PARAGRAPH', 'Paper')]);
+  const box = async (paper) => /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec((await renderPdf(doc, paper)).toString('latin1')).slice(1).join('x');
+  assert.equal(await box(), '595.28x841.89');
+  assert.equal(await box('letter'), '612x792');
+  assert.equal(await box('legal'), '612x1008');
+  assert.equal(await box('a3'), '841.89x1190.55');
+  assert.equal(await box('a5'), '419.53x595.28');
+  const joined = (await renderPdf(await build([b('PARAGRAPH', 'a {\u2060red:literal} b')]))).toString('latin1');
+  assert.ok(!/\(\?\)|\?\{/.test(joined), 'the invisible word joiner after a typed brace never prints as "?"');
+  const { parsePaper } = await import('../dist/export/export.service.js');
+  assert.equal(parsePaper(undefined), 'a4'); assert.equal(parsePaper(''), 'a4'); assert.equal(parsePaper('letter'), 'letter');
+  for (const bad of ['A4', 'tabloid', 'toString', '__proto__', ['a4']]) assert.throws(() => parsePaper(bad), /Choose a4/);
+});
+
 test('request logs never contain the secret of a share link or an invitation', async () => {
   const { redactPath } = await import('../dist/common/request-logging.js');
   assert.equal(redactPath('/api/v1/shared/documents/abcSECRETtoken123/images/11111111-1111-4111-8111-111111111111'), '/api/v1/shared/documents/:token/images/11111111-1111-4111-8111-111111111111');
@@ -147,4 +162,14 @@ test('security: hostile formatting text cannot make an export cost seconds or ov
   }
   assert.equal(parseRuns('{red:ok}')[0].colour, 'C0392B', 'ordinary spans still work');
   assert.equal(parseRuns('[a link](https://x.io)')[0].href, 'https://x.io', 'and ordinary links');
+});
+
+test('catalogue fonts: Word gets the real font name, PDF its generic family, and an unknown font name stays plain text', async () => {
+  const { fontInfo } = await import('../dist/export/fonts.js');
+  const runs = parseRuns('{font-lora:Garden} and {font-jetbrains-mono:code} and {font-nope:keep}');
+  assert.deepEqual([runs[0].font, runs[0].face], ['serif', 'Lora']);
+  assert.deepEqual([runs[2].font, runs[2].face], ['mono', 'JetBrains Mono']);
+  assert.equal(runs.at(-1).text.includes('{font-nope:keep}'), true, 'not a document font: shown as typed');
+  assert.deepEqual(fontInfo('serif'), { generic: 'serif' });
+  assert.equal(fontInfo('comic-sans'), undefined);
 });

@@ -2,15 +2,19 @@ import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import type { ExportDocument, ExportNode } from './document-model.js';
 import type { Run } from './inline.js';
+import { fontInfo } from './fonts.js';
 
 const fonts = (name: string) => fileURLToPath(new URL(`../../assets/fonts/${name}`, import.meta.url));
 const INK = '#2B2A27'; const MUTED = '#77766E'; const SAND = '#F1EDE6'; const BORDER = '#DCD9D0'; const BRONZE = '#A48766'; const LINK = '#3B6FC4';
 const PAGE = { margin: { top: 64, bottom: 72, left: 56, right: 56 } };
+/** The paper a reader may choose, as pdfkit names it. */
+export const paperSizes = { a4: 'A4', letter: 'LETTER', legal: 'LEGAL', a3: 'A3', a5: 'A5' } as const;
+export type Paper = keyof typeof paperSizes;
 
 type Doc = InstanceType<typeof PDFDocument>;
 type FontHost = Doc & { _font?: { font?: { hasGlyphForCodePoint?: (code: number) => boolean } } };
 
-const invisible = new RegExp('[\\u200b-\\u200f\\u2028\\u2029\\ufeff]', 'g');
+const invisible = new RegExp('[\\u200b-\\u200f\\u2028\\u2029\\u2060\\ufeff]', 'g'); // \u2060: the word joiner the editor puts after a typed `{`, so it stays a literal brace
 
 /** The embedded fonts cover Latin text; anything else would print as an empty box, so it becomes "?" instead of disappearing without a trace. */
 function printable(doc: Doc, value: string): string {
@@ -82,14 +86,14 @@ function drawTable(doc: Doc, rows: string[][], caption: string | undefined) {
 /** The author's alignment, font and size for a text block, as drawing options. Spacing widens or tightens the gap between lines. */
 function laidOut(base: { size: number; lineGap: number; font?: string }, layout?: { align?: 'center' | 'right' | 'justify'; spacing?: number; font?: 'sans' | 'serif' | 'mono'; size?: number }) {
   const size = layout?.size ? pointsOf(layout.size) : base.size;
-  return { size, lineGap: layout?.spacing ? Math.max(1, size * (layout.spacing - 1) * 0.9) : base.lineGap, align: layout?.align, font: layout?.font === 'serif' ? 'Playfair' : layout?.font === 'mono' ? 'Mono' : base.font };
+  return { size, lineGap: layout?.spacing ? Math.max(1, size * (layout.spacing - 1) * 0.9) : base.lineGap, align: layout?.align, font: fontInfo(layout?.font)?.generic === 'serif' ? 'Playfair' : fontInfo(layout?.font)?.generic === 'mono' ? 'Mono' : base.font };
 }
 
 function drawNode(doc: Doc, node: ExportNode) {
   const left = PAGE.margin.left; const width = doc.page.width - PAGE.margin.left - PAGE.margin.right;
   switch (node.kind) {
     case 'heading': {
-      const size = node.layout?.size ? pointsOf(node.layout.size) : [22, 17, 14, 12][node.level - 1]; const font = node.layout?.font === 'serif' ? 'Playfair' : node.layout?.font === 'mono' ? 'Mono' : node.layout?.font === 'sans' ? 'Inter-Bold' : node.level <= 2 ? 'Playfair' : node.level === 3 ? 'Inter-Bold' : 'Inter-BoldItalic';
+      const size = node.layout?.size ? pointsOf(node.layout.size) : [22, 17, 14, 12][node.level - 1]; const font = fontInfo(node.layout?.font)?.generic === 'serif' ? 'Playfair' : fontInfo(node.layout?.font)?.generic === 'mono' ? 'Mono' : fontInfo(node.layout?.font)?.generic === 'sans' ? 'Inter-Bold' : node.level <= 2 ? 'Playfair' : node.level === 3 ? 'Inter-Bold' : 'Inter-BoldItalic';
       ensure(doc, size * 1.4 + 70); // a heading is never left alone at the bottom of a page
       doc.moveDown(node.level === 1 ? 0.9 : 0.6); drawRuns(doc, node.runs.map((run) => ({ ...run, bold: undefined })), { x: left, width, size, font, align: node.layout?.align }); doc.moveDown(0.25); break;
     }
@@ -145,10 +149,10 @@ function drawNode(doc: Doc, node: ExportNode) {
   doc.x = left;
 }
 
-/** A genuine PDF (A4, embedded fonts, selectable text, clickable links, page numbers), laid out from the same nodes the Word file uses. */
-export function renderPdf(document: ExportDocument): Promise<Buffer> {
+/** A genuine PDF (A4 unless another paper is chosen, embedded fonts, selectable text, clickable links, page numbers), laid out from the same nodes the Word file uses. */
+export function renderPdf(document: ExportDocument, paper: Paper = 'a4'): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margins: PAGE.margin, bufferPages: true, info: { Title: document.title || 'Untitled', Author: 'AVEN', Creator: 'AVEN Documents', Producer: 'AVEN', CreationDate: new Date() }, lang: 'en' });
+    const doc = new PDFDocument({ size: paperSizes[paper], margins: PAGE.margin, bufferPages: true, info: { Title: document.title || 'Untitled', Author: 'AVEN', Creator: 'AVEN Documents', Producer: 'AVEN', CreationDate: new Date() }, lang: 'en' });
     const chunks: Buffer[] = [];
     doc.on('data', (chunk: Buffer) => chunks.push(chunk)); doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject);
     try {

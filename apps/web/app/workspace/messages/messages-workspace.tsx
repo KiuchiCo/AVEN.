@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
+import { useAuth } from '../use-token';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useWorkspaceSession } from '../workspace-shell';
 import { conversationLabel, type Participant } from './conversation-names';

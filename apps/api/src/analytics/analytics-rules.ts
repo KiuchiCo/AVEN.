@@ -53,3 +53,22 @@ export function buildAnalytics(input: { tasks: TaskRow[]; usage: UsageRow[]; now
     aiCredits: dates.map((date) => ({ date, credits: usage.get(date) ?? 0 })),
   };
 }
+
+/** Per project: all tasks, open, overdue, completed and the latest task change; plus every visible task by status. Inputs are grouped counts. */
+export function taskTotals(byProjectStatus: { projectId: string | null; status: string; count: number; latest: Date | null }[], overdue: { projectId: string | null; count: number }[]) {
+  const projects = new Map<string, { projectId: string; total: number; open: number; overdue: number; completed: number; latest: Date | null }>();
+  const statusAll: Record<string, number> = {};
+  for (const row of byProjectStatus) {
+    statusAll[row.status] = (statusAll[row.status] ?? 0) + row.count;
+    if (!row.projectId) continue;
+    const entry = projects.get(row.projectId) ?? { projectId: row.projectId, total: 0, open: 0, overdue: 0, completed: 0, latest: null };
+    entry.total += row.count;
+    if (row.status !== 'COMPLETED' && row.status !== 'CANCELLED') entry.open += row.count;
+    if (row.status === 'COMPLETED') entry.completed += row.count;
+    if (row.latest && (!entry.latest || row.latest > entry.latest)) entry.latest = row.latest;
+    projects.set(row.projectId, entry);
+  }
+  statusAll.OVERDUE = 0;
+  for (const row of overdue) { statusAll.OVERDUE += row.count; const entry = row.projectId ? projects.get(row.projectId) : undefined; if (entry) entry.overdue = row.count; }
+  return { projectTasks: [...projects.values()], statusAll };
+}

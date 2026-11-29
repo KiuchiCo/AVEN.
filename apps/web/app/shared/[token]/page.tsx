@@ -3,7 +3,9 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { pickLanguage, translate, type LanguageCode } from '../../i18n/core';
 import type { Key } from '../../i18n/en';
-import { PrintButton } from './PrintButton';
+import { SaveActions } from './SaveActions';
+import { fontStack } from '../../workspace/documents/font-catalog';
+import { docFontVariables } from '../../workspace/documents/doc-fonts';
 
 export const dynamic = 'force-dynamic';
 /** A shared link is opened by people outside the workspace, so the page speaks their browser's language. */
@@ -14,7 +16,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const api = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 type Block = { type: string; text: string; checked?: boolean; rows?: string[][]; image?: string | null; level?: number; indent?: number; tab?: number; href?: string; tabs?: string[]; meta?: string; layout?: { align?: 'center' | 'right' | 'justify'; spacing?: number; font?: 'sans' | 'serif' | 'mono'; size?: number } };
-const fonts = { sans: 'var(--aven-interface-font)', serif: 'var(--aven-display-font)', mono: "ui-monospace, 'SF Mono', Menlo, monospace" } as const;
 type Shared = { title: string; updatedAt: string; allowDownload: boolean; allowPrint: boolean; blocks: Block[] };
 
 async function load(token: string): Promise<Shared | null> {
@@ -49,7 +50,7 @@ function Blocks({ blocks, t }: { blocks: Block[]; t: T }) {
   const labels = tabLabels(blocks, t);
   return <>{blocks.map((block, index) => {
     const depth = block.indent ?? 0; const look = block.layout;
-    const built = { ...(depth ? { marginLeft: `${depth * 22}px` } : {}), ...(look?.align ? { textAlign: look.align } : {}), ...(look?.spacing ? { lineHeight: look.spacing } : {}), ...(look?.font ? { fontFamily: fonts[look.font] } : {}), ...(look?.size ? { fontSize: `${look.size}px` } : {}) };
+    const built = { ...(depth ? { marginLeft: `${depth * 22}px` } : {}), ...(look?.align ? { textAlign: look.align } : {}), ...(look?.spacing ? { lineHeight: look.spacing } : {}), ...(look?.font ? { fontFamily: fontStack(look.font) } : {}), ...(look?.size ? { fontSize: `${look.size}px` } : {}) };
     const style = Object.keys(built).length ? built : undefined;
     const label = labels[index] ? <h4 className="shared-doc__tab" style={style}>{labels[index]}</h4> : null;
     const number = numbers[index];
@@ -91,15 +92,13 @@ export default async function SharedDocumentPage({ params }: { params: Promise<{
   const shared = await load(token);
   const language = await readerLanguage();
   const t: T = (key, values) => translate(language, key, values);
-  const download = (format: 'pdf' | 'docx') => `${api}/shared/documents/${encodeURIComponent(token)}/export?format=${format}`;
-  return <main lang={language} className={`shared-doc${shared && !shared.allowPrint ? ' shared-doc--noprint' : ''}`}>
+  const download = `${api}/shared/documents/${encodeURIComponent(token)}/export`;
+  return <main lang={language} className={`shared-doc ${docFontVariables}${shared && !shared.allowPrint ? ' shared-doc--noprint' : ''}`}>
     <header><span className="shared-doc__brand">AVEN.</span>{shared && <span>{t('sh.readOnly')}</span>}</header>
     {shared ? <article>
       <h1>{shared.title}</h1>
       {(shared.allowDownload || shared.allowPrint) && <div className="shared-doc__actions" role="group" aria-label={t('sh.saveOrPrint')}>
-        {shared.allowDownload && <a className="shared-doc__action" href={download('pdf')} download rel="nofollow">{t('sh.pdf')}</a>}
-        {shared.allowDownload && <a className="shared-doc__action" href={download('docx')} download rel="nofollow">{t('sh.word')}</a>}
-        {shared.allowPrint && <PrintButton label={t('sh.print')} />}
+        <SaveActions download={download} allowDownload={shared.allowDownload} allowPrint={shared.allowPrint} labels={{ paper: t('paper.label'), pdf: t('sh.pdf'), word: t('sh.word'), print: t('sh.print'), names: { a4: t('paper.a4'), letter: t('paper.letter'), legal: t('paper.legal'), a3: t('paper.a3'), a5: t('paper.a5') } }} />
       </div>}
       <Blocks blocks={shared.blocks} t={t} />
       <footer>{t('sh.footer', { date: new Date(shared.updatedAt).toISOString().slice(0, 10) })}</footer>

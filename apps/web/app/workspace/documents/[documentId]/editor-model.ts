@@ -16,6 +16,7 @@ export type TabPane = { title: string; body: string };
 export type Align = 'center' | 'right' | 'justify'; // left is the default and is not stored
 export type { FontFamily } from './inline-style.ts';
 import type { FontFamily } from './inline-style.ts';
+import { isFontName } from '../font-catalog.ts';
 /** `text` is the block's main text (a caption for media, the title of a toggle, the label of a button). Other fields belong to specific block types. */
 export type Block = {
   id: string; type: BlockType; text: string; checked?: boolean;
@@ -294,7 +295,7 @@ export function normalizeBlock(input: Block): Block {
     if (key === 'checked') { out.checked = value === true; continue; }
     if (key === 'span' && value !== 'half') continue;
     if (key === 'align' && !['center', 'right', 'justify'].includes(value as string)) continue;
-    if (key === 'font' && !['sans', 'serif', 'mono'].includes(value as string)) continue;
+    if (key === 'font' && !isFontName(value)) continue;
     if (key === 'spacing' && !(typeof value === 'number' && value >= 1 && value <= 3)) continue;
     if (key === 'size' && !(typeof value === 'number' && Number.isInteger(value) && value >= MIN_SIZE && value <= MAX_SIZE)) continue;
     if (key in skip && skip[key] === value) continue;

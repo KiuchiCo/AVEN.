@@ -4,11 +4,24 @@ import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { CurrentIdentity } from '../auth/current-identity.decorator.js';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { ProductivityService } from './productivity.service.js';
+import { TaskOverviewService } from './task-overview.service.js';
 
 @Controller('workspaces/:workspaceId/tasks')
 @UseGuards(ClerkAuthGuard)
 export class TasksController {
-  constructor(private readonly productivity: ProductivityService) {}
+  constructor(private readonly productivity: ProductivityService, private readonly overview: TaskOverviewService) {}
+
+  /** My Tasks counted and grouped on the server (see task-overview-rules.ts for the query). */
+  @Get('overview')
+  overviewOf(@CurrentIdentity() identity: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string, @Query() query: Record<string, unknown>) {
+    return this.overview.overview(identity, workspaceId, query);
+  }
+
+  /** The next rows of one My Tasks group. */
+  @Get('overview/group')
+  overviewGroup(@CurrentIdentity() identity: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string, @Query() query: Record<string, unknown>) {
+    return this.overview.groupRows(identity, workspaceId, query);
+  }
 
   @Get('labels')
   labels(@CurrentIdentity() identity: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string) {

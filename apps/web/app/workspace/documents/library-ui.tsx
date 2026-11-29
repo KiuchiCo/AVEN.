@@ -19,7 +19,7 @@ export const kindName = (type: string | null): Key => (type ? `dl.type.${type}` 
 const openPanels: HTMLDivElement[] = [];
 
 /** A small anchored panel that closes on Escape or an outside click and always stays inside the window. Used for the filter panel and every actions menu. */
-export function Popover({ buttonClass, buttonLabel, buttonContent, onOpen, children, label, className = '', align = 'end', keepFocus, buttonTitle, disabled, pressed }: { buttonClass: string; buttonLabel?: string; buttonContent: ReactNode; onOpen?: () => void; children: (close: () => void) => ReactNode; label: string; className?: string; align?: 'start' | 'end'; /** Keeps the caret in the document while the menu opens (toolbars). */ keepFocus?: boolean; buttonTitle?: string; disabled?: boolean; pressed?: boolean }) {
+export function Popover({ buttonClass, buttonLabel, buttonContent, onOpen, children, label, className = '', align = 'end', keepFocus, buttonTitle, buttonDesc, disabled, pressed }: { buttonClass: string; buttonLabel?: string; buttonDesc?: string; buttonContent: ReactNode; onOpen?: () => void; children: (close: () => void) => ReactNode; label: string; className?: string; align?: 'start' | 'end'; /** Keeps the caret in the document while the menu opens (toolbars). */ keepFocus?: boolean; buttonTitle?: string; disabled?: boolean; pressed?: boolean }) {
   const [open, setOpen] = useState(false);
   const isMenu = className.includes('dl-menu');
   const button = useRef<HTMLButtonElement>(null);
@@ -42,7 +42,7 @@ export function Popover({ buttonClass, buttonLabel, buttonContent, onOpen, child
     const keys = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); button.current?.focus(); return; }
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-      const items = [...(panel.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+      const items = [...(panel.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled), [role="menuitemradio"]:not(:disabled)') ?? [])];
       if (!items.length) return;
       event.preventDefault();
       const at = items.indexOf(document.activeElement as HTMLElement);
@@ -54,7 +54,7 @@ export function Popover({ buttonClass, buttonLabel, buttonContent, onOpen, child
     return () => { const at = openPanels.indexOf(me as HTMLDivElement); if (at >= 0) openPanels.splice(at, 1); document.removeEventListener('mousedown', outside); document.removeEventListener('keydown', keys); window.removeEventListener('resize', away); window.removeEventListener('scroll', away, true); };
   }, [open]);
   return <>
-    <button ref={button} type="button" className={buttonClass} aria-haspopup={isMenu ? 'menu' : 'dialog'} aria-expanded={open} aria-pressed={pressed} aria-label={buttonLabel} title={buttonTitle} disabled={disabled} onMouseDown={keepFocus ? (event) => event.preventDefault() : undefined} onClick={(event) => { event.stopPropagation(); if (!open) onOpen?.(); setStyle({ visibility: 'hidden' }); setOpen((value) => !value); }}>{buttonContent}</button>
+    <button ref={button} type="button" className={buttonClass} aria-haspopup={isMenu ? 'menu' : 'dialog'} aria-expanded={open} aria-pressed={pressed} aria-label={buttonLabel} title={buttonTitle} data-tip-desc={buttonDesc} disabled={disabled} onMouseDown={keepFocus ? (event) => event.preventDefault() : undefined} onClick={(event) => { event.stopPropagation(); if (!open) onOpen?.(); setStyle({ visibility: 'hidden' }); setOpen((value) => !value); }}>{buttonContent}</button>
     {open && createPortal(<div ref={panel} className={`dl-popover ${className}`} style={style} role={isMenu ? 'menu' : 'dialog'} aria-label={label}>{children(close)}</div>, document.body)}
   </>;
 }

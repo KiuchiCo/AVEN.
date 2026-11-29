@@ -1,0 +1,547 @@
+{
+ "label": "after",
+ "sizes": [
+  1000,
+  5000,
+  10000,
+  25000,
+  50000
+ ],
+ "results": [
+  {
+   "size": 1000,
+   "name": "my tasks (old: summary of every task)",
+   "status": 200,
+   "medianMs": 89.4,
+   "p90Ms": 137.4,
+   "queries": 9,
+   "kb": 478,
+   "slowest": [
+    "20.92291699999987ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"status\"::text, \"",
+    "11.19275000000016ms SELECT \"public\".\"calendar_events\".\"id\", \"public\".\"calendar_events\".\"taskId\" FROM \"public\"."
+   ]
+  },
+  {
+   "size": 1000,
+   "name": "my tasks (overview)",
+   "status": 200,
+   "medianMs": 44.8,
+   "p90Ms": 60.2,
+   "queries": 44,
+   "kb": 78,
+   "slowest": [
+    "16.327165999999124ms SELECT COUNT(*) AS \"_count$_all\" FROM (SELECT \"public\".\"tasks\".\"id\" FROM \"public\".\"tasks\" ",
+    "15.135707999999795ms SELECT COUNT(*) AS \"_count$_all\" FROM (SELECT \"public\".\"tasks\".\"id\" FROM \"public\".\"tasks\" "
+   ]
+  },
+  {
+   "size": 1000,
+   "name": "my tasks (overview, board)",
+   "status": 200,
+   "medianMs": 36.8,
+   "p90Ms": 42.3,
+   "queries": 34,
+   "kb": 95,
+   "slowest": [
+    "8.018500000000131ms  SELECT label, count(*)::int AS \"taskCount\" FROM tasks t LEFT JOIN projects p ON p.id = t.",
+    "7.763750000000073ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"status\"::text, \""
+   ]
+  },
+  {
+   "size": 1000,
+   "name": "my tasks (overview, search)",
+   "status": 200,
+   "medianMs": 49.1,
+   "p90Ms": 60.6,
+   "queries": 44,
+   "kb": 78,
+   "slowest": [
+    "24.399708000000828ms SELECT COUNT(*) AS \"_count$_all\" FROM (SELECT \"public\".\"tasks\".\"id\" FROM \"public\".\"tasks\" ",
+    "22.526166999999987ms SELECT COUNT(*) AS \"_count$_all\" FROM (SELECT \"public\".\"tasks\".\"id\" FROM \"public\".\"tasks\" "
+   ]
+  },
+  {
+   "size": 1000,
+   "name": "analytics",
+   "status": 200,
+   "medianMs": 28.2,
+   "p90Ms": 32.8,
+   "queries": 10,
+   "kb": 5,
+   "slowest": [
+    "9.996875000000728ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"status\"::text, \"public\".\"tasks\".\"priority\"",
+    "5.119583000001512ms SELECT COUNT(*) AS \"_count$_all\", MAX(\"public\".\"tasks\".\"updatedAt\") AS \"_max$updatedAt\", \""
+   ]
+  },
+  {
+   "size": 1000,
+   "name": "search: common word",
+   "status": 200,
+   "medianMs": 15.4,
+   "p90Ms": 16.4,
+   "queries": 12,
+   "kb": 2,
+   "slowest": [
+    "5.659416999998939ms  SELECT r.id, r.\"values\", r.\"updatedAt\", d.id AS \"databaseId\", d.name AS \"databaseName\" FR",
+    "3.157583000000159ms SELECT \"public\".\"documents\".\"id\", \"public\".\"documents\".\"title\", \"public\".\"documents\".\"cont"
+   ],
+   "records": 12
+  },
+  {
+   "size": 1000,
+   "name": "search: rare word in the oldest record",
+   "status": 200,
+   "medianMs": 12.6,
+   "p90Ms": 19.8,
+   "queries": 12,
+   "kb": 0,
+   "slowest": [
+    "5.521040999999968ms  SELECT r.id, r.\"values\", r.\"updatedAt\", d.id AS \"databaseId\", d.name AS \"databaseName\" FR",
+    "2.7469579999997222ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"description\", \"p"
+   ],
+   "records": 1
+  },
+  {
+   "size": 1000,
+   "name": "search: no match",
+   "status": 200,
+   "medianMs": 11,
+   "p90Ms": 13.1,
+   "queries": 12,
+   "kb": 0,
+   "slowest": [
+    "5.4224169999997684ms  SELECT r.id, r.\"values\", r.\"updatedAt\", d.id AS \"databaseId\", d.name AS \"databaseName\" FR",
+    "3.199749999999767ms SELECT \"public\".\"projects\".\"id\", \"public\".\"projects\".\"name\", \"public\".\"projects\".\"descript"
+   ],
+   "records": 0
+  },
+  {
+   "size": 5000,
+   "name": "my tasks (old: summary of every task)",
+   "status": 200,
+   "medianMs": 248.8,
+   "p90Ms": 371.7,
+   "queries": 9,
+   "kb": 2396,
+   "slowest": [
+    "133.4174579999999ms SELECT \"public\".\"users\".\"id\", \"public\".\"users\".\"displayName\" FROM \"public\".\"users\" WHERE \"",
+    "118.99937499999942ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"status\"::text, \"public\".\"tasks\".\"parentId\""
+   ]
+  },
+  {
+   "size": 5000,
+   "name": "my tasks (overview)",
+   "status": 200,
+   "medianMs": 59.2,
+   "p90Ms": 85.5,
+   "queries": 44,
+   "kb": 88,
+   "slowest": [
+    "27.086417000000438ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\" FROM \"public\".\"tasks\" LEFT JOIN \"pu",
+    "23.860500000000684ms SELECT COUNT(*) AS \"_count$_all\" FROM (SELECT \"public\".\"tasks\".\"id\" FROM \"public\".\"tasks\" "
+   ]
+  },
+  {
+   "size": 5000,
+   "name": "my tasks (overview, board)",
+   "status": 200,
+   "medianMs": 44.5,
+   "p90Ms": 54.8,
+   "queries": 34,
+   "kb": 95,
+   "slowest": [
+    "14.194917000000714ms SELECT COUNT(*) AS \"_count$_all\", \"public\".\"tasks\".\"status\"::text FROM \"public\".\"tasks\" LE",
+    "11.543292000002111ms  SELECT label, count(*)::int AS \"taskCount\" FROM tasks t LEFT JOIN projects p ON p.id = t."
+   ]
+  },
+  {
+   "size": 5000,
+   "name": "my tasks (overview, search)",
+   "status": 200,
+   "medianMs": 73.8,
+   "p90Ms": 210.6,
+   "queries": 44,
+   "kb": 88,
+   "slowest": [
+    "178.70520800000304ms SELECT COUNT(*) AS \"_count$_all\" FROM (SELECT \"public\".\"tasks\".\"id\" FROM \"public\".\"tasks\" ",
+    "172.91683299999931ms SELECT COUNT(*) AS \"_count$_all\" FROM (SELECT \"public\".\"tasks\".\"id\" FROM \"public\".\"tasks\" "
+   ]
+  },
+  {
+   "size": 5000,
+   "name": "analytics",
+   "status": 200,
+   "medianMs": 79.5,
+   "p90Ms": 120.7,
+   "queries": 10,
+   "kb": 5,
+   "slowest": [
+    "64.78762500000084ms SELECT \"public\".\"users\".\"id\", \"public\".\"users\".\"displayName\" FROM \"public\".\"users\" WHERE \"",
+    "42.298375000002125ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"status\"::text, \"public\".\"tasks\".\"priority\""
+   ]
+  },
+  {
+   "size": 5000,
+   "name": "search: common word",
+   "status": 200,
+   "medianMs": 27.8,
+   "p90Ms": 31.2,
+   "queries": 12,
+   "kb": 2,
+   "slowest": [
+    "18.73570800000016ms  SELECT r.id, r.\"values\", r.\"updatedAt\", d.id AS \"databaseId\", d.name AS \"databaseName\" FR",
+    "3.664166999998997ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"description\", \"p"
+   ],
+   "records": 12
+  },
+  {
+   "size": 5000,
+   "name": "search: rare word in the oldest record",
+   "status": 200,
+   "medianMs": 10.6,
+   "p90Ms": 12.9,
+   "queries": 12,
+   "kb": 0,
+   "slowest": [
+    "3.4450419999993755ms  SELECT r.id, r.\"values\", r.\"updatedAt\", d.id AS \"databaseId\", d.name AS \"databaseName\" FR",
+    "3.347249999998894ms SELECT \"public\".\"documents\".\"id\", \"public\".\"documents\".\"title\", \"public\".\"documents\".\"cont"
+   ],
+   "records": 1
+  },
+  {
+   "size": 5000,
+   "name": "search: no match",
+   "status": 200,
+   "medianMs": 12.2,
+   "p90Ms": 12.8,
+   "queries": 12,
+   "kb": 0,
+   "slowest": [
+    "5.342458000002807ms  SELECT r.id, r.\"values\", r.\"updatedAt\", d.id AS \"databaseId\", d.name AS \"databaseName\" FR",
+    "5.199916999998095ms SELECT \"public\".\"decisions\".\"id\", \"public\".\"decisions\".\"title\", \"public\".\"decisions\".\"deta"
+   ],
+   "records": 0
+  },
+  {
+   "size": 10000,
+   "name": "my tasks (old: summary of every task)",
+   "status": 200,
+   "medianMs": 479.8,
+   "p90Ms": 562.7,
+   "queries": 9,
+   "kb": 4793,
+   "slowest": [
+    "66.02220800000214ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"status\"::text, \"",
+    "51.22870799999873ms SELECT \"public\".\"calendar_events\".\"id\", \"public\".\"calendar_events\".\"taskId\" FROM \"public\"."
+   ]
+  },
+  {
+   "size": 10000,
+   "name": "my tasks (overview)",
+   "status": 200,
+   "medianMs": 75.8,
+   "p90Ms": 174.7,
+   "queries": 44,
+   "kb": 88,
+   "slowest": [
+    "21.363250000002154ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\" FROM \"public\".\"tasks\" LEFT JOIN \"pu",
+    "19.19391700000051ms  SELECT label, count(*)::int AS \"taskCount\" FROM tasks t LEFT JOIN projects p ON p.id = t."
+   ]
+  },
+  {
+   "size": 10000,
+   "name": "my tasks (overview, board)",
+   "status": 200,
+   "medianMs": 70.8,
+   "p90Ms": 182.4,
+   "queries": 34,
+   "kb": 95,
+   "slowest": [
+    "25.61895800000275ms SELECT COUNT(*) AS \"_count$_all\" FROM (SELECT \"public\".\"tasks\".\"id\" FROM \"public\".\"tasks\" ",
+    "20.20729200000278ms  SELECT label, count(*)::int AS \"taskCount\" FROM tasks t LEFT JOIN projects p ON p.id = t."
+   ]
+  },
+  {
+   "size": 10000,
+   "name": "my tasks (overview, search)",
+   "status": 200,
+   "medianMs": 96,
+   "p90Ms": 151,
+   "queries": 44,
+   "kb": 88,
+   "slowest": [
+    "67.45954200000051ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\" FROM \"public\".\"tasks\" LEFT JOIN \"pu",
+    "67.36662499999875ms SELECT COUNT(*) AS \"_count$_all\" FROM (SELECT \"public\".\"tasks\".\"id\" FROM \"public\".\"tasks\" "
+   ]
+  },
+  {
+   "size": 10000,
+   "name": "analytics",
+   "status": 200,
+   "medianMs": 132.7,
+   "p90Ms": 200.1,
+   "queries": 10,
+   "kb": 5,
+   "slowest": [
+    "46.5512920000001ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"status\"::text, \"public\".\"tasks\".\"priority\"",
+    "11.268625000000611ms SELECT COUNT(*) AS \"_count$_all\", MAX(\"public\".\"tasks\".\"updatedAt\") AS \"_max$updatedAt\", \""
+   ]
+  },
+  {
+   "size": 10000,
+   "name": "search: common word",
+   "status": 200,
+   "medianMs": 29.2,
+   "p90Ms": 32.9,
+   "queries": 12,
+   "kb": 2,
+   "slowest": [
+    "23.734833000002254ms  SELECT r.id, r.\"values\", r.\"updatedAt\", d.id AS \"databaseId\", d.name AS \"databaseName\" FR",
+    "2.1848749999990105ms SELECT \"public\".\"workspace_members\".\"id\", \"public\".\"workspace_members\".\"role\"::text FROM \""
+   ],
+   "records": 12
+  },
+  {
+   "size": 10000,
+   "name": "search: rare word in the oldest record",
+   "status": 200,
+   "medianMs": 7,
+   "p90Ms": 8.6,
+   "queries": 12,
+   "kb": 0,
+   "slowest": [
+    "2.4111250000023574ms  SELECT r.id, r.\"values\", r.\"updatedAt\", d.id AS \"databaseId\", d.name AS \"databaseName\" FR",
+    "1.7636669999992591ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"description\", \"p"
+   ],
+   "records": 1
+  },
+  {
+   "size": 10000,
+   "name": "search: no match",
+   "status": 200,
+   "medianMs": 8,
+   "p90Ms": 9,
+   "queries": 12,
+   "kb": 0,
+   "slowest": [
+    "1.885167000000365ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"description\", \"p",
+    "1.6936249999998836ms SELECT \"public\".\"documents\".\"id\", \"public\".\"documents\".\"title\", \"public\".\"documents\".\"cont"
+   ],
+   "records": 0
+  },
+  {
+   "size": 25000,
+   "name": "my tasks (old: summary of every task)",
+   "status": 200,
+   "medianMs": 483.4,
+   "p90Ms": 495.5,
+   "queries": 9,
+   "kb": 4613,
+   "slowest": [
+    "97.43212499999936ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"status\"::text, \"",
+    "57.16204199999629ms SELECT \"public\".\"calendar_events\".\"id\", \"public\".\"calendar_events\".\"taskId\" FROM \"public\"."
+   ]
+  },
+  {
+   "size": 25000,
+   "name": "my tasks (overview)",
+   "status": 200,
+   "medianMs": 139.7,
+   "p90Ms": 178.3,
+   "queries": 44,
+   "kb": 88,
+   "slowest": [
+    "70.6673329999976ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"status\"::text, \"",
+    "53.41475000000355ms SELECT COUNT(*) AS \"_count$_all\" FROM (SELECT \"public\".\"tasks\".\"id\" FROM \"public\".\"tasks\" "
+   ]
+  },
+  {
+   "size": 25000,
+   "name": "my tasks (overview, board)",
+   "status": 200,
+   "medianMs": 104.3,
+   "p90Ms": 132.4,
+   "queries": 34,
+   "kb": 95,
+   "slowest": [
+    "32.777374999997846ms SELECT COUNT(*) AS \"_count$_all\", \"public\".\"tasks\".\"status\"::text FROM \"public\".\"tasks\" LE",
+    "32.599332999998296ms  SELECT label, count(*)::int AS \"taskCount\" FROM tasks t LEFT JOIN projects p ON p.id = t."
+   ]
+  },
+  {
+   "size": 25000,
+   "name": "my tasks (overview, search)",
+   "status": 200,
+   "medianMs": 202.5,
+   "p90Ms": 309,
+   "queries": 44,
+   "kb": 88,
+   "slowest": [
+    "163.48216700000194ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"status\"::text, \"",
+    "121.39441700000316ms SELECT COUNT(*) AS \"_count$_all\" FROM (SELECT \"public\".\"tasks\".\"id\" FROM \"public\".\"tasks\" "
+   ]
+  },
+  {
+   "size": 25000,
+   "name": "analytics",
+   "status": 200,
+   "medianMs": 335.6,
+   "p90Ms": 454.7,
+   "queries": 10,
+   "kb": 5,
+   "slowest": [
+    "152.859292000001ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"status\"::text, \"public\".\"tasks\".\"priority\"",
+    "29.481875000004948ms SELECT COUNT(*) AS \"_count$_all\", MAX(\"public\".\"tasks\".\"updatedAt\") AS \"_max$updatedAt\", \""
+   ]
+  },
+  {
+   "size": 25000,
+   "name": "search: common word",
+   "status": 200,
+   "medianMs": 72.3,
+   "p90Ms": 95.9,
+   "queries": 12,
+   "kb": 2,
+   "slowest": [
+    "57.62066699999559ms  SELECT r.id, r.\"values\", r.\"updatedAt\", d.id AS \"databaseId\", d.name AS \"databaseName\" FR",
+    "2.505749999996624ms SELECT \"public\".\"workspace_databases\".\"id\", \"public\".\"workspace_databases\".\"name\", \"public"
+   ],
+   "records": 12
+  },
+  {
+   "size": 25000,
+   "name": "search: rare word in the oldest record",
+   "status": 200,
+   "medianMs": 6.8,
+   "p90Ms": 9.7,
+   "queries": 12,
+   "kb": 0,
+   "slowest": [
+    "2.849415999997291ms  SELECT r.id, r.\"values\", r.\"updatedAt\", d.id AS \"databaseId\", d.name AS \"databaseName\" FR",
+    "2.791832999995677ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"description\", \"p"
+   ],
+   "records": 1
+  },
+  {
+   "size": 25000,
+   "name": "search: no match",
+   "status": 200,
+   "medianMs": 7.1,
+   "p90Ms": 9.4,
+   "queries": 12,
+   "kb": 0,
+   "slowest": [
+    "2.450708999997005ms SELECT \"public\".\"knowledge_items\".\"id\", \"public\".\"knowledge_items\".\"title\", \"public\".\"know",
+    "2.1853750000009313ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"description\", \"p"
+   ],
+   "records": 0
+  },
+  {
+   "size": 50000,
+   "name": "my tasks (old: summary of every task)",
+   "status": 200,
+   "medianMs": 502.5,
+   "p90Ms": 752.4,
+   "queries": 9,
+   "kb": 4286,
+   "slowest": [
+    "358.6702499999956ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"status\"::text, \"",
+    "85.36649999998917ms SELECT \"public\".\"users\".\"id\", \"public\".\"users\".\"displayName\" FROM \"public\".\"users\" WHERE \""
+   ]
+  },
+  {
+   "size": 50000,
+   "name": "my tasks (overview)",
+   "status": 200,
+   "medianMs": 247.9,
+   "p90Ms": 333.7,
+   "queries": 44,
+   "kb": 88,
+   "slowest": [
+    "100.03450000000885ms  SELECT label, count(*)::int AS \"taskCount\" FROM tasks t LEFT JOIN projects p ON p.id = t.",
+    "71.29333400000178ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\" FROM \"public\".\"tasks\" LEFT JOIN \"pu"
+   ]
+  },
+  {
+   "size": 50000,
+   "name": "my tasks (overview, board)",
+   "status": 200,
+   "medianMs": 163.6,
+   "p90Ms": 218.6,
+   "queries": 34,
+   "kb": 95,
+   "slowest": [
+    "82.52191699999094ms SELECT COUNT(*) AS \"_count$_all\", \"public\".\"tasks\".\"status\"::text FROM \"public\".\"tasks\" LE",
+    "81.25762499999837ms  SELECT label, count(*)::int AS \"taskCount\" FROM tasks t LEFT JOIN projects p ON p.id = t."
+   ]
+  },
+  {
+   "size": 50000,
+   "name": "my tasks (overview, search)",
+   "status": 200,
+   "medianMs": 355.7,
+   "p90Ms": 493,
+   "queries": 44,
+   "kb": 88,
+   "slowest": [
+    "392.95729100001336ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"status\"::text, \"",
+    "383.34154199999466ms SELECT COUNT(*) AS \"_count$_all\" FROM (SELECT \"public\".\"tasks\".\"id\" FROM \"public\".\"tasks\" "
+   ]
+  },
+  {
+   "size": 50000,
+   "name": "analytics",
+   "status": 200,
+   "medianMs": 334.6,
+   "p90Ms": 388.1,
+   "queries": 10,
+   "kb": 5,
+   "slowest": [
+    "170.23374999999942ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"status\"::text, \"public\".\"tasks\".\"priority\"",
+    "42.08841599999869ms SELECT COUNT(*) AS \"_count$_all\", MAX(\"public\".\"tasks\".\"updatedAt\") AS \"_max$updatedAt\", \""
+   ]
+  },
+  {
+   "size": 50000,
+   "name": "search: common word",
+   "status": 200,
+   "medianMs": 12.5,
+   "p90Ms": 20.8,
+   "queries": 12,
+   "kb": 2,
+   "slowest": [
+    "3.318874999997206ms SELECT \"public\".\"knowledge_items\".\"id\", \"public\".\"knowledge_items\".\"title\", \"public\".\"know",
+    "3.2141669999982696ms SELECT \"public\".\"tasks\".\"id\", \"public\".\"tasks\".\"title\", \"public\".\"tasks\".\"description\", \"p"
+   ],
+   "records": 12
+  },
+  {
+   "size": 50000,
+   "name": "search: rare word in the oldest record",
+   "status": 200,
+   "medianMs": 15.8,
+   "p90Ms": 19.1,
+   "queries": 12,
+   "kb": 0,
+   "slowest": [
+    "9.909249999996973ms  SELECT r.id, r.\"values\", r.\"updatedAt\", d.id AS \"databaseId\", d.name AS \"databaseName\" FR",
+    "7.231125000005704ms SELECT \"public\".\"documents\".\"id\", \"public\".\"documents\".\"title\", \"public\".\"documents\".\"cont"
+   ],
+   "records": 1
+  },
+  {
+   "size": 50000,
+   "name": "search: no match",
+   "status": 200,
+   "medianMs": 10.9,
+   "p90Ms": 12.5,
+   "queries": 12,
+   "kb": 0,
+   "slowest": [
+    "4.212458999987575ms  SELECT r.id, r.\"values\", r.\"updatedAt\", d.id AS \"databaseId\", d.name AS \"databaseName\" FR",
+    "3.055458999995608ms SELECT \"public\".\"projects\".\"id\", \"public\".\"projects\".\"name\", \"public\".\"projects\".\"descript"
+   ],
+   "records": 0
+  }
+ ]
+}

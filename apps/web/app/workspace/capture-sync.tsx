@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
+import { useAuth } from './use-token';
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { apiFetch } from './connection-error';
 import { addCapture, captureQueueKey, dropCapture, newCaptureKey, outcome, parseCaptures, readCaptures, writeCaptures, type QueuedCapture } from './capture-offline';

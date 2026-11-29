@@ -1,6 +1,6 @@
 'use client';
 
-import { UserButton, useAuth } from '@clerk/nextjs';
+import { UserButton } from '@clerk/nextjs';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -17,6 +17,8 @@ import { WorkspaceSwitcher } from './workspace-switcher';
 import { MobileTabBar } from '../mobile/mobile-tab-bar';
 import { NativeEvents } from '../mobile/native-events';
 import { apiFetch } from './connection-error';
+import { useAuth } from './use-token';
+import { TooltipLayer } from './tooltips';
 
 const WorkspaceContext = createContext<WorkspaceSession | null>(null);
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
@@ -106,6 +108,7 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
       <FavouritesProvider workspaceId={session.workspace.id}>
       <TaskSyncProvider>
       <NativeEvents />
+      <TooltipLayer />
       <div className={`workspace-app${collapsed ? ' workspace-app--collapsed' : ''}`}>
         <a className="workspace-skip" href="#workspace-content">{t('shell.skip')}</a>
         {mobileOpen && (

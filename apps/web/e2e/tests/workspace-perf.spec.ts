@@ -188,3 +188,88 @@ test('signed-in screens and interactions with a large workspace', async ({ page 
     (results.screens as Record<string, unknown>)[name] = row; console.log(name.padEnd(16), JSON.stringify(row));
   }
 });
+
+/**
+ * Memory over repeated in-app navigation (run with -g memory). After each round Chrome is made to collect garbage, so what
+ * remains is what the app still holds: a heap that keeps rising after collection would be a leak, a heap that levels off is not.
+ * Live DOM nodes are compared with the nodes attached to the page (the difference is roughly the detached nodes), and the page
+ * counts its own intervals, window listeners and open live streams.
+ */
+test('memory: repeated navigation keeps a level heap', async ({ page }) => {
+  await page.addInitScript(() => {
+    const live = { intervals: new Set<number>(), listeners: 0, streams: 0 };
+    (window as unknown as { __live: typeof live }).__live = live;
+    const setI = window.setInterval.bind(window); const clearI = window.clearInterval.bind(window);
+    window.setInterval = ((handler: TimerHandler, ms?: number, ...rest: unknown[]) => { const id = setI(handler, ms, ...rest); live.intervals.add(id); return id; }) as typeof window.setInterval;
+    window.clearInterval = ((id?: number) => { if (id !== undefined) live.intervals.delete(id); clearI(id); }) as typeof window.clearInterval;
+    const add = window.addEventListener.bind(window); const remove = window.removeEventListener.bind(window);
+    window.addEventListener = ((...args: Parameters<typeof window.addEventListener>) => { live.listeners += 1; add(...args); }) as typeof window.addEventListener;
+    window.removeEventListener = ((...args: Parameters<typeof window.removeEventListener>) => { live.listeners -= 1; remove(...args); }) as typeof window.removeEventListener;
+    const fetchBefore = window.fetch.bind(window);
+    window.fetch = (async (...args: Parameters<typeof fetch>) => { // live document streams are long fetches; count the open ones
+      const url = String(args[0] instanceof Request ? args[0].url : args[0]);
+      if (!/\/stream(\?|$)/.test(url)) return fetchBefore(...args);
+      live.streams += 1; const response = await fetchBefore(...args).catch((error) => { live.streams -= 1; throw error; });
+      const reader = response.body?.getReader();
+      if (!reader) { live.streams -= 1; return response; }
+      const body = new ReadableStream({ async pull(controller) { const chunk = await reader.read().catch(() => ({ done: true, value: undefined })); if (chunk.done) { live.streams -= 1; controller.close(); } else controller.enqueue(chunk.value); }, cancel() { live.streams -= 1; return reader.cancel(); } });
+      return new Response(body, { status: response.status, headers: response.headers });
+    }) as typeof fetch;
+  });
+  await signIn(page);
+  ids = await seed();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const click = async (selector: string, url: RegExp) => { await page.locator(selector).first().click(); await page.waitForURL(url); await page.waitForTimeout(900); };
+  // E2E_MEMORY_RELOAD=1: every step is a full page load instead of an in-app navigation.
+  const nav = async (name: string, url: RegExp) => (process.env.E2E_MEMORY_RELOAD === '1' ? page.goto(`/workspace${name}`, { waitUntil: 'load' }).then(() => page.waitForTimeout(900)) : click(`nav a[href="/workspace${name}"], aside a[href="/workspace${name}"]`, url));
+  const round = async () => {
+    await nav('/tasks', /\/workspace\/tasks$/); await click('.rd-taskrow h4 a', /\/workspace\/tasks\/[0-9a-f-]{36}/);
+    await nav('/projects', /\/workspace\/projects$/); await click('a[href^="/workspace/projects/"][href$="' + ids.project + '"], main a[href^="/workspace/projects/"]', /\/workspace\/projects\/[0-9a-f-]{36}/);
+    await nav('/documents', /\/workspace\/documents$/); await click('main a[href^="/workspace/documents/"]', /\/workspace\/documents\/[0-9a-f-]{36}/);
+    await nav('/databases', /\/workspace\/databases/); await nav('/analytics', /\/workspace\/analytics/); await nav('/knowledge', /\/workspace\/knowledge/);
+    await nav('/calendar', /\/workspace\/calendar/); await nav('', /\/workspace$/);
+  };
+  const measure = async (label: string) => {
+    await page.waitForTimeout(1500);
+    for (let i = 0; i < 3; i += 1) await cdp.send('HeapProfiler.collectGarbage');
+    const { metrics } = await cdp.send('Performance.getMetrics');
+    const m = Object.fromEntries(metrics.map((entry: { name: string; value: number }) => [entry.name, entry.value]));
+    const counters = await cdp.send('Memory.getDOMCounters') as { documents: number; nodes: number; jsEventListeners: number };
+    const page_ = await page.evaluate(() => { const live = (window as unknown as { __live: { intervals: Set<number>; listeners: number; streams: number } }).__live; return { attached: document.getElementsByTagName('*').length, intervals: live.intervals.size, windowListeners: live.listeners, streams: live.streams }; });
+    const row = { label, heapMb: Math.round((m.JSHeapUsedSize / 1048576) * 10) / 10, liveNodes: counters.nodes, attachedElements: page_.attached, documents: counters.documents, listeners: counters.jsEventListeners, ...page_ };
+    console.log(JSON.stringify(row)); return row;
+  };
+  const rows = [await measure('start')];
+  for (let i = 1; i <= Number(process.env.E2E_MEMORY_ROUNDS ?? 6); i += 1) { await round(); rows.push(await measure(`round ${i}`)); }
+  await page.waitForTimeout(20_000); rows.push(await measure('after 20 s idle'));
+  writeFileSync(`${process.cwd()}/e2e/perf/memory-${results.label}${process.env.E2E_MEMORY_RELOAD === '1' ? '-reload' : ''}.json`, JSON.stringify({ label: results.label, tasks: TASKS, rows }, null, 1));
+});
+
+/**
+ * The sign-in waterfall on full page loads (run with -g waterfall): when the first API request starts, compared with when
+ * Clerk's browser script has loaded. Before the token handoff (use-token.ts) the first request could only start after Clerk.
+ */
+test('waterfall: first API request versus Clerk loading', async ({ page }) => {
+  await signIn(page);
+  const rows: { path: string; firstApiMs: number; clerkLoadedMs: number; clerkSessionMs: number; callsBeforeSession: string; apiDoneMs: number }[] = [];
+  for (const path of ['/workspace/members', '/workspace/settings', '/workspace/automations', '/workspace']) {
+    for (let i = 0; i < 5; i += 1) {
+      await page.goto(path, { waitUntil: 'load' }); await page.waitForTimeout(2500);
+      rows.push({ path, ...(await page.evaluate((api) => {
+        const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+        const calls = entries.filter((e) => e.name.startsWith(api) && !/\/stream(\?|$)/.test(e.name));
+        const clerk = entries.filter((e) => /clerk[^/]*\.browser\.js|clerk\.browser/.test(e.name));
+        const session = entries.filter((e) => /\/v1\/client(\?|$)/.test(e.name)); // Clerk has restored the session once this answers
+        const sessionReady = Math.max(0, ...session.map((e) => e.responseEnd));
+        return { firstApiMs: Math.round(Math.min(...calls.map((e) => e.startTime))), clerkLoadedMs: Math.round(Math.max(0, ...clerk.map((e) => e.responseEnd))), clerkSessionMs: Math.round(sessionReady), callsBeforeSession: calls.filter((e) => e.startTime < sessionReady).length + '/' + calls.length, apiDoneMs: Math.round(Math.max(...calls.map((e) => e.responseEnd))) };
+      }, apiBase)) });
+    }
+  }
+  const summary = [...new Set(rows.map((r) => r.path))].map((path) => {
+    const own = rows.filter((r) => r.path === path); const pick = (key: 'firstApiMs' | 'clerkLoadedMs' | 'clerkSessionMs' | 'apiDoneMs') => median(own.map((r) => r[key]));
+    return { path, firstApiMs: pick('firstApiMs'), clerkScriptMs: pick('clerkLoadedMs'), clerkSessionMs: pick('clerkSessionMs'), apiDoneMs: pick('apiDoneMs'), callsBeforeSession: own.map((r) => r.callsBeforeSession).join(' ') };
+  });
+  for (const row of summary) console.log(JSON.stringify(row));
+  writeFileSync(`${process.cwd()}/e2e/perf/waterfall-${results.label}.json`, JSON.stringify({ label: results.label, summary, rows }, null, 1));
+});

@@ -25,4 +25,16 @@ describe('workspace search: database records', { skip }, () => {
     assert.equal(records[0].title, 'Zebracorn 0', 'newest first');
     assert.ok(records.every((r) => r.detail === 'Leads'), 'only this workspace');
   });
+
+  test('finds a record older than the newest 3,000 (search used to look only at those), and treats % and _ as plain text', async () => {
+    const db = await t.prisma.workspaceDatabase.create({ data: { workspaceId: ws, name: 'Archive', updatedAt: new Date() } });
+    await t.prisma.databaseRecord.createMany({ data: Array.from({ length: 3100 }, (_, i) => ({ workspaceId: ws, databaseId: db.id, values: { name: i === 3099 ? 'Quokkafarm 50% off' : `Old row ${i}` }, updatedAt: new Date(Date.now() - (i + 2000) * 1000) })) });
+    const found = (await t.call('rs-own', 'GET', `/workspaces/${ws}/search?q=quokkafarm`)).body.results.filter((r) => r.type === 'Record');
+    assert.deepEqual(found.map((r) => r.title), ['Quokkafarm 50% off']);
+    const percent = (await t.call('rs-own', 'GET', `/workspaces/${ws}/search?q=${encodeURIComponent('0% o')}`)).body.results.filter((r) => r.type === 'Record');
+    assert.deepEqual(percent.map((r) => r.title), ['Quokkafarm 50% off'], 'a literal percent sign');
+    const wild = (await t.call('rs-own', 'GET', `/workspaces/${ws}/search?q=${encodeURIComponent('%%')}`)).body.results.filter((r) => r.type === 'Record');
+    assert.deepEqual(wild, [], '%% is not "anything"');
+    assert.deepEqual((await t.call('rs-out', 'GET', `/workspaces/${other}/search?q=quokkafarm`)).body.results, [], 'another workspace finds nothing');
+  });
 });

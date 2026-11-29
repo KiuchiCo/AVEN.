@@ -265,6 +265,12 @@ Signed-in app (web screen -> API module)
                               cancelled) and ?view=summary (no description, dependencies or milestone). Screens ask for
                               the smallest of these they need; the project views use ?projectId= with the full shape.
                               Large lists draw their first rows and a "Show more" button (ShowMore in workspace/ui.tsx).
+  My Tasks overview ......... GET /tasks/overview (counts, labels, next task, each group's first rows) and
+                              GET /tasks/overview/group (more rows of one group): api productivity/task-overview.service.ts
+                              and task-overview-rules.ts. The browser sends its own day (today, weekEnd) and the filters;
+                              PostgreSQL counts and groups. Analytics' project table and status bars come from grouped
+                              counts in api analytics/ (taskTotals). Every aggregate starts from visibleTaskWhere (or its
+                              SQL twin visibleTaskSql in productivity/project-rules.ts), so hidden tasks never count.
   Tasks ..................... workspace/tasks/[taskId]/ (detail page, components/, hooks/, api.ts),
                               workspace-productivity.tsx, task-sync.tsx and task-offline.ts (offline queue)
                               -> api productivity/tasks.controller.ts, task-rules.ts,
@@ -306,6 +312,9 @@ Authentication, permissions and billing
                               app/sign-up/, app/auth-appearance.ts
   Route protection (web) .... apps/web/proxy.ts (Clerk middleware; /workspace and /portal require sign-in)
   Website "signed in?" ...... app/(site)/site-auth.ts (server-side auth(), no browser scripts)
+  Tokens in the browser ..... app/workspace/use-token.ts: workspace screens import useAuth from here, not from Clerk. On a
+                              full page load it hands out the session token the server rendered with (while it has more
+                              than 10 s left) until Clerk's scripts have loaded, so the first API calls need not wait.
   Token check (API) ......... api auth/clerk-auth.guard.ts, auth.service.ts, current-identity.decorator.ts
   Session bootstrap ......... api auth/session.controller.ts (POST /session/bootstrap), account.service.ts;
                               called by app/workspace/layout.tsx
@@ -411,6 +420,10 @@ Test a change: run the narrowest suite first (the feature's unit or integration 
                       with ops: raw("gin_trgm_ops") (migration 20261214100000_search_trigram_indexes). The task
                       labels GIN index is declared there too, so `prisma migrate dev` never drops it.
                       Smaller tables (knowledge, events, projects) are scanned; measure before indexing them.
+                      Database records are searched by their values' text over every record (values::text ILIKE),
+                      served by database_records_values_trgm_idx, an expression index Prisma cannot declare (created in
+                      migration 20261214110000_search_record_values_trigram; Prisma leaves it alone), and by a
+                      (workspaceId, updatedAt desc, id desc) index so common words stop after the first 12 matches.
 
 Making a database change:
   1. Edit schema.prisma.  2. npx prisma migrate dev --name … (in apps/api).  3. Review the SQL.
@@ -533,6 +546,10 @@ Measuring performance (never against production):
         writes apps/web/e2e/perf/workspace-<label>.json (per screen: API done, LCP, blocking time, DOM size, heap,
         API bytes, prefetches; plus timed interactions). Add E2E_REUSE_BUILD=1 to skip rebuilding.
         Let a run finish: stopping it early leaves its throwaway database and Clerk test user behind.
+        Memory: the same command with -g memory repeats a round of in-app navigation, forces garbage collection after
+        each round and writes e2e/perf/memory-<label>.json (heap, live and attached DOM nodes, listeners, intervals).
+  Scale (API): node apps/api/test/perf/scale-bench.mjs <label> grows one workspace to 1k–50k tasks and records and times
+        My Tasks, Analytics and search at each size, as an ordinary member (SCALE_SIZES=… to choose sizes).
   With a Clerk development instance, a fresh browser's first byte includes Clerk's handshake redirect, and every full
   page load waits for Clerk's scripts before the first API call.
 

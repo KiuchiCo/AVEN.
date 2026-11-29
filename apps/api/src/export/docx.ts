@@ -1,6 +1,7 @@
 import { AlignmentType, BorderStyle, Document, ExternalHyperlink, Footer, HeadingLevel, ImageRun, LevelFormat, Packer, PageNumber, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
 import type { ExportDocument, ExportNode } from './document-model.js';
 import type { Run } from './inline.js';
+import { fontInfo } from './fonts.js';
 
 const BODY = 'Calibri'; const DISPLAY = 'Georgia'; const MONO = 'Consolas';
 const INK = '2B2A27'; const MUTED = '77766E'; const SAND = 'F1EDE6'; const BORDER = 'DCD9D0'; const BRONZE = 'A48766';
@@ -13,7 +14,7 @@ function runsToChildren(runs: Run[], base: { size?: number; bold?: boolean; ital
   return runs.map((run) => {
     const text = new TextRun({
       text: run.text, bold: run.bold || base.bold, italics: run.italic || base.italics, strike: run.strike, underline: run.underline || run.href ? {} : undefined,
-      font: run.code || run.font === 'mono' ? MONO : run.font === 'serif' ? DISPLAY : run.font === 'sans' ? BODY : base.font, size: run.size ? pxToHalfPoints(run.size) * (run.code ? 0.9 : 1) : run.code ? Math.round((base.size ?? HALF_POINTS) * 0.9) : base.size, color: run.href ? '3B6FC4' : run.colour ?? base.color,
+      font: run.code || run.font === 'mono' ? MONO : run.face ?? (run.font === 'serif' ? DISPLAY : run.font === 'sans' ? BODY : base.font), size: run.size ? pxToHalfPoints(run.size) * (run.code ? 0.9 : 1) : run.code ? Math.round((base.size ?? HALF_POINTS) * 0.9) : base.size, color: run.href ? '3B6FC4' : run.colour ?? base.color,
       shading: run.highlight ? { type: ShadingType.CLEAR, fill: run.highlight, color: 'auto' } : run.code ? { type: ShadingType.CLEAR, fill: SAND, color: 'auto' } : undefined,
     });
     return run.href ? new ExternalHyperlink({ link: run.href, children: [text] }) : text;
@@ -40,7 +41,7 @@ function table(rows: string[][], caption: string | undefined): (Paragraph | Tabl
 }
 
 const alignOf = (layout?: { align?: string }) => (layout?.align === 'center' ? AlignmentType.CENTER : layout?.align === 'right' ? AlignmentType.RIGHT : layout?.align === 'justify' ? AlignmentType.JUSTIFIED : undefined);
-const fontOf = (layout?: { font?: string }) => (layout?.font === 'serif' ? DISPLAY : layout?.font === 'mono' ? MONO : layout?.font === 'sans' ? BODY : undefined);
+const fontOf = (layout?: { font?: string }) => { const info = fontInfo(layout?.font); return info?.generic === 'mono' ? MONO : info?.name ?? (info?.generic === 'serif' ? DISPLAY : info?.generic === 'sans' ? BODY : undefined); };
 /** Run options for the font and size an author chose; empty when they chose none, so Word styles still apply. */
 const runLayout = (layout?: { font?: string; size?: number }, extra: Record<string, unknown> = {}) => ({ ...extra, ...(fontOf(layout) ? { font: fontOf(layout) } : {}), ...(layout?.size ? { size: pxToHalfPoints(layout.size) } : {}) });
 const lineOf = (layout?: { spacing?: number }, fallback = 300) => (layout?.spacing ? Math.round(layout.spacing * 240) : fallback);

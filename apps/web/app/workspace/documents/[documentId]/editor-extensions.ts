@@ -2,7 +2,7 @@
 // Inline formatting is kept as Markdown marks inside the text (`**bold**`), shown formatted by decorations, so the text of a node is
 // exactly the text of its block and live co-editing can stay character-accurate.
 import { Extension, Node } from '@tiptap/core';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { hiddenIds, inlineRanges } from './editor-model.ts';
 import { cellsOf } from './inline-style.ts';
@@ -27,8 +27,13 @@ export type LiveState = {
   picked: ReadonlySet<string>;
   /** Open comments: the block each is about and the words it quotes, drawn as a highlight so a comment stays on its text. */
   comments: { id: string; blockId: string; quote: string }[];
+  /** The block whose formatting marks are shown (after a double-click on its formatted words); everywhere else they are hidden. */
+  reveal: string | null;
 };
-export const emptyLive = (): LiveState => ({ cursors: {}, others: {}, placeholders: {}, find: null, folded: new Set(), tabs: {}, picked: new Set(), comments: [] });
+export const emptyLive = (): LiveState => ({ cursors: {}, others: {}, placeholders: {}, find: null, folded: new Set(), tabs: {}, picked: new Set(), comments: [], reveal: null });
+
+/** The marker characters of a block (`{red:`, `}`, `**`), which are hidden unless the block's formatting is revealed. */
+export function markRanges(node: { textContent: string }) { return rangesOf(node).filter((range) => range.kind === 'mark'); }
 
 export const Doc = Node.create({ name: 'doc', topNode: true, content: 'title block+' });
 export const Text = Node.create({ name: 'text', group: 'inline' });
@@ -119,6 +124,19 @@ export const Decorations = Extension.create<{ live: () => LiveState }>({
     const getLive = this.options.live;
     return [new Plugin({
       key: liveKey,
+      // Hidden marks have no width, so the caret could sit inside `{red:` unseen and typing would break the formatting. It steps
+      // over them in the direction it was moving. Leaving the revealed block hides its marks again.
+      appendTransaction(transactions, before, state) {
+        if (!transactions.some((tr) => tr.selectionSet || tr.docChanged)) return null;
+        const live = getLive(); const here = selectionInBlock(state);
+        if (live.reveal && here?.id !== live.reveal) live.reveal = null;
+        const { selection } = state;
+        if (!(selection instanceof TextSelection) || !selection.empty || !here?.inline || live.reveal === here.id) return null;
+        const at = here.start; const mark = markRanges(here.node).find((range) => range.start < at && at < range.end);
+        if (!mark) return null;
+        const forward = selection.from >= before.selection.from;
+        return state.tr.setSelection(TextSelection.create(state.doc, here.pos + 1 + (forward ? mark.end : mark.start))).setMeta('addToHistory', false);
+      },
       props: {
         decorations(state) {
           const out: Decoration[] = []; const counters: number[] = [];
@@ -141,7 +159,7 @@ export const Decorations = Extension.create<{ live: () => LiveState }>({
               if (cls || Object.keys(attrs).length) out.push(Decoration.node(offset, offset + node.nodeSize, { ...attrs, ...(cls ? { class: cls.trim() } : {}) }));
             } else counters.length = 0;
             if ((node.type.name === 'textBlock' || node.type.name === 'toggleBlock' || node.type.name === 'syncedBlock') && !noMarks.has(type)) {
-              const active = here?.id === id;
+              const active = here?.id === id && live.reveal === id; // marks stay hidden while writing; a double-click on formatted words shows them
               for (const range of rangesOf(node)) out.push(Decoration.inline(offset + 1 + range.start, offset + 1 + range.end, inlineAttrs(range, active)));
             }
             for (const comment of live.comments) {

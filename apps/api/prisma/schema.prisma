@@ -772,6 +772,10 @@ model DatabaseRecord {
   incomingLinks DatabaseRecordLink[] @relation("DatabaseRecordLinkTarget")
 
   @@index([workspaceId, databaseId, updatedAt])
+  // Search across all databases, newest first: a common word stops after the first 12 matches instead of sorting every record.
+  @@index([workspaceId, updatedAt(sort: Desc), id(sort: Desc)])
+  // Also indexed outside Prisma: database_records_values_trgm_idx, a trigram index on (values::text) that record search uses
+  // (migration 20261214110000_search_record_values_trigram). Prisma cannot declare expression indexes; keep it.
   @@map("database_records")
 }
 

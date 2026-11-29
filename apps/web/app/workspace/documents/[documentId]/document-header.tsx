@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { useT } from '../../../i18n';
 import { FavouriteStar } from '../../favourites';
 import { Popover } from '../library-ui';
+import { PaperChoice } from '../paper-choice';
 import { EditorIcon } from './editor-icons';
 
 export type SaveStatus = 'saving' | 'saved' | 'unsaved' | 'failed' | 'offline';
@@ -22,6 +23,7 @@ export function DocumentHeader(props: Props) {
   const label = status === 'saving' ? t('ed.saving') : status === 'unsaved' ? t('ed.unsaved') : status === 'failed' ? t('ed.tb.saveFailed') : status === 'offline' ? t('ed.tb.savedOffline') : props.message || t('ed.allSaved');
   const menu = (close: () => void): ReactNode => <>
     <button type="button" role="menuitem" disabled={!props.dirty || props.readOnly} onClick={() => { close(); props.onSaveNow(); }}><EditorIcon name="download" size={16} />{t('ed.saveNow')}</button>
+    <PaperChoice />
     <button type="button" role="menuitem" onClick={() => { close(); props.onPrint(); }}><EditorIcon name="print" size={16} />{t('ed.tb.print')}</button>
     {!local && <button type="button" role="menuitem" onClick={() => { close(); props.onComments(); }}><EditorIcon name="comment" size={16} />{t('ed.tab.comments')}</button>}
     {!local && <button type="button" role="menuitem" onClick={() => { close(); props.onHistory(); }}><EditorIcon name="undo" size={16} />{t('ed.tab.history')}</button>}
@@ -40,6 +42,7 @@ export function DocumentHeader(props: Props) {
       {props.aiReady && <button type="button" className="rd-btn rd-btn--soft rd-btn--small dh-ai" onClick={props.onAi}>{t('ed.ai')}</button>}
       {!local && <button type="button" className="rd-btn rd-btn--soft rd-btn--small" onClick={props.onShare}><EditorIcon name="share" size={16} />{t('sh.title')}</button>}
       {!local && <Popover label={t('ed.export')} buttonClass="rd-btn rd-btn--soft rd-btn--small" buttonContent={<><EditorIcon name="download" size={16} />{props.exporting ? t('ed.exporting') : t('ed.export')}<EditorIcon name="chevron" size={14} /></>} className="dl-menu" disabled={props.exporting !== null}>{(close) => <>
+        <PaperChoice />
         <button type="button" role="menuitem" onClick={() => { close(); props.onExport('pdf'); }}>{t('ed.exportPdf')}</button>
         <button type="button" role="menuitem" onClick={() => { close(); props.onExport('docx'); }}>{t('ed.exportWord')}</button></>}</Popover>}
       <Popover label={t('ed.tb.moreActions')} buttonClass="rd-iconbtn" buttonLabel={t('ed.tb.moreActions')} buttonContent={<EditorIcon name="more" size={20} />} className="dl-menu">{menu}</Popover>

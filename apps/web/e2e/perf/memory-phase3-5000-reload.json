@@ -1,0 +1,78 @@
+{
+ "label": "phase3-5000",
+ "tasks": 5000,
+ "rows": [
+  {
+   "label": "start",
+   "heapMb": 11.7,
+   "liveNodes": 1455,
+   "attachedElements": 411,
+   "documents": 2,
+   "listeners": 801,
+   "attached": 411,
+   "intervals": 0,
+   "windowListeners": 23,
+   "streams": 0
+  },
+  {
+   "label": "round 1",
+   "heapMb": 10.4,
+   "liveNodes": 1688,
+   "attachedElements": 493,
+   "documents": 2,
+   "listeners": 809,
+   "attached": 493,
+   "intervals": 0,
+   "windowListeners": 23,
+   "streams": 0
+  },
+  {
+   "label": "round 2",
+   "heapMb": 10.5,
+   "liveNodes": 1691,
+   "attachedElements": 496,
+   "documents": 2,
+   "listeners": 809,
+   "attached": 496,
+   "intervals": 0,
+   "windowListeners": 23,
+   "streams": 0
+  },
+  {
+   "label": "round 3",
+   "heapMb": 10.7,
+   "liveNodes": 1686,
+   "attachedElements": 491,
+   "documents": 2,
+   "listeners": 808,
+   "attached": 491,
+   "intervals": 0,
+   "windowListeners": 23,
+   "streams": 0
+  },
+  {
+   "label": "round 4",
+   "heapMb": 10.4,
+   "liveNodes": 1693,
+   "attachedElements": 498,
+   "documents": 2,
+   "listeners": 809,
+   "attached": 498,
+   "intervals": 0,
+   "windowListeners": 23,
+   "streams": 0
+  },
+  {
+   "label": "after 20 s idle",
+   "heapMb": 10.5,
+   "liveNodes": 1693,
+   "attachedElements": 498,
+   "documents": 2,
+   "listeners": 809,
+   "attached": 498,
+   "intervals": 0,
+   "windowListeners": 23,
+   "streams": 0
+  }
+ ]
+}

@@ -3,7 +3,9 @@
  * `code`, [label](https://…) and style spans {red,bg-blue,font-serif,size-24:words}, all of which nest. This is the same grammar the editor
  * understands (apps/web inline-style.ts), kept in step by tests that run the same cases. Nothing here is ever treated as HTML.
  */
-export type Run = { text: string; bold?: boolean; italic?: boolean; strike?: boolean; underline?: boolean; code?: boolean; highlight?: string; colour?: string; href?: string; font?: 'sans' | 'serif' | 'mono'; size?: number };
+import { fontInfo } from './fonts.js';
+
+export type Run = { text: string; bold?: boolean; italic?: boolean; strike?: boolean; underline?: boolean; code?: boolean; highlight?: string; colour?: string; href?: string; face?: string; font?: 'sans' | 'serif' | 'mono'; size?: number };
 
 export const toneColours: Record<string, string> = { brown: '8A6A45', red: 'C0392B', orange: 'A45A08', green: '3F7F3A', blue: '3B6FC4', purple: '8A4FC4', gray: '7B7468' };
 export const toneHighlights: Record<string, string> = { brown: 'E2D7C9', red: 'F4D6D2', orange: 'F9E2C4', green: 'D9EBD6', blue: 'D6E2F5', purple: 'E6D9F4', gray: 'E4E1DC' };
@@ -28,7 +30,7 @@ function spanTokens(tokens: string): Style | null {
     let m: RegExpExecArray | null;
     if (tones.includes(token)) out.colour = toneColours[token];
     else if (token.startsWith('bg-') && tones.includes(token.slice(3))) out.highlight = toneHighlights[token.slice(3)];
-    else if ((m = /^font-(sans|serif|mono)$/.exec(token))) out.font = m[1] as Run['font'];
+    else if ((m = /^font-([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(token)) && fontInfo(m[1])) { const info = fontInfo(m[1])!; out.font = info.generic; if (info.name) out.face = info.name; } // a catalogue font: its real name for Word, its family for PDF
     else if ((m = /^size-(\d{1,2})$/.exec(token)) && Number(m[1]) >= MIN_SIZE && Number(m[1]) <= MAX_SIZE) out.size = Number(m[1]);
     else return null;
   }

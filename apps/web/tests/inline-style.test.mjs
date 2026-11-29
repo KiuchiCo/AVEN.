@@ -99,3 +99,17 @@ test('security: hostile formatting text is read in bounded time without overflow
   }
   assert.equal(visibleText('{red:ok}'), 'ok');
 });
+
+test('catalogue fonts are formatting; an unknown font name is plain text; a font picked for a block survives normalising', async () => {
+  const { normalizeBlock } = await import('../app/workspace/documents/[documentId]/editor-model.ts');
+  const { fontCatalog, isFontName, fontStack } = await import('../app/workspace/documents/font-catalog.ts');
+  const a = setValue(S, 0, 7, 'font', 'lora');
+  assert.equal(a.text, '{font-lora:Welcome} to AVEN. Your entire world, organised.');
+  assert.equal(styleAt(a.text, 2).font, 'lora');
+  assert.equal(visibleText('{font-nope:keep}'), '{font-nope:keep}', 'not a document font');
+  assert.equal(normalizeBlock({ id: 'b', type: 'PARAGRAPH', text: 'x', font: 'playfair' }).font, 'playfair');
+  assert.equal(normalizeBlock({ id: 'b', type: 'PARAGRAPH', text: 'x', font: 'comic-sans' }).font, undefined);
+  assert.ok(fontCatalog.length >= 40 && new Set(fontCatalog.map((font) => font.id)).size === fontCatalog.length, 'ids are unique');
+  assert.ok(fontCatalog.every((font) => isFontName(font.id)) && isFontName('serif') && !isFontName('Lora'));
+  assert.match(fontStack('lora'), /^var\(--df-lora\), .*serif$/);
+});

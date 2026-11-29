@@ -1,7 +1,7 @@
 'use client';
 
 import { cellText, cellValue, filterRecords, groupRecords, sortRecords, type Sort } from './table-logic';
-import { useAuth } from '@clerk/nextjs';
+import { useAuth } from '../../use-token';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../../i18n';

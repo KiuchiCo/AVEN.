@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
+import { useAuth } from '../use-token';
 import { useState } from 'react';
 import { isLanguage, languages, useT } from '../../i18n';
 import { useWorkspaceSession } from '../workspace-shell';

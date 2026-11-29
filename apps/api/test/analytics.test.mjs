@@ -34,3 +34,16 @@ test('status and priority breakdowns cover open work, and AI credits are filled 
   assert.deepEqual(a.openByStatus, { IN_PROGRESS: 1, TODO: 1 }); assert.deepEqual(a.openByPriority, { HIGH: 2 });
   assert.deepEqual(a.aiCredits, [{ date: '2026-03-08', credits: 0 }, { date: '2026-03-09', credits: 12 }, { date: '2026-03-10', credits: 0 }]);
 });
+
+test('taskTotals: per-project open, overdue, completed and latest change, and every task by status, from grouped counts', async () => {
+  const { taskTotals } = await import('../dist/analytics/analytics-rules.js');
+  const d = (iso) => new Date(iso);
+  const result = taskTotals([
+    { projectId: 'p1', status: 'TODO', count: 3, latest: d('2026-12-01T00:00:00Z') },
+    { projectId: 'p1', status: 'COMPLETED', count: 1, latest: d('2026-12-05T00:00:00Z') },
+    { projectId: 'p1', status: 'CANCELLED', count: 2, latest: null },
+    { projectId: null, status: 'TODO', count: 4, latest: d('2026-12-09T00:00:00Z') },
+  ], [{ projectId: 'p1', count: 2 }, { projectId: null, count: 1 }]);
+  assert.deepEqual(result.statusAll, { TODO: 7, COMPLETED: 1, CANCELLED: 2, OVERDUE: 3 });
+  assert.deepEqual(result.projectTasks, [{ projectId: 'p1', total: 6, open: 3, overdue: 2, completed: 1, latest: d('2026-12-05T00:00:00Z') }]);
+});

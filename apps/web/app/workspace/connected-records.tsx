@@ -2,7 +2,7 @@
 
 import { useT } from '../i18n';
 import type { Key } from '../i18n/en';
-import { useAuth } from '@clerk/nextjs';
+import { useAuth } from './use-token';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLiveRevision, usePeriodicWhileVisible } from './use-live-revision';

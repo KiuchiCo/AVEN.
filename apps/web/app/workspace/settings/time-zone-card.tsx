@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
+import { useAuth } from '../use-token';
 import { useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { timeZoneCookieValue } from '../../time-zone-script';

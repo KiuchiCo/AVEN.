@@ -5,6 +5,7 @@ import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { readApiEnvironment } from '../config/api-environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { ExportService, type ExportFormat } from '../export/export.service.js';
+import type { Paper } from '../export/pdf.js';
 import { FilesService } from '../files/files.service.js';
 import { createInvitationToken, hashInvitationToken } from '../productivity/invitation-token.js';
 import { embeddedDatabaseIds, imageFileIds, parseExpiry, parseShareOptions, publicBlocks, shareLimits, shareState } from './share-rules.js';
@@ -150,10 +151,10 @@ export class SharingService {
   }
 
   /** PDF or Word for a reader of the link, only if the owner allowed downloads for it. */
-  async download(token: string, format: ExportFormat, ip?: string) {
+  async download(token: string, format: ExportFormat, ip?: string, paper: Paper = 'a4') {
     const share = await this.resolve(token, ip);
     if (!share.allowDownload) throw new HttpException('Downloads are turned off for this link.', 403);
-    return this.exports.render({ id: share.document.id, title: share.document.title, content: share.document.content, updatedAt: share.document.updatedAt }, share.workspaceId, format, { kind: 'public', includeEmbeds: share.includeEmbeds });
+    return this.exports.render({ id: share.document.id, title: share.document.title, content: share.document.content, updatedAt: share.document.updatedAt }, share.workspaceId, format, { kind: 'public', includeEmbeds: share.includeEmbeds }, paper);
   }
   headers(file: Parameters<ExportService['headers']>[0]) { return this.exports.headers(file); }
 }

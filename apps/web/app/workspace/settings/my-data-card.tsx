@@ -1,6 +1,7 @@
 'use client';
 
-import { useAuth, useClerk } from '@clerk/nextjs';
+import { useClerk } from '@clerk/nextjs';
+import { useAuth } from '../use-token';
 import { useState, type FormEvent } from 'react';
 import { useT } from '../../i18n';
 import { Modal } from '../projects/project-ui';

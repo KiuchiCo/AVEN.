@@ -2442,8 +2442,8 @@ body {
 .productivity-form h2 { margin: 0 0 2px; color: var(--h-211e1a); font-family: var(--aven-display-font); font-size: 22px; font-weight: 500; }
 .productivity-form label { display: grid; gap: 6px; color: var(--h-4e4942); font-size: 12px; font-weight: 600; }
 .productivity-form label > span { display: inline; color: var(--h-888178); font-weight: 400; }
-.productivity-form input, .productivity-form select, .productivity-task select { min-width: 0; padding: 10px 11px; border: 1px solid var(--h-e2ddd5); border-radius: 9px; background: var(--h-fffdfa); color: var(--h-28251f); font: inherit; font-size: 13px; }
-.productivity-form input:focus, .productivity-form select:focus, .productivity-task select:focus { outline: 3px solid rgb(var(--c-164-135-102) / 28%); border-color: var(--h-a48766); }
+.productivity-form input, .productivity-form select, .productivity-task select { min-width: 0; padding: 10px 11px; border: 1px solid var(--f-border); border-radius: var(--f-radius); background-color: var(--f-bg); color: var(--h-28251f); font: inherit; font-size: 13px; }
+.productivity-form input:focus, .productivity-form select:focus, .productivity-task select:focus, .productivity-form textarea:focus { outline: none; border-color: var(--f-border-focus); box-shadow: var(--f-ring); }
 .productivity-form button { justify-self: start; padding: 10px 15px; border: 0; border-radius: 9px; background: var(--h-2b2a27); color: var(--h-ffffff); cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; }
 .productivity-form button:disabled { opacity: .6; cursor: wait; }
 .productivity-form__row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -2608,7 +2608,7 @@ body {
 .connected-page { }
 .connected-layout { display: grid; grid-template-columns: minmax(260px, 0.75fr) minmax(0, 1.5fr); align-items: start; gap: 18px; margin-top: 28px; }
 .connected-compose { position: sticky; top: 84px; }
-.productivity-form textarea { min-height: 140px; padding: 11px; border: 1px solid var(--h-e2ddd5); border-radius: 9px; background: var(--h-fffdfa); color: var(--h-28251f); font: inherit; font-size: 13px; line-height: 1.55; resize: vertical; }
+.productivity-form textarea { min-height: 140px; padding: 11px; border: 1px solid var(--f-border); border-radius: var(--f-radius); background-color: var(--f-bg); color: var(--h-28251f); font: inherit; font-size: 13px; line-height: 1.55; resize: vertical; }
 .productivity-form textarea:focus { outline: 3px solid rgb(var(--c-164-135-102) / 28%); border-color: var(--h-a48766); }
 .connected-record-list { min-width: 0; padding: 22px; border: 1px solid rgb(var(--c-87-73-58) / 12%); border-radius: 16px; background: rgb(var(--c-255-255-255) / 70%); box-shadow: 0 8px 26px rgb(55 43 30 / 5%); }
 .connected-record-list > .workspace-section-heading { margin-bottom: 18px; }

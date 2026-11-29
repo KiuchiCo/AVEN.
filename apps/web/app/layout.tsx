@@ -10,6 +10,8 @@ import './globals.css';
 import './mockup.css';
 import './design-system.css';
 import './redesign.css';
+import './forms.css';
+import './doc-fonts.css';
 
 const display = Playfair_Display({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-display', display: 'swap' });
 const interfaceFont = Inter({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-interface', display: 'swap' });

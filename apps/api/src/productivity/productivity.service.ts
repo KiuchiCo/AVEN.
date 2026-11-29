@@ -14,6 +14,7 @@ import { WorkflowTriggersService } from '../workflows/workflow-triggers.service.
 import { workspaceNotificationWhere } from './notification-filter.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { taskSummarySelect } from './task-overview-rules.js';
 import { AutomationsService } from './automations.service.js';
 import { documentTypes } from './document-library-rules.js';
 import { canAdminister, hiddenIdsFor, hiddenLinksFor, unlinkHidden, startBeforeDue, viewerOf, visibleProjectWhere, visibleTaskWhere, type ProjectAccessor } from './project-rules.js';
@@ -35,18 +36,8 @@ const taskViewPriorities = ['ALL', ...taskPriorities] as const;
 const taskViewDueFilters = ['ALL', 'OVERDUE', 'TODAY', 'NEXT_7_DAYS', 'NO_DATE'] as const;
 const taskViewDependencyFilters = ['ALL', 'BLOCKED', 'BLOCKING', 'HAS_DEPENDENCIES', 'NONE'] as const;
 const taskViewSorts = ['DUE_ASC', 'DUE_DESC', 'PRIORITY', 'TITLE'] as const;
-const databaseRecordSearchMaxScan = 3000;
 
 export type TaskListOptions = { label?: string; projectId?: string; open?: boolean; view?: 'full' | 'summary' };
-/** What task lists, boards, pickers and charts show: no description, dependencies or milestone, and events only counted by id. */
-const taskSummarySelect = {
-  id: true, title: true, status: true, priority: true, labels: true, dueAt: true, startAt: true, recurrence: true, createdAt: true, updatedAt: true,
-  project: { select: { id: true, name: true } },
-  assignee: { select: { id: true, displayName: true } },
-  parent: { select: { id: true, title: true } },
-  subtasks: { select: { id: true, status: true } },
-  events: { select: { id: true } },
-} satisfies Prisma.TaskSelect;
 
 /** A document reduced to its first words, still in the editor's format so the same preview code reads it. */
 function previewContent(content: string): string {
@@ -506,8 +497,9 @@ export class ProductivityService {
   }
 
   async listTaskLabels(identity: AuthenticatedIdentity, workspaceId: string) {
-    await this.requireMembership(identity, workspaceId);
-    const tasks = await this.prisma.task.findMany({ where: { workspaceId }, select: { labels: true } });
+    const actor = await this.projectActor(identity, workspaceId);
+    // Only tasks this member may see: a team-only project's labels and counts must not show through.
+    const tasks = await this.prisma.task.findMany({ where: { workspaceId, ...visibleTaskWhere(actor), NOT: { labels: { isEmpty: true } } }, select: { labels: true } });
     const counts = new Map<string, number>();
     for (const task of tasks) for (const label of task.labels) counts.set(label, (counts.get(label) ?? 0) + 1);
     return [...counts.entries()].map(([label, taskCount]) => ({ label, taskCount })).sort((a, b) => a.label.localeCompare(b.label));
@@ -1301,15 +1293,20 @@ export class ProductivityService {
     return { query, results };
   }
 
+  /**
+   * Records whose values contain the search text, newest first. The match runs in PostgreSQL over every record of the
+   * workspace (it used to read the newest 3,000 and look through them here, so older records could never be found), served
+   * by a trigram index on the values' text (migration search_record_values_trigram). LIKE's own wildcards in the text are escaped.
+   */
   private async searchDatabaseRecords(workspaceId: string, needle: string) {
-    // One read of the newest records, not pages of 300: every page re-sorted the whole workspace's records, ten round trips in a row.
-    const recent = await this.prisma.databaseRecord.findMany({
-      where: { workspaceId },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-      take: databaseRecordSearchMaxScan,
-      select: { id: true, values: true, updatedAt: true, database: { select: { id: true, name: true } } },
-    });
-    return recent.filter((record) => JSON.stringify(record.values).toLocaleLowerCase().includes(needle)).slice(0, 12);
+    const pattern = `%${needle.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+    const rows = await this.prisma.$queryRaw<{ id: string; values: Prisma.JsonValue; updatedAt: Date; databaseId: string; databaseName: string }[]>`
+      SELECT r.id, r."values", r."updatedAt", d.id AS "databaseId", d.name AS "databaseName"
+      FROM database_records r JOIN workspace_databases d ON d.id = r."databaseId" AND d."workspaceId" = r."workspaceId"
+      WHERE r."workspaceId" = ${workspaceId}::uuid AND r."values"::text ILIKE ${pattern}
+      ORDER BY r."updatedAt" DESC, r.id DESC
+      LIMIT 12`;
+    return rows.map((row) => ({ id: row.id, values: row.values, updatedAt: row.updatedAt, database: { id: row.databaseId, name: row.databaseName } }));
   }
 
   async createCalendarEvent(identity: AuthenticatedIdentity, workspaceId: string, input: unknown) {

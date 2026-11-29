@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
+import { useAuth } from '../use-token';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useT } from '../../i18n';
@@ -16,6 +16,8 @@ type KnowledgeItem = { id: string; title: string; content: string; sourceUrl: st
 type KnowledgeLinks = { outgoing: { id: string; title: string }[]; unresolved: string[]; backlinks: { id: string; title: string }[] };
 type KnowledgeVersion = { id: string; title: string; content: string; sourceUrl: string | null; tags: string[]; createdAt: string; createdBy: { displayName: string }; project: LinkedRecord | null; document: LinkedRecord | null; task: LinkedRecord | null };
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
+/** The picker's options, always including the item's current link: the full list loads after the dialog opens, and a select keeps its first value. */
+const withCurrent = (options: LinkedRecord[], current: LinkedRecord | null | undefined) => (current && !options.some((option) => option.id === current.id) ? [current, ...options] : options);
 const closeMenu = (button: HTMLElement) => button.closest('details')?.removeAttribute('open');
 
 export function KnowledgeHub() {
@@ -95,14 +97,20 @@ export function KnowledgeHub() {
   }, [fetchPage]);
   useEffect(() => { const timer = window.setTimeout(() => setDebouncedSearch(search), 250); return () => window.clearTimeout(timer); }, [search]);
   useEffect(() => {
+    void request(`/workspaces/${workspace.id}/projects`).then((projectData) => setProjects(projectData as LinkedRecord[]))
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Could not load workspace links.'));
+  }, [request, workspace.id]);
+  // The document and task pickers are only in the add/edit dialog: load them when it first opens, not with the page.
+  const linksLoaded = useRef(false);
+  useEffect(() => {
+    if (!composerOpen || linksLoaded.current) return;
+    linksLoaded.current = true;
     void Promise.all([
-      request(`/workspaces/${workspace.id}/projects`),
       request(`/workspaces/${workspace.id}/documents`),
       request(`/workspaces/${workspace.id}/tasks?view=summary`),
-    ]).then(([projectData, documentData, taskData]) => {
-      setProjects(projectData as LinkedRecord[]); setDocuments(documentData as LinkedRecord[]); setTasks(taskData as LinkedRecord[]);
-    }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Could not load workspace links.'));
-  }, [request, workspace.id]);
+    ]).then(([documentData, taskData]) => { setDocuments(documentData as LinkedRecord[]); setTasks(taskData as LinkedRecord[]); })
+      .catch((reason: unknown) => { linksLoaded.current = false; setError(reason instanceof Error ? reason.message : 'Could not load workspace links.'); });
+  }, [composerOpen, request, workspace.id]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const formElement = event.currentTarget; const form = new FormData(formElement); setBusy(true); setError('');
@@ -180,7 +188,7 @@ export function KnowledgeHub() {
       <label>{t('kn.notes')}<textarea name="content" defaultValue={editing?.content ?? ''} required maxLength={20000} rows={6} placeholder={t('kn.notesPh')} /></label>
       <div className="knowledge-compose__row"><label>{t('kn.sourceUrl')} <span>{t('doc.optional')}</span><input name="sourceUrl" type="url" defaultValue={editing?.sourceUrl ?? ''} placeholder="https://…" /></label><label>{t('kn.tags')} <span>{t('kn.commaSeparated')}</span><input name="tags" defaultValue={editing?.tags.join(', ') ?? ''} placeholder={t('kn.tagsPh')} /></label></div>
       <details className="knowledge-compose__more" open={Boolean(editing?.project || editing?.document || editing?.task)}><summary>{t('kn.linkTo')}</summary>
-      <div className="knowledge-compose__row knowledge-compose__links"><label>{t('kn.project')} <span>{t('doc.optional')}</span><select name="projectId" defaultValue={editing?.project?.id ?? ''}><option value="">{t('kn.noLinkedProject')}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label><label>{t('kn.document')} <span>{t('doc.optional')}</span><select name="documentId" defaultValue={editing?.document?.id ?? ''}><option value="">{t('kn.noLinkedDocument')}</option>{documents.map((document) => <option key={document.id} value={document.id}>{document.title}</option>)}</select></label><label>{t('kn.task')} <span>{t('doc.optional')}</span><select name="taskId" defaultValue={editing?.task?.id ?? ''}><option value="">{t('kn.noLinkedTask')}</option>{tasks.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}</select></label></div>
+      <div className="knowledge-compose__row knowledge-compose__links"><label>{t('kn.project')} <span>{t('doc.optional')}</span><select name="projectId" defaultValue={editing?.project?.id ?? ''}><option value="">{t('kn.noLinkedProject')}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label><label>{t('kn.document')} <span>{t('doc.optional')}</span><select name="documentId" defaultValue={editing?.document?.id ?? ''}><option value="">{t('kn.noLinkedDocument')}</option>{withCurrent(documents, editing?.document).map((document) => <option key={document.id} value={document.id}>{document.title}</option>)}</select></label><label>{t('kn.task')} <span>{t('doc.optional')}</span><select name="taskId" defaultValue={editing?.task?.id ?? ''}><option value="">{t('kn.noLinkedTask')}</option>{withCurrent(tasks, editing?.task).map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}</select></label></div>
       </details>
       <div className="pw-actions"><button type="button" className="rd-btn rd-btn--soft" onClick={closeComposer}>{t('msg.cancel')}</button><button type="submit" disabled={busy} aria-busy={busy}>{busy ? t('set.saving') : editing ? t('set.ws.save') : t('kn.saveRef')}</button></div>
     </form>

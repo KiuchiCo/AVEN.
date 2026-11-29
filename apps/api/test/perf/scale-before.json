@@ -1,0 +1,387 @@
+{
+ "label": "before",
+ "sizes": [
+  1000,
+  5000,
+  10000,
+  25000,
+  50000
+ ],
+ "results": [
+  {
+   "size": 1000,
+   "name": "my tasks (old: summary of every task)",
+   "status": 200,
+   "medianMs": 39.9,
+   "p90Ms": 44.4,
+   "queries": 9,
+   "kb": 478
+  },
+  {
+   "size": 1000,
+   "name": "my tasks (overview)",
+   "status": 200,
+   "medianMs": 21.7,
+   "p90Ms": 23.4,
+   "queries": 44,
+   "kb": 78
+  },
+  {
+   "size": 1000,
+   "name": "my tasks (overview, board)",
+   "status": 200,
+   "medianMs": 19.9,
+   "p90Ms": 28.8,
+   "queries": 34,
+   "kb": 95
+  },
+  {
+   "size": 1000,
+   "name": "my tasks (overview, search)",
+   "status": 200,
+   "medianMs": 21.7,
+   "p90Ms": 30.1,
+   "queries": 44,
+   "kb": 78
+  },
+  {
+   "size": 1000,
+   "name": "analytics",
+   "status": 200,
+   "medianMs": 13,
+   "p90Ms": 15,
+   "queries": 10,
+   "kb": 5
+  },
+  {
+   "size": 1000,
+   "name": "search: common word",
+   "status": 200,
+   "medianMs": 13.4,
+   "p90Ms": 20.2,
+   "queries": 13,
+   "kb": 2,
+   "records": 12
+  },
+  {
+   "size": 1000,
+   "name": "search: rare word in the oldest record",
+   "status": 200,
+   "medianMs": 12.5,
+   "p90Ms": 17.5,
+   "queries": 13,
+   "kb": 0,
+   "records": 1
+  },
+  {
+   "size": 1000,
+   "name": "search: no match",
+   "status": 200,
+   "medianMs": 13.6,
+   "p90Ms": 17.1,
+   "queries": 13,
+   "kb": 0,
+   "records": 0
+  },
+  {
+   "size": 5000,
+   "name": "my tasks (old: summary of every task)",
+   "status": 200,
+   "medianMs": 195.5,
+   "p90Ms": 225.7,
+   "queries": 9,
+   "kb": 2396
+  },
+  {
+   "size": 5000,
+   "name": "my tasks (overview)",
+   "status": 200,
+   "medianMs": 72.7,
+   "p90Ms": 136.4,
+   "queries": 44,
+   "kb": 88
+  },
+  {
+   "size": 5000,
+   "name": "my tasks (overview, board)",
+   "status": 200,
+   "medianMs": 106.3,
+   "p90Ms": 113.8,
+   "queries": 34,
+   "kb": 95
+  },
+  {
+   "size": 5000,
+   "name": "my tasks (overview, search)",
+   "status": 200,
+   "medianMs": 160,
+   "p90Ms": 173.6,
+   "queries": 44,
+   "kb": 88
+  },
+  {
+   "size": 5000,
+   "name": "analytics",
+   "status": 200,
+   "medianMs": 156.5,
+   "p90Ms": 227.2,
+   "queries": 10,
+   "kb": 5
+  },
+  {
+   "size": 5000,
+   "name": "search: common word",
+   "status": 200,
+   "medianMs": 100.1,
+   "p90Ms": 122.7,
+   "queries": 13,
+   "kb": 2,
+   "records": 12
+  },
+  {
+   "size": 5000,
+   "name": "search: rare word in the oldest record",
+   "status": 200,
+   "medianMs": 144.6,
+   "p90Ms": 728,
+   "queries": 13,
+   "kb": 0,
+   "records": 0
+  },
+  {
+   "size": 5000,
+   "name": "search: no match",
+   "status": 200,
+   "medianMs": 148.5,
+   "p90Ms": 213.7,
+   "queries": 13,
+   "kb": 0,
+   "records": 0
+  },
+  {
+   "size": 10000,
+   "name": "my tasks (old: summary of every task)",
+   "status": 200,
+   "medianMs": 668.1,
+   "p90Ms": 1180.3,
+   "queries": 9,
+   "kb": 4793
+  },
+  {
+   "size": 10000,
+   "name": "my tasks (overview)",
+   "status": 200,
+   "medianMs": 177.7,
+   "p90Ms": 518,
+   "queries": 44,
+   "kb": 88
+  },
+  {
+   "size": 10000,
+   "name": "my tasks (overview, board)",
+   "status": 200,
+   "medianMs": 101.9,
+   "p90Ms": 261.1,
+   "queries": 34,
+   "kb": 95
+  },
+  {
+   "size": 10000,
+   "name": "my tasks (overview, search)",
+   "status": 200,
+   "medianMs": 165.8,
+   "p90Ms": 263.4,
+   "queries": 44,
+   "kb": 88
+  },
+  {
+   "size": 10000,
+   "name": "analytics",
+   "status": 200,
+   "medianMs": 123.9,
+   "p90Ms": 137.8,
+   "queries": 10,
+   "kb": 5
+  },
+  {
+   "size": 10000,
+   "name": "search: common word",
+   "status": 200,
+   "medianMs": 48.8,
+   "p90Ms": 69.8,
+   "queries": 13,
+   "kb": 2,
+   "records": 12
+  },
+  {
+   "size": 10000,
+   "name": "search: rare word in the oldest record",
+   "status": 200,
+   "medianMs": 45.6,
+   "p90Ms": 64.5,
+   "queries": 13,
+   "kb": 0,
+   "records": 0
+  },
+  {
+   "size": 10000,
+   "name": "search: no match",
+   "status": 200,
+   "medianMs": 53.6,
+   "p90Ms": 64.7,
+   "queries": 13,
+   "kb": 0,
+   "records": 0
+  },
+  {
+   "size": 25000,
+   "name": "my tasks (old: summary of every task)",
+   "status": 200,
+   "medianMs": 378.7,
+   "p90Ms": 592.1,
+   "queries": 9,
+   "kb": 4613
+  },
+  {
+   "size": 25000,
+   "name": "my tasks (overview)",
+   "status": 200,
+   "medianMs": 112.7,
+   "p90Ms": 136.6,
+   "queries": 44,
+   "kb": 88
+  },
+  {
+   "size": 25000,
+   "name": "my tasks (overview, board)",
+   "status": 200,
+   "medianMs": 105,
+   "p90Ms": 113.9,
+   "queries": 34,
+   "kb": 95
+  },
+  {
+   "size": 25000,
+   "name": "my tasks (overview, search)",
+   "status": 200,
+   "medianMs": 136.8,
+   "p90Ms": 162.8,
+   "queries": 44,
+   "kb": 88
+  },
+  {
+   "size": 25000,
+   "name": "analytics",
+   "status": 200,
+   "medianMs": 205,
+   "p90Ms": 239.9,
+   "queries": 10,
+   "kb": 5
+  },
+  {
+   "size": 25000,
+   "name": "search: common word",
+   "status": 200,
+   "medianMs": 41.4,
+   "p90Ms": 52.4,
+   "queries": 13,
+   "kb": 2,
+   "records": 12
+  },
+  {
+   "size": 25000,
+   "name": "search: rare word in the oldest record",
+   "status": 200,
+   "medianMs": 57.2,
+   "p90Ms": 78.5,
+   "queries": 13,
+   "kb": 0,
+   "records": 0
+  },
+  {
+   "size": 25000,
+   "name": "search: no match",
+   "status": 200,
+   "medianMs": 49.4,
+   "p90Ms": 87.9,
+   "queries": 13,
+   "kb": 0,
+   "records": 0
+  },
+  {
+   "size": 50000,
+   "name": "my tasks (old: summary of every task)",
+   "status": 200,
+   "medianMs": 350.6,
+   "p90Ms": 516,
+   "queries": 9,
+   "kb": 4286
+  },
+  {
+   "size": 50000,
+   "name": "my tasks (overview)",
+   "status": 200,
+   "medianMs": 226.1,
+   "p90Ms": 412.4,
+   "queries": 44,
+   "kb": 88
+  },
+  {
+   "size": 50000,
+   "name": "my tasks (overview, board)",
+   "status": 200,
+   "medianMs": 211.1,
+   "p90Ms": 264.5,
+   "queries": 34,
+   "kb": 95
+  },
+  {
+   "size": 50000,
+   "name": "my tasks (overview, search)",
+   "status": 200,
+   "medianMs": 239.7,
+   "p90Ms": 271,
+   "queries": 44,
+   "kb": 88
+  },
+  {
+   "size": 50000,
+   "name": "analytics",
+   "status": 200,
+   "medianMs": 236.6,
+   "p90Ms": 263.4,
+   "queries": 10,
+   "kb": 5
+  },
+  {
+   "size": 50000,
+   "name": "search: common word",
+   "status": 200,
+   "medianMs": 60,
+   "p90Ms": 69.6,
+   "queries": 13,
+   "kb": 2,
+   "records": 12
+  },
+  {
+   "size": 50000,
+   "name": "search: rare word in the oldest record",
+   "status": 200,
+   "medianMs": 53.4,
+   "p90Ms": 54.6,
+   "queries": 13,
+   "kb": 0,
+   "records": 0
+  },
+  {
+   "size": 50000,
+   "name": "search: no match",
+   "status": 200,
+   "medianMs": 61.5,
+   "p90Ms": 67.4,
+   "queries": 13,
+   "kb": 0,
+   "records": 0
+  }
+ ]
+}

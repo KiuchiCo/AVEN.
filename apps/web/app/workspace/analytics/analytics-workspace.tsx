@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
+import { useAuth } from '../use-token';
 import Link from 'next/link';
 import { csvCell } from '../projects/task-csv';
 import { useCallback, useEffect, useState } from 'react';
@@ -15,7 +15,7 @@ import { apiFetch } from '../connection-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 type ProjectRow = { id: string; name: string; status: string; updatedAt: string };
-type TaskRow = { id: string; status: string; dueAt: string | null; updatedAt?: string; project: { id: string } | null };
+type ProjectTasks = { projectId: string; total: number; open: number; overdue: number; completed: number; latest: string | null };
 type Tab = 'OVERVIEW' | 'PROJECTS' | 'TASKS' | 'TEAM' | 'TRENDS';
 type Data = {
   range: { from: string; to: string; days: number }; truncated: boolean;
@@ -25,6 +25,8 @@ type Data = {
   openByStatus: Record<string, number>; openByPriority: Record<string, number>;
   workload: { assigneeId: string | null; name: string; open: number; overdue: number }[];
   aiCredits: { date: string; credits: number }[];
+  // Counted on the server from the tasks this person may see, so the browser never downloads them.
+  projectTasks: ProjectTasks[]; statusAll: Record<string, number>;
 };
 const statusKeys: Record<string, Key> = { TODO: 'status.todo', IN_PROGRESS: 'status.inProgress', IN_REVIEW: 'status.inReview' };
 const priorityKeys: Record<string, Key> = { URGENT: 'prio.urgent', HIGH: 'prio.high', MEDIUM: 'prio.medium', LOW: 'prio.low' };
@@ -41,7 +43,6 @@ export function AnalyticsWorkspace() {
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('OVERVIEW');
   const [projects, setProjects] = useState<ProjectRow[]>([]);
-  const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [query, setQuery] = useState('');
 
   const fetchAnalytics = useCallback(async (): Promise<{ data?: Data; locked?: string; error?: string }> => {
@@ -66,27 +67,25 @@ export function AnalyticsWorkspace() {
     void (async () => {
       try {
         const token = await getToken(); const headers = { Authorization: `Bearer ${token}` };
-        const [projectRows, taskRows] = await Promise.all([apiFetch(`${apiBase}/workspaces/${workspace.id}/projects`, { headers }).then((response) => response.ok ? response.json() : []), apiFetch(`${apiBase}/workspaces/${workspace.id}/tasks?view=summary`, { headers }).then((response) => response.ok ? response.json() : [])]) as [ProjectRow[], TaskRow[]];
-        if (live) { setProjects(projectRows); setTasks(taskRows); }
+        const projectRows = await apiFetch(`${apiBase}/workspaces/${workspace.id}/projects`, { headers }).then((response) => response.ok ? response.json() : []) as ProjectRow[];
+        if (live) setProjects(projectRows);
       } catch { /* the charts above still work without the project table */ }
     })();
     return () => { live = false; };
   }, [data, getToken, workspace.id]);
 
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const totals = new Map((data?.projectTasks ?? []).map((row) => [row.projectId, row]));
   const projectRows = projects.map((project) => {
-    const own = tasks.filter((task) => task.project?.id === project.id);
-    const open = own.filter((task) => task.status !== 'COMPLETED' && task.status !== 'CANCELLED');
-    const overdue = open.filter((task) => task.dueAt && task.dueAt.slice(0, 10) < todayKey).length;
-    const done = own.filter((task) => task.status === 'COMPLETED').length;
-    const latest = own.reduce((best, task) => (task.updatedAt && task.updatedAt > best ? task.updatedAt : best), project.updatedAt);
-    return { ...project, total: own.length, open: open.length, overdue, progress: own.length ? Math.round((done / own.length) * 100) : 0, latest, health: overdue === 0 ? 'ON' : open.length && overdue / open.length >= 0.5 ? 'OFF' : 'RISK' };
+    const own = totals.get(project.id) ?? { total: 0, open: 0, overdue: 0, completed: 0, latest: null };
+    const latest = own.latest && own.latest > project.updatedAt ? own.latest : project.updatedAt;
+    return { ...project, total: own.total, open: own.open, overdue: own.overdue, progress: own.total ? Math.round((own.completed / own.total) * 100) : 0, latest, health: own.overdue === 0 ? 'ON' : own.open && own.overdue / own.open >= 0.5 ? 'OFF' : 'RISK' };
   });
   const activeProjects = projectRows.filter((project) => project.status !== 'COMPLETED' && project.status !== 'ARCHIVED');
   const health = { ON: activeProjects.filter((project) => project.health === 'ON').length, RISK: activeProjects.filter((project) => project.health === 'RISK').length, OFF: activeProjects.filter((project) => project.health === 'OFF').length };
   const healthPercent = activeProjects.length ? Math.round((health.ON / activeProjects.length) * 100) : 0;
   const shownProjects = projectRows.filter((project) => !query.trim() || project.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  const statusCounts = { COMPLETED: tasks.filter((task) => task.status === 'COMPLETED').length, IN_PROGRESS: tasks.filter((task) => task.status === 'IN_PROGRESS').length, TODO: tasks.filter((task) => task.status === 'TODO').length, IN_REVIEW: tasks.filter((task) => task.status === 'IN_REVIEW').length, OVERDUE: tasks.filter((task) => task.status !== 'COMPLETED' && task.status !== 'CANCELLED' && task.dueAt && task.dueAt.slice(0, 10) < todayKey).length };
+  const all = data?.statusAll ?? {};
+  const statusCounts = { COMPLETED: all.COMPLETED ?? 0, IN_PROGRESS: all.IN_PROGRESS ?? 0, TODO: all.TODO ?? 0, IN_REVIEW: all.IN_REVIEW ?? 0, OVERDUE: all.OVERDUE ?? 0 };
   const statusMax = Math.max(1, ...Object.values(statusCounts));
   function exportProjects() {
     const quote = (value: string | number) => csvCell(String(value)); // a project name starting with = + - @ must not run as a formula in a spreadsheet

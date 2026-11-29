@@ -4,7 +4,7 @@ import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { CurrentIdentity } from '../auth/current-identity.decorator.js';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { RateLimitGuard } from '../common/rate-limit.guard.js';
-import { parseFormat } from '../export/export.service.js';
+import { parseFormat, parsePaper } from '../export/export.service.js';
 import { SharingService } from './sharing.service.js';
 
 type Who = AuthenticatedIdentity;
@@ -46,8 +46,8 @@ export class PublicSharesController {
 
   @Get(':token/export')
   @UseGuards(new RateLimitGuard(20))
-  async download(@Param('token') token: string, @Query('format') format: string, @Req() request: Request, @Res() response: Response) {
-    const file = await this.sharing.download(token, parseFormat(format), request.ip);
+  async download(@Param('token') token: string, @Query('format') format: string, @Query('paper') paper: string | undefined, @Req() request: Request, @Res() response: Response) {
+    const file = await this.sharing.download(token, parseFormat(format), request.ip, parsePaper(paper));
     response.status(200).set(this.sharing.headers(file)).end(file.body);
   }
 }

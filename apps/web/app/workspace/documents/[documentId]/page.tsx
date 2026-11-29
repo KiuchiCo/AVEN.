@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
+import { useAuth } from '../../use-token';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -25,6 +25,7 @@ import { draftKey, readDraft, removeDraft, writeDraft } from './offline-draft';
 
 import type { Block } from './editor-model';
 import { connectionError, apiFetch } from '../../connection-error';
+import { applyPrintPaper, readPaper } from '../paper';
 type Document = { id: string; title: string; content: string; updatedAt: string; project: { id: string; name: string } | null };
 type Version = { id: string; title: string; label: string | null; createdAt: string; createdBy: { displayName: string } };
 type Comment = { id: string; body: string; createdAt: string; resolvedAt: string | null; blockId: string | null; quote: string | null; parentId: string | null; createdBy: { id: string; displayName: string } };
@@ -324,7 +325,7 @@ export default function DocumentEditorPage() {
   // Printing shows the document alone, in the light theme whatever the app is set to (see the print rules in redesign.css). Ctrl/Cmd + P and the Print buttons both go through here.
   useEffect(() => {
     const root = window.document.documentElement; let theme: string | null | undefined;
-    const before = () => { theme = root.getAttribute('data-theme'); root.setAttribute('data-theme', 'light'); root.classList.add('print-doc'); };
+    const before = () => { applyPrintPaper(); theme = root.getAttribute('data-theme'); root.setAttribute('data-theme', 'light'); root.classList.add('print-doc'); };
     const after = () => { root.classList.remove('print-doc'); if (theme === undefined) return; if (theme === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme); theme = undefined; };
     window.addEventListener('beforeprint', before); window.addEventListener('afterprint', after);
     return () => { window.removeEventListener('beforeprint', before); window.removeEventListener('afterprint', after); after(); };
@@ -587,7 +588,7 @@ export default function DocumentEditorPage() {
       for (let wait = 0; wait < 40 && (live.current.saving || liveEngine.current?.unsettled); wait += 1) await new Promise((resolve) => window.setTimeout(resolve, 250));
       if (live.current.dirty && !(await saveDocument()) && live.current.dirty) throw new Error(t('ed.exportUnsaved'));
       const token = await getToken();
-      const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}/documents/${documentId}/export?format=${format}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+      const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}/documents/${documentId}/export?format=${format}${format === 'pdf' ? `&paper=${readPaper()}` : ''}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
       if (!response.ok) { const body = await response.json().catch(() => null) as { message?: string } | null; throw new Error(body?.message ?? t('ed.exportFailed')); }
       const disposition = response.headers.get('content-disposition') ?? '';
       const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];

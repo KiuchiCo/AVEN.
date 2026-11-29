@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
+import { useAuth } from '../use-token';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
@@ -71,7 +71,8 @@ export default function ActivityPage() {
       <div className="rd-grid rd-grid--aside">
         <div>
           <section className="activity-feed rd-panel" aria-labelledby="activity-feed-title">
-            <div className="rd-panel__head"><div className="rd-panel__titles"><h2 id="activity-feed-title">{t('home.recentActivity')}</h2></div><span className="rd-muted">{t('act.count', { n: scoped.length })}</span></div>
+            {/* The same header as the rail's panels (icon tile, title, actions), so the two columns line up. */}
+            <header className="rd-panel__head"><span className="rd-tile" aria-hidden="true"><Icon name="history" size={24} /></span><div className="rd-panel__titles"><h2 id="activity-feed-title">{t('home.recentActivity')}</h2></div><div className="rd-panel__actions"><span className="rd-muted">{t('act.count', { n: scoped.length })}</span></div></header>
             <div className="activity-filter rd-tabs rd-tabs--small" role="group" aria-label={t('act.filterAria')}>{activityTypes.map((type) => <button key={type} type="button" aria-pressed={filter === type} className={filter === type ? 'is-active' : ''} onClick={() => setFilter(type)}>{t(filterKeys[type])}</button>)}</div>
             {loading ? <p className="productivity-message">{t('act.loading')}</p> : visibleEntries.length === 0 ? <EmptyState art="folder" compact title={entries.length ? t('act.emptyCat') : t('act.emptyAll')} text={t('act.emptyHint')}><Link className="rd-btn rd-btn--soft" href="/workspace/projects">{t('act.goProjects')} <span aria-hidden="true">→</span></Link></EmptyState> : (
               <ol className="activity-feed__list rd-activity">{visibleEntries.map((entry) => <li key={entry.id}>

@@ -7,9 +7,12 @@
 // back into text, so changing one attribute can never drop another.
 // The API keeps a copy of this grammar for export (apps/api/src/export/inline.ts); tests run the same cases against both.
 
+import { isFontName } from '../font-catalog.ts';
+
 export const tones = ['brown', 'red', 'orange', 'green', 'blue', 'purple', 'gray'] as const;
 export type Tone = (typeof tones)[number];
-export type FontFamily = 'sans' | 'serif' | 'mono';
+/** A built-in family (sans, serif, mono) or a catalogue font id (font-catalog.ts), e.g. 'lora'. */
+export type FontFamily = string;
 export const fontNames: FontFamily[] = ['sans', 'serif', 'mono'];
 export const MIN_SIZE = 8; export const MAX_SIZE = 96;
 
@@ -36,7 +39,7 @@ function spanTokens(tokens: string): Style | null {
     let m: RegExpExecArray | null;
     if (isTone(token)) out.tone = token;
     else if (token.startsWith('bg-') && isTone(token.slice(3))) out.bg = token.slice(3);
-    else if ((m = /^font-(sans|serif|mono)$/.exec(token))) out.font = m[1] as FontFamily;
+    else if ((m = /^font-([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(token)) && isFontName(m[1])) out.font = m[1];
     else if ((m = /^size-(\d{1,2})$/.exec(token)) && Number(m[1]) >= MIN_SIZE && Number(m[1]) <= MAX_SIZE) out.size = Number(m[1]);
     else return null;
   }

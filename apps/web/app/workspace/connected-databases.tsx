@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
+import { useAuth } from './use-token';
 import { FavouriteStar } from './favourites';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -565,8 +565,8 @@ export function DatabasesWorkspace() {
         {(creating || (!loading && databases.length === 0)) && <form id="database-create-form" className="productivity-form database-create" onSubmit={createDatabase}>
           <h2><span className="rd-tile rd-tile--lg"><Icon name="database" size={26} /></span>{t('db.createTitle')}</h2>
           <p>{t('db.createHint')}</p>
-          <label>{t('db.name')}<input name="name" required maxLength={160} placeholder={t('db.namePh')} /></label>
-          <label>{t('db.description')} <span>{t('doc.optional')}</span><textarea name="description" rows={4} maxLength={500} placeholder={t('db.descPh')} /></label>
+          <label className="rd-field database-create__field"><span>{t('db.name')}</span><input name="name" required maxLength={160} placeholder={t('db.namePh')} /></label>
+          <label className="rd-field database-create__field"><span>{t('db.description')} <small>{t('doc.optional')}</small></span><textarea name="description" rows={3} maxLength={500} placeholder={t('db.descPh')} /></label>
           <div className="database-create__actions"><button type="submit" disabled={busy}>{busy ? t('set.saving') : <><Icon name="plus" size={18} />{t('db.create')}</>}</button>{databases.length > 0 && <button type="button" className="rd-btn rd-btn--soft" onClick={() => setCreating(false)}>{t('db.cancel')}</button>}</div>
         </form>}
 
