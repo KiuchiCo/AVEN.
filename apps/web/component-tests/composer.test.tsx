@@ -19,6 +19,18 @@ describe('message composer', () => {
     expect((box as HTMLTextAreaElement).value).toBe('');
   });
 
+  it('does not send while an input method is composing (Japanese, Chinese, Korean), and sends on the next plain Enter', async () => {
+    const onSend = vi.fn(() => Promise.resolve());
+    render(<Composer label="general" members={[]} selfId="me" onSend={onSend} />);
+    const box = screen.getByRole('textbox');
+    fireEvent.change(box, { target: { value: 'こんにちは' } });
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true }); // Enter confirming a character choice
+    fireEvent.keyDown(box, { key: 'Enter', keyCode: 229 }); // Safari reports the confirming Enter after composition ends
+    expect(onSend).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }); });
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the text and allows a retry when sending fails', async () => {
     const onSend = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
     render(<Composer label="general" members={[]} selfId="me" onSend={onSend} />);

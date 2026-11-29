@@ -20,8 +20,9 @@ export default defineConfig({
       env: { NODE_ENV: 'development', API_PORT: apiPort, WEB_ORIGIN: origin, DATABASE_URL: process.env.E2E_DATABASE_URL ?? '', WORKFLOWS_DISABLED: 'true', EMAIL_DISABLED: 'true', PUSH_DISABLED: 'true' },
     },
     {
-      command: `npx next dev -p ${webPort}`, cwd: '..', url: origin, timeout: 180_000, reuseExistingServer: false,
-      env: { NEXT_PUBLIC_API_BASE_URL: apiBase, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.E2E_CLERK_PUBLISHABLE_KEY ?? '', CLERK_SECRET_KEY: process.env.E2E_CLERK_SECRET_KEY ?? '', NEXT_TELEMETRY_DISABLED: '1', NEXT_DIST_DIR: '.next-e2e' },
+      // E2E_WEB_PROD=1 (performance runs): serve the production build run.mjs made for these ports, not the dev server.
+      command: process.env.E2E_WEB_PROD === '1' ? `npx next start -p ${webPort}` : `npx next dev -p ${webPort}`, cwd: '..', url: origin, timeout: 180_000, reuseExistingServer: false,
+      env: { NEXT_PUBLIC_API_BASE_URL: apiBase, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.E2E_CLERK_PUBLISHABLE_KEY ?? '', CLERK_SECRET_KEY: process.env.E2E_CLERK_SECRET_KEY ?? '', NEXT_TELEMETRY_DISABLED: '1', NEXT_DIST_DIR: process.env.E2E_WEB_PROD === '1' ? '.next-perf' : '.next-e2e' },
     },
   ],
 });

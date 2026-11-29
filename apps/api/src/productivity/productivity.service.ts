@@ -35,8 +35,18 @@ const taskViewPriorities = ['ALL', ...taskPriorities] as const;
 const taskViewDueFilters = ['ALL', 'OVERDUE', 'TODAY', 'NEXT_7_DAYS', 'NO_DATE'] as const;
 const taskViewDependencyFilters = ['ALL', 'BLOCKED', 'BLOCKING', 'HAS_DEPENDENCIES', 'NONE'] as const;
 const taskViewSorts = ['DUE_ASC', 'DUE_DESC', 'PRIORITY', 'TITLE'] as const;
-const databaseRecordSearchPageSize = 300;
 const databaseRecordSearchMaxScan = 3000;
+
+export type TaskListOptions = { label?: string; projectId?: string; open?: boolean; view?: 'full' | 'summary' };
+/** What task lists, boards, pickers and charts show: no description, dependencies or milestone, and events only counted by id. */
+const taskSummarySelect = {
+  id: true, title: true, status: true, priority: true, labels: true, dueAt: true, startAt: true, recurrence: true, createdAt: true, updatedAt: true,
+  project: { select: { id: true, name: true } },
+  assignee: { select: { id: true, displayName: true } },
+  parent: { select: { id: true, title: true } },
+  subtasks: { select: { id: true, status: true } },
+  events: { select: { id: true } },
+} satisfies Prisma.TaskSelect;
 
 /** A document reduced to its first words, still in the editor's format so the same preview code reads it. */
 function previewContent(content: string): string {
@@ -452,18 +462,35 @@ export class ProductivityService {
   static readonly taskListLimit = 10_000;
   static readonly documentListLimit = 3000;
 
-  async listTasks(identity: AuthenticatedIdentity, workspaceId: string, label?: string): Promise<{ tasks: Awaited<ReturnType<ProductivityService['fetchTasks']>>; truncated: boolean }> {
-    const rows = await this.fetchTasks(identity, workspaceId, label);
+  /**
+   * The workspace's tasks the person may see. Options narrow it on the server instead of in the browser:
+   * `projectId` (one project's tasks), `open` (not completed or cancelled), and `view: 'summary'` (the fields lists and pickers
+   * show, without descriptions, dependencies or milestones). The full shape stays the default for the project views.
+   */
+  async listTasks(identity: AuthenticatedIdentity, workspaceId: string, options: TaskListOptions = {}) {
+    const rows = await this.fetchTasks(identity, workspaceId, options);
     return { tasks: rows.slice(0, ProductivityService.taskListLimit), truncated: rows.length > ProductivityService.taskListLimit };
   }
 
-  private async fetchTasks(identity: AuthenticatedIdentity, workspaceId: string, label?: string) {
+  private async fetchTasks(identity: AuthenticatedIdentity, workspaceId: string, { label, projectId, open, view }: TaskListOptions) {
     const actor = await this.projectActor(identity, workspaceId);
     const normalizedLabel = label?.trim().toLocaleLowerCase();
     if (normalizedLabel && (normalizedLabel.length > 32 || !/^[\p{L}\p{N}_-]+$/u.test(normalizedLabel))) throw new BadRequestException('Task label must be 1–32 letters, numbers, underscores, or hyphens.');
+    if (projectId !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId)) throw new BadRequestException('projectId must be a project id.');
+    const where: Prisma.TaskWhereInput = {
+      workspaceId,
+      ...(normalizedLabel ? { labels: { has: normalizedLabel } } : {}),
+      ...(projectId ? { projectId } : {}),
+      ...(open ? { status: { notIn: ['COMPLETED', 'CANCELLED'] } } : {}),
+      // Same visibility rule as before: a filter above can only narrow it.
+      ...(Object.keys(visibleProjectWhere(actor)).length ? { OR: [{ projectId: null }, { project: visibleProjectWhere(actor) }] } : {}),
+    };
+    const orderBy: Prisma.TaskOrderByWithRelationInput[] = [{ status: 'asc' }, { dueAt: 'asc' }, { createdAt: 'desc' }];
+    if (view === 'summary') {
+      return this.prisma.task.findMany({ where, orderBy, take: ProductivityService.taskListLimit + 1, select: taskSummarySelect });
+    }
     return this.prisma.task.findMany({
-      where: { workspaceId, ...(normalizedLabel ? { labels: { has: normalizedLabel } } : {}), ...(Object.keys(visibleProjectWhere(actor)).length ? { OR: [{ projectId: null }, { project: visibleProjectWhere(actor) }] } : {}) },
-      orderBy: [{ status: 'asc' }, { dueAt: 'asc' }, { createdAt: 'desc' }],
+      where, orderBy,
       take: ProductivityService.taskListLimit + 1,
       include: {
         project: { select: { id: true, name: true } },
@@ -1275,22 +1302,14 @@ export class ProductivityService {
   }
 
   private async searchDatabaseRecords(workspaceId: string, needle: string) {
-    const matching: { id: string; values: Prisma.JsonValue; updatedAt: Date; database: { id: string; name: string } }[] = [];
-    for (let skip = 0; skip < databaseRecordSearchMaxScan && matching.length < 12; skip += databaseRecordSearchPageSize) {
-      const page = await this.prisma.databaseRecord.findMany({
-        where: { workspaceId },
-        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-        skip,
-        take: Math.min(databaseRecordSearchPageSize, databaseRecordSearchMaxScan - skip),
-        select: { id: true, values: true, updatedAt: true, database: { select: { id: true, name: true } } },
-      });
-      for (const record of page) {
-        if (JSON.stringify(record.values).toLocaleLowerCase().includes(needle)) matching.push(record);
-        if (matching.length === 12) break;
-      }
-      if (page.length < databaseRecordSearchPageSize) break;
-    }
-    return matching;
+    // One read of the newest records, not pages of 300: every page re-sorted the whole workspace's records, ten round trips in a row.
+    const recent = await this.prisma.databaseRecord.findMany({
+      where: { workspaceId },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: databaseRecordSearchMaxScan,
+      select: { id: true, values: true, updatedAt: true, database: { select: { id: true, name: true } } },
+    });
+    return recent.filter((record) => JSON.stringify(record.values).toLocaleLowerCase().includes(needle)).slice(0, 12);
   }
 
   async createCalendarEvent(identity: AuthenticatedIdentity, workspaceId: string, input: unknown) {

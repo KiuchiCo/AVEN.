@@ -16,6 +16,8 @@ apps/api/.storage/
 apps/web/e2e/test-results/
 apps/web/playwright-report/
 apps/web/.next-e2e/
+apps/web/.next-perf/
+apps/web/e2e/perf/workspace-*.json.tmp
 apps/mobile/build/
 apps/mobile/ios/App/App/capacitor.config.json
 apps/api/scripts/.seed-demo-manifest.json

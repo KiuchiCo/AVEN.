@@ -1,6 +1,4 @@
 import type { Metadata, Viewport } from 'next';
-import { ClerkProvider } from '@clerk/nextjs';
-import { deDE, esES, frFR } from '@clerk/localizations';
 import { Inter, Playfair_Display } from 'next/font/google';
 import { headers } from 'next/headers';
 import Script from 'next/script';
@@ -16,10 +14,10 @@ import './redesign.css';
 const display = Playfair_Display({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-display', display: 'swap' });
 const interfaceFont = Inter({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-interface', display: 'swap' });
 
-/** Clerk's own wording for AVEN's languages; English is Clerk's default. */
-const clerkLocales = { de: deDE, es: esES, fr: frFR } as const;
-
-const themeScript = "try{var t=localStorage.getItem('aven-theme');if(t==='light'||t==='dark'||t==='system')document.documentElement.dataset.theme=t}catch(e){}";
+// Applies the saved theme before the first paint, and points the browser's own toolbar colour (theme-color) at the theme actually shown:
+// light unless dark or system was chosen. The theme-color tags may come after this script, so it runs again once the page is parsed.
+const themeScript = "var t;try{t=localStorage.getItem('aven-theme')}catch(e){}if(t==='light'||t==='dark'||t==='system')document.documentElement.dataset.theme=t;"
+  + "function c(){document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=(t==='dark'||(t==='system'&&/dark/.test(m.getAttribute('media'))))?'#2B2A27':'#F8F6F1'})}c();document.addEventListener('DOMContentLoaded',c)";
 
 export const metadata: Metadata = {
   title: 'AVEN.—Your entire world, organised.',
@@ -34,7 +32,6 @@ export const viewport: Viewport = { themeColor: [{ media: '(prefers-color-scheme
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const nonce = (await headers()).get('x-nonce') ?? undefined; // reading the request makes every page render per request, which a script nonce needs
-  const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
   const language = await requestLanguage();
 
   return (
@@ -46,7 +43,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <Script id="aven-time-zone" nonce={nonce} strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: timeZoneScript }} />
         <ErrorReporting />
         <ServiceWorkerRegistration />
-        {publishableKey ? <ClerkProvider publishableKey={publishableKey} nonce={nonce} localization={language === 'en' ? undefined : clerkLocales[language]}>{children}</ClerkProvider> : children}
+        {children /* Clerk's browser scripts load only where needed: see clerk-provider.tsx */}
       </body>
     </html>
   );

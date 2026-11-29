@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { useT } from '../../i18n';
 import type { Key } from '../../i18n/en';
 import { Icon, type IconName } from '../home-icons';
-import { Avatar } from '../ui';
+import { Avatar, ShowMore, firstRows, moreRows } from '../ui';
 import { FavouriteStar } from '../favourites';
 import { kindIcon, previewText, sortColumn, type DocRecord, type FolderRecord, type SortKey } from './library-model';
 
@@ -101,6 +101,9 @@ export function EntryList(props: Handlers) {
   const t = useT();
   const { layout, entries, selected, locations } = props;
   const [over, setOver] = useState('');
+  const [limit, setLimit] = useState(firstRows * 2);
+  const shown = entries.slice(0, limit);
+  const more = entries.length > limit && <ShowMore label={t('list.showMore', { n: Math.min(entries.length - limit, moreRows), total: entries.length - limit })} onClick={() => setLimit((current) => current + moreRows)} />;
   const docIds = entries.filter((entry): entry is Extract<Entry, { kind: 'doc' }> => entry.kind === 'doc').map((entry) => entry.doc.id);
   const all = docIds.length > 0 && docIds.every((id) => selected.has(id));
   const active = sortColumn(props.sort);
@@ -146,13 +149,13 @@ export function EntryList(props: Handlers) {
     </li>;
   };
 
-  if (layout === 'GRID') return <ul className="dl-grid" aria-label={t('nav.documents')}>{entries.map(render)}</ul>;
+  if (layout === 'GRID') return <><ul className="dl-grid" aria-label={t('nav.documents')}>{shown.map(render)}</ul>{more}</>;
   return <div className="dl-list" role="group" aria-label={t('nav.documents')}>
     <div className="dl-list__head">
       <label className="dl-check"><input type="checkbox" checked={all} disabled={docIds.length === 0} aria-label={t('dl.selectAll')} onChange={(event) => props.onToggleAll(event.target.checked)} /></label>
       <span className="dl-cell--name">{header('NAME', t('file.colName'))}</span><span className="dl-cell--project">{t('doc.project')}</span><span className="dl-cell--owner">{header('OWNER', t('dl.owner'))}</span><span className="dl-cell--date">{header('MODIFIED', t('dl.modified'))}</span><span className="dl-actions-head"><span className="visually-hidden">{t('file.colActions')}</span></span>
     </div>
-    <ul>{entries.map(render)}</ul>
+    <ul>{shown.map(render)}</ul>{more}
   </div>;
 }
 

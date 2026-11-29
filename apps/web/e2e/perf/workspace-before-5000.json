@@ -1,0 +1,443 @@
+{
+ "label": "before-5000",
+ "tasks": 5000,
+ "runs": 3,
+ "screens": {
+  "home": {
+   "apiDone": 763,
+   "lcp": 196,
+   "cls": 0,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 491,
+   "heapMb": 34.17,
+   "jsKb": 656.18,
+   "requests": 5,
+   "apiKb": 21.79,
+   "apiWireKb": 4.27,
+   "prefetches": 45,
+   "slowest": [
+    "/workspaces/:id/favourites 64ms 0KB",
+    "/workspaces/:id/dashboard 64ms 3KB",
+    "/workspaces/:id/billing 64ms 2KB"
+   ]
+  },
+  "my tasks": {
+   "apiDone": 2685,
+   "lcp": 392,
+   "cls": 0.01,
+   "tbt": 329,
+   "longTasks": 1,
+   "dom": 107456,
+   "heapMb": 220.5,
+   "jsKb": 664.39,
+   "requests": 5,
+   "apiKb": 4819.35,
+   "apiWireKb": 146.4,
+   "prefetches": 43,
+   "slowest": [
+    "/workspaces/:id/tasks 1666ms 4804KB",
+    "/workspaces/:id/projects 132ms 11KB",
+    "/workspaces/:id/dashboard 125ms 3KB"
+   ]
+  },
+  "projects": {
+   "apiDone": 759,
+   "lcp": 240,
+   "cls": 0,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 792,
+   "heapMb": 312.48,
+   "jsKb": 671.83,
+   "requests": 6,
+   "apiKb": 15.91,
+   "apiWireKb": 2.43,
+   "prefetches": 38,
+   "slowest": [
+    "/workspaces/:id/favourites 53ms 0KB",
+    "/workspaces/:id/dashboard 53ms 3KB",
+    "/workspaces/:id/billing 52ms 2KB"
+   ]
+  },
+  "project": {
+   "apiDone": 1085,
+   "lcp": 1004,
+   "cls": 0.02,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 485,
+   "heapMb": 340.49,
+   "jsKb": 670.98,
+   "requests": 14,
+   "apiKb": 4811.7,
+   "apiWireKb": 147.12,
+   "prefetches": 34,
+   "slowest": [
+    "/workspaces/:id/tasks 340ms 4804KB",
+    "/workspaces/:id/projects/:id/radar 251ms 0KB",
+    "/workspaces/:id/projects/:id/client-spaces 250ms 0KB"
+   ]
+  },
+  "task detail": {
+   "apiDone": 1102,
+   "lcp": 776,
+   "cls": 0.07,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 1500,
+   "heapMb": 368.52,
+   "jsKb": 661.23,
+   "requests": 10,
+   "apiKb": 4813.67,
+   "apiWireKb": 147.06,
+   "prefetches": 33,
+   "slowest": [
+    "/workspaces/:id/tasks 302ms 4804KB",
+    "/workspaces/:id/tasks/:id/collaboration/watchers 113ms 0KB",
+    "/workspaces/:id/files/attachments?taskId=:id 113ms 0KB"
+   ]
+  },
+  "documents": {
+   "apiDone": 850,
+   "lcp": 184,
+   "cls": 0,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 8147,
+   "heapMb": 431.56,
+   "jsKb": 672.81,
+   "requests": 6,
+   "apiKb": 288.47,
+   "apiWireKb": 10.87,
+   "prefetches": 45,
+   "slowest": [
+    "/workspaces/:id/dashboard 210ms 3KB",
+    "/workspaces/:id/billing 209ms 2KB",
+    "/workspaces/:id/documents 209ms 273KB"
+   ]
+  },
+  "document editor": {
+   "apiDone": 2498,
+   "lcp": 828,
+   "cls": 0,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 617,
+   "heapMb": 118.25,
+   "jsKb": 825.69,
+   "requests": 10,
+   "apiKb": 41.92,
+   "apiWireKb": 3.15,
+   "prefetches": 30,
+   "slowest": [
+    "/workspaces/:id/documents/:id/stream 44623ms 0KB",
+    "/workspaces/:id/favourites 93ms 0KB",
+    "/workspaces/:id/dashboard 92ms 3KB"
+   ]
+  },
+  "databases": {
+   "apiDone": 740,
+   "lcp": 184,
+   "cls": 0.09,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 1451,
+   "heapMb": 162.56,
+   "jsKb": 664.57,
+   "requests": 5,
+   "apiKb": 18.89,
+   "apiWireKb": 3.35,
+   "prefetches": 28,
+   "slowest": [
+    "/workspaces/:id/dashboard 58ms 3KB",
+    "/workspaces/:id/billing 58ms 2KB",
+    "/workspaces/:id/favourites 52ms 0KB"
+   ]
+  },
+  "calendar": {
+   "apiDone": 1018,
+   "lcp": 184,
+   "cls": 0.03,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 980,
+   "heapMb": 202.25,
+   "jsKb": 668.08,
+   "requests": 8,
+   "apiKb": 5067.84,
+   "apiWireKb": 159.39,
+   "prefetches": 28,
+   "slowest": [
+    "/workspaces/:id/tasks 343ms 4804KB",
+    "/workspaces/:id/events 97ms 248KB",
+    "/workspaces/:id/projects 97ms 11KB"
+   ]
+  },
+  "knowledge": {
+   "apiDone": 1011,
+   "lcp": 188,
+   "cls": 0,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 1402,
+   "heapMb": 220.71,
+   "jsKb": 663.79,
+   "requests": 9,
+   "apiKb": 5143,
+   "apiWireKb": 156.71,
+   "prefetches": 30,
+   "slowest": [
+    "/workspaces/:id/tasks 335ms 4804KB",
+    "/workspaces/:id/knowledge/tags 120ms 0KB",
+    "/workspaces/:id/knowledge?archived=false&page=1 110ms 51KB"
+   ]
+  },
+  "search": {
+   "apiDone": 746,
+   "lcp": 176,
+   "cls": 0.04,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 551,
+   "heapMb": 208.93,
+   "jsKb": 652.96,
+   "requests": 5,
+   "apiKb": 17.42,
+   "apiWireKb": 3.03,
+   "prefetches": 31,
+   "slowest": [
+    "/workspaces/:id/search?q=launch 64ms 12KB",
+    "/workspaces/:id/billing 64ms 2KB",
+    "/workspaces/:id/dashboard 62ms 3KB"
+   ]
+  },
+  "inbox": {
+   "apiDone": 1634,
+   "lcp": 224,
+   "cls": 0,
+   "tbt": 152,
+   "longTasks": 1,
+   "dom": 64618,
+   "heapMb": 287.33,
+   "jsKb": 664.39,
+   "requests": 6,
+   "apiKb": 4819.35,
+   "apiWireKb": 146.41,
+   "prefetches": 36,
+   "slowest": [
+    "/workspaces/:id/tasks 922ms 4804KB",
+    "/workspaces/:id/dashboard 95ms 3KB",
+    "/workspaces/:id/favourites 94ms 0KB"
+   ]
+  },
+  "activity": {
+   "apiDone": 715,
+   "lcp": 708,
+   "cls": 0,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 388,
+   "heapMb": 334.92,
+   "jsKb": 656.97,
+   "requests": 4,
+   "apiKb": 5.16,
+   "apiWireKb": 1.49,
+   "prefetches": 28,
+   "slowest": [
+    "/workspaces/:id/dashboard 42ms 3KB",
+    "/workspaces/:id/billing 41ms 2KB",
+    "/workspaces/:id/favourites 35ms 0KB"
+   ]
+  },
+  "messages": {
+   "apiDone": 988,
+   "lcp": 980,
+   "cls": 0,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 296,
+   "heapMb": 106.91,
+   "jsKb": 662.89,
+   "requests": 6,
+   "apiKb": 5.24,
+   "apiWireKb": 1.58,
+   "prefetches": 30,
+   "slowest": [
+    "/workspaces/:id/channels/stream 45234ms 0KB",
+    "/workspaces/:id/favourites 73ms 0KB",
+    "/workspaces/:id/dashboard 73ms 3KB"
+   ]
+  },
+  "whiteboards": {
+   "apiDone": 773,
+   "lcp": 208,
+   "cls": 0,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 326,
+   "heapMb": 127.53,
+   "jsKb": 657.65,
+   "requests": 4,
+   "apiKb": 5.16,
+   "apiWireKb": 1.49,
+   "prefetches": 28,
+   "slowest": [
+    "/workspaces/:id/dashboard 58ms 3KB",
+    "/workspaces/:id/billing 57ms 2KB",
+    "/workspaces/:id/favourites 50ms 0KB"
+   ]
+  },
+  "automations": {
+   "apiDone": 745,
+   "lcp": 196,
+   "cls": 0,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 282,
+   "heapMb": 149.34,
+   "jsKb": 663.96,
+   "requests": 6,
+   "apiKb": 15.84,
+   "apiWireKb": 2.38,
+   "prefetches": 30,
+   "slowest": [
+    "/workspaces/:id/dashboard 54ms 3KB",
+    "/workspaces/:id/projects 54ms 11KB",
+    "/workspaces/:id/billing 54ms 2KB"
+   ]
+  },
+  "intelligence": {
+   "apiDone": 741,
+   "lcp": 200,
+   "cls": 0,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 493,
+   "heapMb": 173.61,
+   "jsKb": 663.17,
+   "requests": 7,
+   "apiKb": 22.96,
+   "apiWireKb": 4.96,
+   "prefetches": 30,
+   "slowest": [
+    "/workspaces/:id/dashboard 56ms 3KB",
+    "/workspaces/:id/billing 56ms 2KB",
+    "/workspaces/:id/ai/agents 52ms 4KB"
+   ]
+  },
+  "analytics": {
+   "apiDone": 1052,
+   "lcp": 192,
+   "cls": 0,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 741,
+   "heapMb": 186.82,
+   "jsKb": 660.37,
+   "requests": 6,
+   "apiKb": 4822.29,
+   "apiWireKb": 146.89,
+   "prefetches": 38,
+   "slowest": [
+    "/workspaces/:id/tasks 297ms 4804KB",
+    "/workspaces/:id/analytics?days=30 107ms 3KB",
+    "/workspaces/:id/dashboard 69ms 3KB"
+   ]
+  },
+  "members": {
+   "apiDone": 733,
+   "lcp": 196,
+   "cls": 0.01,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 382,
+   "heapMb": 213.18,
+   "jsKb": 657.69,
+   "requests": 4,
+   "apiKb": 5.36,
+   "apiWireKb": 1.69,
+   "prefetches": 30,
+   "slowest": [
+    "/workspaces/:id/dashboard 63ms 3KB",
+    "/workspaces/:id/billing 62ms 2KB",
+    "/workspaces/:id/members/management 53ms 0KB"
+   ]
+  },
+  "settings": {
+   "apiDone": 714,
+   "lcp": 192,
+   "cls": 0.18,
+   "tbt": 0,
+   "longTasks": 0,
+   "dom": 923,
+   "heapMb": 182.01,
+   "jsKb": 667.2,
+   "requests": 7,
+   "apiKb": 8.13,
+   "apiWireKb": 2.81,
+   "prefetches": 34,
+   "slowest": [
+    "/workspaces/:id/favourites 63ms 0KB",
+    "/workspaces/:id/dashboard 62ms 3KB",
+    "/workspaces/:id/billing 62ms 2KB"
+   ]
+  },
+  "my tasks (phone)": {
+   "apiDone": 2377,
+   "tbt": 405,
+   "dom": 87403,
+   "heapMb": 846
+  },
+  "project (phone)": {
+   "apiDone": 1242,
+   "tbt": 0,
+   "dom": 486,
+   "heapMb": 960
+  },
+  "home (phone)": {
+   "apiDone": 762,
+   "tbt": 0,
+   "dom": 507,
+   "heapMb": 614
+  }
+ },
+ "interactions": {
+  "my tasks: type a search": {
+   "doneMs": 745,
+   "inputLatencyMs": 24,
+   "requests": 41,
+   "apiKb": 4819
+  },
+  "my tasks: complete a task": {
+   "doneMs": 13191,
+   "inputLatencyMs": 400,
+   "requests": 22,
+   "apiKb": 9635
+  },
+  "my tasks: open a task": {
+   "doneMs": 13709,
+   "inputLatencyMs": 88,
+   "requests": 29,
+   "apiKb": 4828
+  },
+  "board view: switch": {
+   "doneMs": 2109,
+   "inputLatencyMs": 0,
+   "requests": 46,
+   "apiKb": 4820
+  },
+  "sidebar: go to calendar": {
+   "doneMs": 0,
+   "inputLatencyMs": 0,
+   "requests": 13,
+   "apiKb": 0
+  },
+  "sidebar: go to projects": {
+   "doneMs": 330,
+   "inputLatencyMs": 16,
+   "requests": 16,
+   "apiKb": 17
+  }
+ }
+}

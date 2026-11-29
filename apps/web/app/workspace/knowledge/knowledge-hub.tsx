@@ -98,7 +98,7 @@ export function KnowledgeHub() {
     void Promise.all([
       request(`/workspaces/${workspace.id}/projects`),
       request(`/workspaces/${workspace.id}/documents`),
-      request(`/workspaces/${workspace.id}/tasks`),
+      request(`/workspaces/${workspace.id}/tasks?view=summary`),
     ]).then(([projectData, documentData, taskData]) => {
       setProjects(projectData as LinkedRecord[]); setDocuments(documentData as LinkedRecord[]); setTasks(taskData as LinkedRecord[]);
     }).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Could not load workspace links.'));

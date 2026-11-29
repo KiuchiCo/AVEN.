@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import { useFilesApi } from '../files/use-files-api';
 import { activeMention, mentionToken } from './mention-text';
 import { Icon } from '../home-icons';
+import { composing } from '../ime';
 
 type Member = { userId: string; displayName: string };
 
@@ -55,6 +56,7 @@ export function Composer({ label, members, selfId, onSend, compact = false, auto
       <textarea ref={field} autoFocus={autoFocus} id={`composer-${label}`} value={draft} maxLength={4000} rows={compact ? 2 : 2} placeholder={t('msg.placeholder', { label })}
         onChange={(event) => { setDraft(event.target.value); setCaret(event.target.selectionStart); setPick(0); }} onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
         onKeyDown={(event) => {
+          if (composing(event)) return; // the input method's own Enter and arrow keys
           if (options.length) {
             if (event.key === 'ArrowDown') { event.preventDefault(); setPick((pick + 1) % options.length); return; }
             if (event.key === 'ArrowUp') { event.preventDefault(); setPick((pick + options.length - 1) % options.length); return; }

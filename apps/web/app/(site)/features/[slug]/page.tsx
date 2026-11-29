@@ -8,6 +8,7 @@ import { Ecosystem } from '../../demos/ecosystem';
 import { TaskBoard } from '../../demos/task-board';
 import { AiDemo } from '../../demos/ai-demo';
 import { AutomationFlow } from '../../demos/automation-flow';
+import { ApprovalDemo, CaptureDemo, ClientSpaceDemo, DecisionDemo, KnowledgeConfidenceDemo, MeetingDemo, OfflineDemo, RadarDemo } from '../../demos/capability-demos';
 import { AnalyticsDemo, CalendarDemo, DatabaseDemo, DocumentDemo, FilesDemo, KnowledgeDemo, MessagesDemo, ProjectTimeline, RolesDemo, WhiteboardDemo } from '../../demos/feature-demos';
 
 export const dynamicParams = false;
@@ -33,6 +34,14 @@ const demos: Record<string, { title: string; body: string; night: boolean; rende
   workspaces: { title: 'Try on a role.', body: 'Pick a role and see what it may do. The same rules are enforced on the server for every request.', night: false, render: () => <RolesDemo /> },
   intelligence: { title: 'Ask it something.', body: 'Answers with sources; changes only when you confirm.', night: false, render: () => <AiDemo /> },
   automations: { title: 'Watch a workflow run.', body: 'Pick a trigger and follow each step.', night: false, render: () => <AutomationFlow /> },
+  decisions: { title: 'Change a decision, see what it touches.', body: 'Choose a linked item to see how it is connected, then move the launch and review the work it affects.', night: false, render: () => <DecisionDemo /> },
+  meetings: { title: 'From agenda to action.', body: 'Prepare from the calendar, find the actions in your notes, and decide what becomes work.', night: false, render: () => <MeetingDemo /> },
+  'project-radar': { title: 'Ask why, not just what.', body: 'Choose a warning to see the facts behind it. Finish the late task and watch the radar follow.', night: false, render: () => <RadarDemo /> },
+  capture: { title: 'Capture it, then route it.', body: 'Type a request and see what AVEN. suggests and why, or triage the items already waiting.', night: false, render: () => <CaptureDemo /> },
+  'ai-approvals': { title: 'Nothing changes until you say so.', body: 'Edit the proposal, approve it and undo it, or see what happens when the task changed first.', night: false, render: () => <ApprovalDemo /> },
+  offline: { title: 'Lose the connection. Keep the work.', body: 'Go offline, make a few changes and reconnect. Add a clashing edit to see how you choose.', night: false, render: () => <OfflineDemo /> },
+  'knowledge-confidence': { title: 'Know when to check again.', body: 'See why this item needs a look, compare the conflicting figures and confirm it.', night: false, render: () => <KnowledgeConfidenceDemo /> },
+  'client-spaces': { title: 'Two views of one project.', body: 'Choose what to share, then switch to the client’s view and see only that.', night: false, render: () => <ClientSpaceDemo /> },
 };
 
 export default async function FeaturePage({ params }: { params: Promise<{ slug: string }> }) {

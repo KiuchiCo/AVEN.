@@ -1838,7 +1838,6 @@ body {
 }
 
 .auth-setup a,
-.workspace-link,
 .workspace-action {
   display: inline-flex;
   gap: 8px;
@@ -1849,7 +1848,6 @@ body {
 }
 
 .auth-setup a:hover,
-.workspace-link:hover,
 .workspace-action:hover { text-decoration: underline; }
 
 .workspace-state {
@@ -2868,7 +2866,6 @@ body {
 .workspace-unavailable h1 { margin: 16px 0 7px; color: var(--h-1e1c19); font-family: var(--aven-display-font); font-size: 36px; font-weight: 500; letter-spacing: -0.04em; }
 .workspace-unavailable > p:not(.workspace-eyebrow) { color: var(--h-777168); font-size: 13px; line-height: 1.6; }
 .workspace-unavailable__retry { justify-self: start; margin-top: 10px; padding: 10px 15px; border-radius: 9px; background: var(--h-282723); color: var(--h-ffffff); font-size: 12px; font-weight: 600; text-decoration: none; }
-.workspace-unavailable .workspace-link { justify-self: start; }
 
 .workspace-menu-toggle:focus-visible,
 .workspace-create-button:focus-visible,

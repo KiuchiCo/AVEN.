@@ -21,13 +21,13 @@ export default function TaskDetailPage() {
   const { taskId } = useParams<{ taskId: string }>(); const router = useRouter(); const { getToken } = useAuth(); const { workspace, user } = useWorkspaceSession(); const t = useT();
   const { members } = useTaskMembers(); const { task, loading, error, reload, patchLocal } = useTaskDetail(taskId); const taskSync = useTaskSync(); const handledSync = useRef(0); const [errorMessage, setErrorMessage] = useState(''); const [busy, setBusy] = useState(false); const [projectTasks, setProjectTasks] = useState<{ id: string; title: string; status: string; project: { id: string; name: string } | null }[]>([]);
   useEffect(() => {
-    if (!task?.project) return;
+    const projectId = task?.project?.id; if (!projectId) return;
     let live = true;
     async function loadProjectTasks() {
       try {
         const token = await getToken();
         if (!token || !apiBase) return;
-        const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}/tasks`, { headers: { Authorization: `Bearer ${token}` } });
+        const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}/tasks?projectId=${projectId}&view=summary`, { headers: { Authorization: `Bearer ${token}` } }); // only this project's tasks can be prerequisites
         if (!response.ok) throw new Error(t('td.err.loadProject'));
         const rows = await response.json();
         if (live) setProjectTasks(rows);
@@ -35,7 +35,7 @@ export default function TaskDetailPage() {
     }
     void loadProjectTasks();
     return () => { live = false; };
-  }, [getToken, task?.id, task?.project, workspace.id, t]);
+  }, [getToken, task?.id, task?.project?.id, workspace.id, t]);
   async function send(method: 'POST' | 'PATCH', path: string, body: Record<string, unknown>, fallback: string): Promise<boolean> {
     const token = await getToken(); if (!token || !apiBase) return false;
     setBusy(true); setErrorMessage('');

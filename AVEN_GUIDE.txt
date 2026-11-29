@@ -1,0 +1,1311 @@
+AVEN. PROJECT GUIDE
+===================
+
+The single guide to the AVEN. codebase: what it is, how to run it, where everything lives, how the parts
+connect, and how to change it safely. Part A is the guide itself. Part B holds the detailed operational
+references (deployment, operations, outside services, testing, website, design system, mobile, privacy),
+carried over unchanged from the former docs/ folder.
+
+Everything here was checked against the code on 29 November 2026. When the code and this guide disagree,
+the code is right: fix the guide in the same change.
+
+CONTENTS
+
+  PART A
+    1. What AVEN. is
+    2. How to run AVEN.
+    3. Project structure
+    4. File relationship map
+    5. How to edit AVEN.
+    6. Database architecture
+    7. Security
+    8. Environment variables
+    9. Development workflow
+   10. Important rules: what never to delete casually
+
+  PART B: Operational references
+    B1  Deployment              B7  Document export
+    B2  Operations and rollback B8  Offline and sync
+    B3  Outside services        B9  Privacy decisions
+    B4  Testing                 B10 Mobile architecture
+    B5  Public website          B11 Mobile testing
+    B6  Design system           B12 Mobile release and iOS/iPadOS setup
+
+
+======================================================================================================
+PART A
+======================================================================================================
+
+1. WHAT AVEN. IS
+----------------
+
+AVEN. ("Your entire world, organised.") is a productivity workspace that brings projects, tasks,
+documents, databases, calendar, messaging, files, whiteboards, analytics and an AI assistant (AVEN
+Intelligence) into one connected application. Everything belongs to a workspace; a person can be a member
+of several workspaces (a personal one plus shared ones) and switch between them.
+
+Major functionality (each is real, tested code):
+
+  - Projects and tasks: lifecycle, due and start dates, priorities, labels, assignees, milestones,
+    dependencies (with cycle prevention and a "ready queue"), templates, Gantt timeline, bulk actions,
+    CSV import/export, saved and shared task views, comments with mentions, checklists, followers.
+  - Documents: a block editor with autosave, outline, comments, version history, live co-editing
+    (packages/collab), sharing links, PDF and Word export, offline drafts.
+  - Databases: typed properties, relations, formulas, Table/List/Board/Gallery/Calendar/Timeline/Chart
+    views, saved views, CSV.
+  - Calendar: day/week/month/agenda, recurrence, drag and resize, iCalendar export, Google Calendar and
+    Outlook sync.
+  - Knowledge hub, decisions and commitments, meeting records, project risk radar, a capture inbox,
+    knowledge freshness, favourites, workspace search (text and, on Pro and above, by meaning).
+  - Messaging: channels and direct messages with live updates, reactions and mentions.
+  - Files: uploads with quotas, folders, attachments; local disk or S3-compatible storage; text extraction
+    from Office files and PDFs (and OCR for scanned PDFs).
+  - AVEN Intelligence: a model-backed assistant (Google Gemini by default, Anthropic optional) that reads
+    the workspace through tools, cites sources, and only proposes changes; a person approves them, and
+    approved AI changes can be undone. Built-in and custom agents, monthly AI credits, optional web
+    research (Tavily).
+  - Automations and workflows: task-status rules, and workflows with triggers, conditions, branches,
+    delays, notifications, webhooks (SSRF-safe) and AI steps.
+  - Client spaces: a separate portal (/portal) where outside clients see only what is shared with them.
+  - Plans and billing: Free, Plus, Pro, Business (per seat) and Enterprise, enforced on the server, with
+    Stripe Checkout, the customer portal and webhooks.
+  - A public marketing website with feature pages, pricing, an FAQ and a Help Centre.
+  - Desktop (Electron) and iPhone/iPad (Capacitor) apps that wrap the deployed web app.
+
+High-level architecture:
+
+    Browser / desktop app / iOS app
+            |
+            v
+    apps/web  (Next.js 16, App Router, React)         apps/api  (NestJS 12, Express)
+      - public website  /  (route group "(site)")  --->  - REST API under /api/v1
+      - signed-in app   /workspace                 HTTP  - Clerk token verification
+      - client portal   /portal                    JSON  - workspace isolation, plans, permissions
+      - proxy.ts: Clerk middleware + CSP nonce            - Prisma 7  --->  PostgreSQL 17
+                                                          - optional services: Stripe, Gemini/Anthropic,
+                                                            Resend, S3/R2, Tavily, embeddings, push,
+                                                            Google/Microsoft calendars
+
+    packages/collab: a dependency-free operational-transform engine shared by web and API for live text.
+
+Technology stack (from the package.json files):
+  - Node.js >= 24.15.0 (.nvmrc), npm workspaces (packageManager npm@11.20.0).
+  - Web: Next.js 16 (built with --webpack), React, Clerk (@clerk/nextjs), plain CSS files, vitest and
+    Testing Library for component tests, Playwright for browser tests.
+  - API: NestJS 12 on Express, Prisma 7 with the @prisma/adapter-pg driver adapter (node-postgres pool),
+    compression, Clerk backend verification.
+  - Database: PostgreSQL 17 (docker-compose.yml locally).
+  - Desktop: Electron 45 + electron-builder. Mobile: Capacitor 8 (iOS).
+
+
+2. HOW TO RUN AVEN.
+-------------------
+
+Requirements: Node.js 24.15.0 or newer, npm, Docker Desktop (for the local PostgreSQL).
+
+First time only, from the repository root:
+
+    npm install
+    cp .env.example .env          # only once: running it again replaces your .env, including your keys
+    # edit .env: add your Clerk keys and CLERK_ISSUER (see section 8 and Part B1)
+    npm run db:up                 # starts PostgreSQL in Docker (port 5432, bound to 127.0.0.1)
+    npm run db:migrate:deploy     # applies every migration
+    npm run db:generate           # generates the Prisma client into apps/api/src/generated
+
+Every day:
+
+    npm run db:up                 # starts PostgreSQL if it is not running
+    npm run dev:all               # web app on http://localhost:3000 and API on http://localhost:4000
+
+  npm run dev       starts only the web app;  npm run dev:api  starts only the API (nest start --watch).
+  The API health check is http://localhost:4000/api/v1/health.
+  After pulling changes that add migrations: npm run db:migrate:deploy && npm run db:generate.
+
+Building and running a production build:
+
+    npm run build                 # every workspace: collab, API (nest build), web (next build --webpack)
+    npm run start --workspace @aven/api    # node dist/main.js
+    npm run start --workspace @aven/web    # next start
+
+Tests and checks (root scripts run every workspace that has the script):
+
+    npm test                      # unit tests (the API's builds first)
+    npm run lint                  # ESLint (web)
+    npm run typecheck             # TypeScript in every workspace
+    npm run db:validate           # checks the Prisma schema without a database
+    npm run test:integration      # API against a real, migrated PostgreSQL (needs INTEGRATION_DATABASE_URL)
+    npm run test:components --workspace @aven/web   # rendered React components with accessibility rules
+    npm run test:e2e --workspace @aven/web          # real Chrome against fresh servers and a throwaway database
+
+  Integration tests need a separate, disposable database, for example:
+    createdb aven_integration
+    DATABASE_URL=postgresql://…/aven_integration npm run db:migrate:deploy
+    INTEGRATION_DATABASE_URL=postgresql://…/aven_integration npm run test:integration
+  Without INTEGRATION_DATABASE_URL the integration tests are skipped.
+
+Desktop and mobile:
+
+    npm run start --workspace @aven/desktop        # Electron window (needs the web app running)
+    npm run dist:mac --workspace @aven/desktop     # unsigned .dmg into apps/desktop/dist
+    npm run sync --workspace @aven/mobile          # cap sync ios
+    npm run build:ios --workspace @aven/mobile     # Xcode build into apps/mobile/build
+
+Supporting services: only PostgreSQL is required. Clerk is required for sign-in. Everything else
+(Stripe, Gemini, Resend, S3/R2, Tavily, embeddings, push, calendar OAuth apps) is optional; each feature
+says plainly when its service is not configured, and the API logs which integrations are on at startup.
+
+Other useful scripts:
+    npm run storage:check --workspace @aven/api            # proves the S3/R2 settings work
+    npm run vapid:generate --workspace @aven/api           # web-push keys
+    npm run billing:create-plan-products --workspace @aven/api -- --create   # Stripe test products
+    npm run check:live --workspace @aven/api               # live checks of configured outside services
+    node --experimental-strip-types apps/api/scripts/seed-demo.mjs [--remove] # demo data (run from apps/api)
+    scripts/backup.sh                                       # database backup (see Part B2)
+    node scripts/secret-scan.mjs history                    # the CI secret scan, locally
+
+
+3. PROJECT STRUCTURE
+--------------------
+
+  /                         repository root
+    package.json            npm workspaces and root scripts (dev, build, test, db:*)
+    package-lock.json       exact dependency versions: never delete or hand-edit
+    .env.example            template for .env (no secrets); .env holds your real values and is not in Git
+    .nvmrc                  Node version used by CI
+    docker-compose.yml      local PostgreSQL 17 (infrastructure)
+    .github/workflows/ci.yml  CI: migrations, schema validation, audit, secret scan, lint, typecheck,
+                            unit, component, integration, build and browser tests
+    scripts/                dev.mjs (runs web + API), backup.sh, secret-scan.mjs (+ allow list)
+    AVEN_GUIDE.txt          this guide
+    README.md               short pointer to this guide (GitHub shows it)
+    .claude/                agent tooling: launch.json (preview servers) and installed skills
+    skills-lock.json        versions of the installed agent skills
+
+  apps/web                  FRONTEND: Next.js web app (website, signed-in app, client portal)
+    app/layout.tsx          root HTML: fonts, theme script, global CSS, service worker, error reporting
+    app/(site)/             the public website (route group, served at /)
+    app/workspace/          the signed-in app (/workspace/…), one folder per screen
+    app/portal/             client spaces for outside clients (/portal)
+    app/sign-in, sign-up/   Clerk sign-in and sign-up pages
+    app/invite/             accepting a workspace invitation
+    app/shared/[token]/     public read-only document links
+    app/mobile/             glue for the iOS/iPadOS shell (native events, tab bar)
+    app/i18n/               translations: en.ts, de.ts, es.ts, fr.ts and the language provider
+    app/api/                Next route handlers (active-workspace cookie)
+    app/*.css               global styles (see "styling" below)
+    proxy.ts                Next 16 "proxy" (middleware): Clerk, protected routes, CSP nonce
+    csp.ts                  the Content Security Policy
+    next.config.ts          Next configuration
+    public/                 static assets: icons, hero art, website screenshots, manifest, service worker
+    tests/                  node unit tests (*.test.mjs)
+    component-tests/        vitest component tests
+    e2e/                    Playwright: run.mjs (boots throwaway servers), playwright.config.ts, tests/,
+                            perf/ (page-metrics.mjs), make-icons.mjs and make-og.mjs (asset generators)
+    AGENTS.md               rules for AI agents; written and re-added by `next dev`, keep it
+
+  apps/api                  BACKEND: NestJS REST API
+    src/main.ts             bootstrap: security headers, compression, logging, body limit, rate limit,
+                            /api/v1 prefix, CORS, shutdown hooks
+    src/app.module.ts       registers every feature module
+    src/<feature>/          one folder per area: controller(s) (routes), service(s) (logic and Prisma
+                            queries), *-rules.ts (pure validation and policy, unit-tested)
+    src/generated/prisma/   generated Prisma client (not in Git; npm run db:generate)
+    prisma/schema.prisma    the database schema (70 models)
+    prisma/migrations/      every migration, in order (DATABASE: never edit an applied one)
+    prisma.config.ts        tells Prisma where the schema, migrations and DATABASE_URL (root .env) are
+    scripts/                operational scripts (seed-demo, storage-check, vapid, create-plan-products,
+                            live-integration-check)
+    assets/fonts/           fonts used for PDF export (with their LICENSE.txt)
+    test/                   unit tests (*.test.mjs), test/integration/ (real database), test/perf/ (benchmark)
+    .storage/               LOCAL DATA: uploaded files when STORAGE_DRIVER is local (not in Git; do not delete)
+
+  apps/desktop              DESKTOP: Electron shell (src/main.cjs, preload.cjs, rules.cjs, setup and offline
+                            pages), config/, scripts/write-config.cjs, test/
+  apps/mobile               MOBILE: Capacitor iOS shell (capacitor.config.ts, ios/ Xcode project, www/
+                            fallback pages, scripts/build-ios.mjs, test/)
+  packages/collab           SHARED: live-text engine (src/operation.ts, server.ts, client.ts) and its tests
+
+
+4. FILE RELATIONSHIP MAP
+------------------------
+
+How a screen reaches the database (the pattern almost every feature follows):
+
+    apps/web/app/workspace/<screen>/…tsx  (client component)
+        -> apps/web/app/workspace/use-api.ts  (fetch with the Clerk session token; NEXT_PUBLIC_API_BASE_URL)
+        -> apps/api/src/<feature>/<feature>.controller.ts   (route, ClerkAuthGuard, ParseUUIDPipe)
+        -> apps/api/src/<feature>/<feature>.service.ts       (requireWorkspaceMember, plan and role checks)
+        -> apps/api/src/database/prisma.service.ts           (the single Prisma client)
+        -> apps/api/prisma/schema.prisma model                -> PostgreSQL table
+
+Website and navigation
+  Homepage .................. apps/web/app/(site)/page.tsx, with sections from (site)/site-parts.tsx and
+                              interactive pieces in (site)/demos/ (hero-stage, day-story, ecosystem,
+                              capability-demos, …)
+  Website content ........... (site)/site-content.ts (features[] drives feature pages, menus, footer,
+                              ecosystem and sitemap), (site)/plans.ts (pricing data), (site)/site-meta.ts
+  Website header and menus .. (site)/site-header.tsx; footer: (site)/site-footer.tsx; layout: (site)/layout.tsx
+  Feature pages ............. (site)/features/[slug]/page.tsx (the `demos` map picks each page's demo)
+  FAQ ....................... (site)/faq/page.tsx, faq-content.ts, faq-browser.tsx
+  Help Centre ............... (site)/help/: page.tsx, [slug]/page.tsx, topics/[category]/page.tsx,
+                              articles/*.ts (content), help-model.ts, help-search.ts (search engine),
+                              help-content.ts (index), rich.tsx (rendering), help.css
+  Sitemap / robots .......... apps/web/app/sitemap.ts, apps/web/app/robots.ts
+  App navigation ............ app/workspace/workspace-shell.tsx (sidebar, top bar, user menu),
+                              workspace-navigation.ts (the list of screens), workspace-switcher.tsx,
+                              app/mobile/mobile-tab-bar.tsx (iPhone)
+
+Signed-in app (web screen -> API module)
+  Dashboard / Home .......... workspace/page.tsx, home-dashboard.tsx  -> api productivity/dashboard.*,
+                              productivity/intelligence.service.ts (briefing)
+  Projects .................. workspace/projects/ (page, project-api.ts, project views, templates/, files/)
+                              -> api productivity/projects.controller.ts, milestones.controller.ts,
+                              productivity.service.ts, project-rules.ts; radar/ (risk radar)
+  Task list API ............. GET /workspaces/:id/tasks takes ?projectId= (one project), ?open=true (not completed or
+                              cancelled) and ?view=summary (no description, dependencies or milestone). Screens ask for
+                              the smallest of these they need; the project views use ?projectId= with the full shape.
+                              Large lists draw their first rows and a "Show more" button (ShowMore in workspace/ui.tsx).
+  Tasks ..................... workspace/tasks/[taskId]/ (detail page, components/, hooks/, api.ts),
+                              workspace-productivity.tsx, task-sync.tsx and task-offline.ts (offline queue)
+                              -> api productivity/tasks.controller.ts, task-rules.ts,
+                              productivity/task-collaboration/ (comments, checklist, followers, activity)
+  Documents ................. workspace/documents/ (browser, [documentId]/ editor: DocEditor.tsx,
+                              editor-model.ts, live-text.ts, share-panel.tsx)
+                              -> api productivity/documents.controller.ts, document-library.service.ts,
+                              document-concurrency.ts, text-sessions.ts (live text), sharing/, export/
+  Databases ................. workspace/databases/  -> api productivity/databases.controller.ts,
+                              databases.service.ts, database-records.ts
+  Calendar .................. workspace/calendar/, calendar-drag.ts, calendar-moves.ts
+                              -> api productivity/calendar.controller.ts, ics.ts; calendar-sync/ (Google, Outlook)
+  Search .................... workspace/search/  -> api productivity/search.controller.ts and
+                              productivity.service.ts searchWorkspace; semantic/ (search by meaning)
+  Knowledge ................. workspace/knowledge/  -> api productivity/knowledge.*; freshness/
+  Decisions, meetings ....... workspace/decisions/, workspace/meetings/ -> api decisions/, meetings/
+  Capture inbox ............. workspace/intake/, capture-sync.tsx, capture-offline.ts -> api capture/
+  Inbox and activity ........ workspace/inbox/, workspace/activity/ -> api productivity/activity.controller.ts
+  Messages .................. workspace/messages/ -> api messaging/ (+ realtime/ for live updates)
+  Files ..................... workspace/files/ -> api files/ (storage.ts local disk, s3-storage.ts)
+  Whiteboards ............... workspace/whiteboards/ -> api whiteboards/
+  Analytics ................. workspace/analytics/ -> api analytics/
+  AVEN Intelligence ......... workspace/intelligence/ (assistant-chat.tsx, agents-panel.tsx)
+                              -> api ai/ (ai.service.ts, llm.ts provider interface, gemini.ts,
+                              anthropic.ts, ai-rules.ts tools and limits, run-slots.ts, web-search.ts),
+                              approvals/ (AI proposals, approval and undo)
+  Automations ............... workspace/automations/ (automations-workspace.tsx, workflows-workspace.tsx)
+                              -> api productivity/automations.*, workflows/ (runner, triggers, webhook.ts)
+  Members and invitations ... workspace/members/ -> api productivity/members.controller.ts,
+                              invitations.controller.ts, workspace-invitations.service.ts, member-rules.ts
+  Settings .................. workspace/settings/ (billing-card, permissions-card, language, theme,
+                              time zone, push, device, my data, delete workspace, audit/, connections/,
+                              security/ = Clerk's UserProfile)
+  Client spaces ............. workspace/projects/ (ClientSpaces) and app/portal/ -> api portal/
+
+Authentication, permissions and billing
+  Sign-in (browser) ......... app/clerk-provider.tsx (WithClerk: Clerk's browser scripts, used only by the
+                              workspace, portal, invite, sign-in and sign-up layouts), app/sign-in/,
+                              app/sign-up/, app/auth-appearance.ts
+  Route protection (web) .... apps/web/proxy.ts (Clerk middleware; /workspace and /portal require sign-in)
+  Website "signed in?" ...... app/(site)/site-auth.ts (server-side auth(), no browser scripts)
+  Token check (API) ......... api auth/clerk-auth.guard.ts, auth.service.ts, current-identity.decorator.ts
+  Session bootstrap ......... api auth/session.controller.ts (POST /session/bootstrap), account.service.ts;
+                              called by app/workspace/layout.tsx
+  Workspace isolation ....... api auth/workspace-access.ts (requireWorkspaceMember)
+  Roles ..................... enum WorkspaceRole (OWNER, ADMINISTRATOR, MANAGER, MEMBER, GUEST) in schema.prisma
+  Role permissions .......... api billing/permissions.service.ts, permission-rules.ts (Business plan)
+  Project visibility ........ api productivity/project-rules.ts (visibleProjectWhere, visibleTaskWhere)
+  Plans and limits .......... api billing/plans.ts, entitlements.service.ts (402 when over a limit)
+  Billing and subscriptions . api billing/billing.controller.ts (checkout, portal, webhook),
+                              billing.service.ts, stripe.ts; web workspace/settings/billing-card.tsx;
+                              website pricing (site)/pricing/page.tsx and (site)/plans.ts
+
+Platform
+  API routes ................ every *.controller.ts under apps/api/src (all under /api/v1)
+  Database queries .......... the *.service.ts files, through apps/api/src/database/prisma.service.ts
+  Schema and migrations ..... apps/api/prisma/schema.prisma, apps/api/prisma/migrations/
+  Cross-cutting API code .... api common/ (rate limit, security headers, compression, logging, errors),
+                              observability/ (metrics, JSON logs, error reporting), config/api-environment.ts
+  Integrations .............. calendar-sync/, email/, files/s3-storage.ts, ai/gemini.ts and anthropic.ts,
+                              ai/web-search.ts (Tavily), semantic/embeddings.ts, push/ (web push, APNs),
+                              billing/stripe.ts
+  Styling ................... app/globals.css, design-system.css, mockup.css, redesign.css (app);
+                              (site)/site.css and site-experience.css (website); (site)/help/help.css
+  Shared components ......... app/workspace/ui.tsx and the shared hooks in app/workspace (use-api.ts,
+                              use-live-revision.ts); website parts in (site)/site-parts.tsx
+  Translations .............. app/i18n/{en,de,es,fr}.ts, language-provider; Clerk wording via
+                              @clerk/localizations in app/clerk-provider.tsx
+  Offline ................... public/sw.js (service worker), app/service-worker-registration.tsx,
+                              workspace/offline-banner.tsx, task-offline.ts, capture-offline.ts
+  Deployment ................ Part B1 and B2; .github/workflows/ci.yml; docker-compose.yml (local only)
+
+
+5. HOW TO EDIT AVEN.
+--------------------
+
+Change a page: find it under apps/web/app by URL (/workspace/calendar -> app/workspace/calendar/page.tsx;
+  website pages under app/(site)/). Server components fetch nothing from the API directly except the
+  workspace layout's session bootstrap; screens are client components that call the API with use-api.ts.
+
+Change a component: edit it in place; check who imports it first (grep the component name). Visible text
+  in the signed-in app comes from app/i18n/*.ts: add or change the key in all four language files.
+
+Change styling: use the CSS custom properties defined in design-system.css (app) and site.css (website),
+  following Part B6 (design system). Keep the light and dark themes working (:root[data-theme="dark"]).
+
+Add a feature:
+  1. Schema (if it stores data): add the model to schema.prisma and create a migration (below).
+  2. API: create apps/api/src/<feature>/ with a module, controller and service; register the module in
+     app.module.ts. Put validation and policy in a pure <feature>-rules.ts with unit tests.
+  3. Every route: @UseGuards(ClerkAuthGuard), ParseUUIDPipe on ids, and requireWorkspaceMember (or the
+     service's existing actor helper) before touching data. Always filter by workspaceId.
+  4. Web: a screen under app/workspace/<feature>/, calling the API through use-api.ts; add it to
+     workspace-navigation.ts if it belongs in the sidebar; add translations.
+  5. Tests: rules unit test, an integration test in apps/api/test/integration/, and a component or e2e
+     test for the screen.
+
+Add a database model or change one: edit schema.prisma, then
+    cd apps/api && npx prisma migrate dev --name <what_changed>     (creates and applies a migration)
+  Review the generated SQL, then npm run db:generate. Never edit a migration that has been applied
+  anywhere; add a new one instead.
+
+Modify an API: change the controller (route shape) and service (logic) together; keep workspace checks
+  first. If a response shape changes, update every web caller (grep the route path in apps/web/app).
+
+Add a route: a new @Get/@Post/… method on a controller (API) or a new folder with page.tsx (web).
+  Protected web routes must live under /workspace or /portal (proxy.ts protects them).
+
+Add an integration: read its keys in config/api-environment.ts, report it in the startup integration
+  list, and make the feature say plainly when it is not configured. Add the variables to .env.example
+  (names and comments only, never values). Add a live check to scripts/live-integration-check.mjs.
+
+Modify authentication: proxy.ts (web route protection), app/clerk-provider.tsx (browser), auth/ in the API
+  (token verification). Keep the API as the authority: the web app's checks are for experience only.
+
+Modify permissions: roles in schema.prisma; role-based policy in billing/permission-rules.ts and
+  permissions.service.ts; project visibility in productivity/project-rules.ts. Add an integration test
+  that an outsider and a guest are refused (see apps/api/test/integration/auth-coverage.test.mjs, isolation.test.mjs and security-sweep.test.mjs).
+
+Modify billing: plans and limits in billing/plans.ts (or BILLING_PLAN_OVERRIDES), enforcement in
+  entitlements.service.ts, Stripe calls in stripe.ts and billing.service.ts. Use Stripe test mode only in
+  development. Website prices live in (site)/plans.ts.
+
+Test a change: run the narrowest suite first (the feature's unit or integration test), then the full set
+  in section 9 before handing the change over.
+
+
+6. DATABASE ARCHITECTURE
+------------------------
+
+  Technology ........ PostgreSQL 17 (docker-compose.yml locally; CI uses the same image).
+  ORM ............... Prisma 7 with the driver adapter @prisma/adapter-pg (node-postgres pool, default size).
+  Schema ............ apps/api/prisma/schema.prisma (70 models; workspace-scoped tables carry workspaceId).
+  Migrations ........ apps/api/prisma/migrations/<timestamp>_<name>/migration.sql, applied in order.
+  Generated client .. apps/api/src/generated/prisma (npm run db:generate; not in Git).
+  Configuration ..... apps/api/prisma.config.ts reads DATABASE_URL from the root .env.
+  Access ............ only through apps/api/src/database/prisma.service.ts, a global singleton injected into
+                      services. It also records query timings (db_query_duration_seconds metric).
+  Indexes ........... most workspace tables have composite indexes that start with workspaceId, matching
+                      how every query filters. Child tables that cascade-delete from a parent also index
+                      the parent id (migration 20261214090000_cascade_lookup_indexes).
+  Search indexes .... workspace search matches text anywhere (ILIKE '%term%'). pg_trgm GIN indexes serve it on
+                      tasks (title, description) and documents (title, content), declared in schema.prisma
+                      with ops: raw("gin_trgm_ops") (migration 20261214100000_search_trigram_indexes). The task
+                      labels GIN index is declared there too, so `prisma migrate dev` never drops it.
+                      Smaller tables (knowledge, events, projects) are scanned; measure before indexing them.
+
+Making a database change:
+  1. Edit schema.prisma.  2. npx prisma migrate dev --name … (in apps/api).  3. Review the SQL.
+  4. npm run db:generate.  5. Run the integration tests.  6. In other environments:
+     npm run db:migrate:deploy (applies pending migrations only; never resets data).
+  Check what a database has applied: npx prisma migrate status (in apps/api).
+
+Security considerations: the API's database user should not be a superuser in production; the local
+  database port is bound to 127.0.0.1 only; integration tests must use their own disposable database;
+  backups and restore are covered in Part B1 §6 and Part B2 §3 and §7.
+
+
+7. SECURITY
+-----------
+
+Authentication: Clerk. The web app's proxy.ts runs Clerk's middleware and requires sign-in for /workspace
+  and /portal. The browser sends a Clerk session token as a Bearer token to the API; the API verifies it
+  (auth/clerk-auth.guard.ts, using CLERK_JWT_KEY or CLERK_SECRET_KEY and CLERK_ISSUER) on every route
+  that is not explicitly public.
+
+Authorisation and workspace isolation: every workspace route resolves the identity to a user and calls
+  requireWorkspaceMember (auth/workspace-access.ts). Non-members get 404, so other workspaces are not
+  revealed; Guests are read-only. Queries always filter by workspaceId. Team-only projects hide their
+  tasks everywhere (project-rules.ts). Integration tests include a route-by-route access audit for
+  anonymous, outsider and guest callers.
+
+Permissions: workspace roles OWNER, ADMINISTRATOR, MANAGER, MEMBER, GUEST. On the Business plan,
+  role requirements for sensitive actions are configurable (billing/permissions.service.ts).
+
+API security (apps/api/src/main.ts and common/): security headers, CORS limited to WEB_ORIGIN, a 4 MB
+  JSON body limit, rate limiting (in memory, or shared in PostgreSQL with RATE_LIMIT_STORE=postgres),
+  responses marked no-store, errors that never leak internals, trust-proxy setting for real client IPs.
+  The web app sends a strict Content Security Policy with a per-request nonce (apps/web/csp.ts, proxy.ts).
+
+Database security: see section 6.
+
+AI permissions: the assistant reads the workspace only through its tools and only what the asking person
+  may see; the workspace AI policy (WorkspaceAiPolicy) limits what it may read; it proposes changes,
+  which happen only after a person approves them (approvals/), and approved changes can be undone.
+  Concurrent AI runs per person are limited (ai/run-slots.ts). Model keys stay on the API server.
+
+Billing security: the Stripe webhook is verified with STRIPE_WEBHOOK_SECRET and processed in order;
+  plan limits are enforced on the server (entitlements.service.ts), never only in the interface.
+
+Secrets: .env is never committed (see .gitignore). CI runs a secret scan over the whole Git history
+  (scripts/secret-scan.mjs). Calendar tokens are encrypted with TOKEN_ENCRYPTION_KEY. Shared document
+  links store only a hash of their secret.
+
+
+8. ENVIRONMENT VARIABLES
+------------------------
+
+Files:
+  .env.example   the template, committed, with comments for every variable and no real values.
+  .env           your real values (repository root). Read by the API (src/main.ts), Prisma
+                 (prisma.config.ts) and the web app. Never commit it. Create it once: cp .env.example .env
+  The API's variables are parsed in apps/api/src/config/api-environment.ts; the web app reads
+  NEXT_PUBLIC_* variables and the Clerk keys.
+
+Required for a working local app:
+  DATABASE_URL                        PostgreSQL connection string
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY   Clerk publishable key (public)
+  CLERK_SECRET_KEY                    Clerk secret key (server only)
+  CLERK_ISSUER                        Clerk instance issuer URL (API token check)
+  NEXT_PUBLIC_API_BASE_URL            where the web app calls the API (http://localhost:4000/api/v1)
+  WEB_ORIGIN                          the web app's origin, for CORS (http://localhost:3000)
+
+Usually left at defaults: API_PORT, NEXT_PUBLIC_SITE_URL, NEXT_PUBLIC_CLERK_SIGN_IN_URL,
+  NEXT_PUBLIC_CLERK_SIGN_UP_URL, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, POSTGRES_PORT, CLERK_JWT_KEY.
+
+Optional, by feature (each feature reports when it is off):
+  Files ............... STORAGE_DIR, STORAGE_DRIVER, S3_BUCKET, S3_REGION, S3_ENDPOINT, S3_ACCESS_KEY_ID,
+                        S3_SECRET_ACCESS_KEY, MAX_UPLOAD_BYTES, WORKSPACE_STORAGE_QUOTA_BYTES;
+                        OCR_COMMAND, OCR_LANGUAGES, OCR_DISABLED, TESSDATA_PREFIX (scanned PDFs)
+  AI .................. GOOGLE_AI_API_KEY, AI_MODEL, AI_PROVIDER, ANTHROPIC_API_KEY, AI_BASE_URL,
+                        AI_MONTHLY_CREDITS, AI_MAX_OUTPUT_TOKENS, TAVILY_API_KEY, TAVILY_BASE_URL
+  Search by meaning ... EMBEDDINGS_API_KEY, EMBEDDINGS_BASE_URL, EMBEDDINGS_MODEL
+  Push ................ VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, PUSH_DISABLED;
+                        APNS_KEY_ID, APNS_TEAM_ID, APNS_BUNDLE_ID, APNS_PRIVATE_KEY, APNS_BASE_URL (iOS)
+  Workflows ........... WORKFLOWS_DISABLED, WORKFLOW_ALLOW_PRIVATE_WEBHOOKS (development only)
+  Email ............... EMAIL_API_KEY, EMAIL_FROM, EMAIL_BASE_URL, EMAIL_DISABLED, CONTACT_INBOX
+  Billing ............. STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PLUS, STRIPE_PRICE_PRO,
+                        STRIPE_PRICE_BUSINESS, STRIPE_MANAGED_PAYMENTS, STRIPE_BASE_URL, BILLING_PLAN_OVERRIDES
+  Calendar sync ....... TOKEN_ENCRYPTION_KEY, API_PUBLIC_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+                        MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET, MICROSOFT_TENANT, CALENDAR_SYNC_DISABLED
+  Operations .......... TRUST_PROXY, RATE_LIMIT_STORE, REALTIME_BUS, METRICS_TOKEN, ERROR_TRACKING_DSN,
+                        ERROR_TRACKING_ENVIRONMENT, APP_RELEASE, NEXT_PUBLIC_APP_RELEASE,
+                        STREAM_MAX_MS, STREAM_RECHECK_MS (see Part B1 and B2)
+  Tests ............... INTEGRATION_DATABASE_URL; the browser tests also read E2E_WEB_PORT and
+                        E2E_API_PORT (defaults 3100 and 4100) and a Clerk test user (Part B4)
+
+Configure them by editing .env and restarting the servers. Use test-mode keys in development (Stripe
+sk_test_…, a separate Resend key) and keep production values out of development files.
+
+
+9. DEVELOPMENT WORKFLOW
+-----------------------
+
+Working on AVEN.:
+  1. npm run db:up and npm run dev:all.
+  2. Make the change with its test (section 5).
+  3. Before handing it over, run from the root:
+       npm run lint && npm run typecheck && npm test
+       npm run test:components --workspace @aven/web
+       npm run test:integration          (with INTEGRATION_DATABASE_URL set)
+       npm run build && npm run db:validate
+       npm run test:e2e --workspace @aven/web
+  The owner reviews and commits; agents never commit, push or deploy.
+
+Validating builds: npm run build builds collab, the API and the web app. A clean build needs the
+  generated Prisma client (npm run db:generate).
+
+Measuring performance (never against production):
+  API:  node apps/api/test/perf/api-bench.mjs <label>   (from a built API, INTEGRATION_DATABASE_URL set)
+        seeds two large workspaces, times the busiest endpoints and cascade deletes, then removes its data.
+  Web:  build and start the web app on port 3300, then node apps/web/e2e/perf/page-metrics.mjs
+        http://127.0.0.1:3300 <label>   (real Chrome; medians of TTFB, FCP, LCP, CLS, blocking time, bytes)
+  Signed-in screens (real Chrome, production build, a seeded large workspace, Clerk test user):
+        E2E_PERF=1 E2E_WEB_PROD=1 E2E_PERF_TASKS=5000 E2E_PERF_LABEL=<label> npm run test:e2e --workspace @aven/web -- workspace-perf.spec.ts
+        writes apps/web/e2e/perf/workspace-<label>.json (per screen: API done, LCP, blocking time, DOM size, heap,
+        API bytes, prefetches; plus timed interactions). Add E2E_REUSE_BUILD=1 to skip rebuilding.
+        Let a run finish: stopping it early leaves its throwaway database and Clerk test user behind.
+  With a Clerk development instance, a fresh browser's first byte includes Clerk's handshake redirect, and every full
+  page load waits for Clerk's scripts before the first API call.
+
+Troubleshooting:
+  - "Workspace unavailable": the API is not running or the database is down (npm run db:up, dev:api).
+  - "Signed out" errors after a while: a full page reload lets Clerk refresh the session cookie.
+  - Prisma type errors after pulling: npm run db:migrate:deploy && npm run db:generate.
+  - Browser tests fail to start: something else holds ports 3100/4100 (set E2E_WEB_PORT/E2E_API_PORT),
+    or `next dev` is running on the same app at the same time (stop it; both rewrite next-env.d.ts).
+  - next-env.d.ts or tsconfig.json changed after a build or test run: Next rewrites them; restore them
+    with git checkout if you did not mean to change them.
+
+Maintaining the codebase:
+  - Generated and local output is ignored by Git and safe to delete at any time:
+      apps/web/.next, .next-e2e and .next-perf (Next build and dev caches; these grow to several GB),
+      apps/api/dist, packages/collab/dist, apps/desktop/dist, apps/mobile/build,
+      apps/web/e2e/test-results, *.tsbuildinfo, .DS_Store.
+    They are recreated by npm run dev / build / test, dist:mac and build:ios.
+  - node_modules (about 1.5 GB) is recreated by npm install (npm ci for an exact copy of the lockfile).
+  - graphify-out/ is a code-knowledge graph made by the graphify agent tool; it is ignored by Git.
+
+
+10. IMPORTANT RULES: WHAT NEVER TO DELETE CASUALLY
+--------------------------------------------------
+
+  apps/api/prisma/schema.prisma ......... the database schema
+  apps/api/prisma/migrations/ ........... history every database relies on; never edit applied ones
+  package-lock.json ..................... reproducible installs (CI uses npm ci)
+  package.json files .................... workspaces, scripts and dependencies
+  .env / .env.example ................... your configuration and its template
+  apps/web/proxy.ts, csp.ts, app/clerk-provider.tsx, apps/api/src/auth/ ... authentication and security
+  apps/api/src/common/, config/, billing/ ... security headers, rate limits, environment, plans
+  .github/workflows/ci.yml, scripts/secret-scan*.{mjs,json} ... CI and the secret scan
+  docker-compose.yml, scripts/backup.sh .. infrastructure and backups
+  apps/api/.storage/ .................... local uploaded files (real data in development)
+  apps/api/scripts/.seed-demo-manifest.json ... the record of demo data, needed to remove it again
+  apps/mobile/ios/ and capacitor.config.ts, apps/desktop/config/ ... native app projects
+  apps/web/public/ ...................... icons, art and screenshots the website and app use
+  apps/web/AGENTS.md .................... recreated by next dev; keep it
+  apps/api/assets/fonts/ (and LICENSE.txt) ... fonts for PDF export and their licence
+
+
+======================================================================================================
+PART B: OPERATIONAL REFERENCES
+======================================================================================================
+
+Carried over from the former docs/ folder (29 November 2026). Paths in these sections are relative to the
+repository root.
+
+
+B1. DEPLOYMENT
+--------------
+
+AVEN is two Node processes and a PostgreSQL 17 database: the web app (apps/web, Next.js) and the API (apps/api, NestJS). Node 24 or newer is required.
+
+1. Configuration
+----------------
+
+Copy .env.example to .env once and fill it in. Never copy it over an existing .env. Required in production:
+
+| Setting | Why |
+| --- | --- |
+| DATABASE_URL | PostgreSQL connection string |
+| WEB_ORIGIN | The public web address, e.g. https://app.example.com (also used in emails and billing redirects) |
+| NEXT_PUBLIC_API_BASE_URL | Public API address including /api/v1. It is baked in when the web app is built |
+| NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY, CLERK_ISSUER | Sign-in. Use a production Clerk instance, not a development one |
+| TRUST_PROXY | How the API learns a visitor's address. Best: the proxy's own addresses, e.g. 10.0.0.0/8 or loopback,172.16.0.5 (a connection from anywhere else has its forwarding headers ignored, so reaching the API directly cannot forge an address). Or the number of proxies in front (usually 1), which is only safe if the API cannot be reached except through them. true is refused in production. Without it every visitor looks like the proxy's address and shares one rate limit |
+| RATE_LIMIT_STORE | memory (default) or postgres. With postgres the request counters are shared by every API instance and survive restarts (one database write per limited request; apply the rate_limits migration first). Signed-in requests are counted per account, others per client address. If the shared store is down or slower than 1.5 s, ordinary routes count on one instance alone, but sensitive ones (AI, exports, uploads, invitations and members, calendar connections, automations, billing) answer 503 rather than count loosely |
+| ERROR_TRACKING_DSN, ERROR_TRACKING_ENVIRONMENT, APP_RELEASE, NEXT_PUBLIC_APP_RELEASE, METRICS_TOKEN | Monitoring (all optional): where errors are sent, a release label on each report, and the token that opens GET /api/v1/metrics. See Part B2 for what is watched, alerts, deployment and rollback |
+| REALTIME_BUS | memory (default: live events reach only people connected to this API instance) or postgres (shared between instances over LISTEN/NOTIFY; see §4) |
+| STREAM_MAX_MS, STREAM_RECHECK_MS | How long a live stream may stay open (default 15 minutes, then the browser reconnects with a fresh sign-in token) and how often an open one is checked for access (default 25 s). Leave at the defaults |
+
+Optional features switch on when their keys are present: GOOGLE_AI_API_KEY (AVEN Intelligence, Google AI Studio's Gemini API; AI_MODEL defaults to gemini-flash-lite-latest), VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY + VAPID_SUBJECT (browser push notifications; generate a pair with npm run vapid:generate --workspace @aven/api after building; the web app must be served over HTTPS), APNS_KEY_ID + APNS_TEAM_ID + APNS_PRIVATE_KEY (the .p8 contents; optional APNS_BUNDLE_ID, default app.aven.mobile) for iPhone and iPad push, set together or not at all (needs an Apple Developer account; tested only against a local stub of Apple), TAVILY_API_KEY (Tavily web search for the assistant; verified only against a local stub), EMAIL_API_KEY + EMAIL_FROM (invitations and notification emails), STRIPE_* (paid plans). With no key, the feature says it is off rather than pretending.
+
+The API refuses to start with an invalid configuration and says which setting is wrong.
+
+2. Build and run
+----------------
+
+    npm ci
+    npm run db:generate
+    npm run db:migrate:deploy       # applies pending migrations; safe to repeat
+    npm run build                   # builds both apps
+    npm run start --workspace @aven/api    # node apps/api/dist/main.js
+    npm run start --workspace @aven/web    # next start
+
+Run migrations before starting the new API version, on every release. Migrations only add to the database; AVEN never deletes user content when a plan changes.
+
+Put both behind HTTPS (a reverse proxy or your platform's load balancer). The API sends HSTS and the web app does too, in production only.
+
+3. Health checks
+----------------
+
+- GET /api/v1/health is liveness: the process is up. Use it to decide when to restart.
+- GET /api/v1/health/ready is readiness: the database answers (503 if not). Use it for load balancing.
+
+Neither needs a sign-in and neither is rate limited. The API shuts down cleanly on SIGTERM (it closes database connections).
+
+4. More than one API instance
+-----------------------------
+
+By default one API instance does everything. To run several behind a load balancer:
+
+1. Set RATE_LIMIT_STORE=postgres so request limits are shared.
+2. Set REALTIME_BUS=postgres. Live events (new messages, edits, deletions, new channels, and "a document was saved") then travel between instances over PostgreSQL LISTEN/NOTIFY, so everyone hears everyone whichever instance they are connected to. The bus needs a direct connection to PostgreSQL (not PgBouncer in transaction mode), one extra connection per instance, and no other infrastructure. Who may hear an event is decided as before: workspace isolation and private-conversation audiences travel with the event, and each open stream re-checks its person's membership every 25 s and closes after 15 minutes. If the bus is down, people on the same instance still hear each other and the bus reconnects by itself (see realtime_bus_connected and realtime_publish_failures_total in the metrics); clients reload when they reconnect.
+3. Route live typing by document. Keystroke-level live text (/documents/:id/text/*, the document stream's text and cursor events, and who-is-here presence) is held in the memory of the instance that serves the document, and is *not* shared. Send every request for one document to the same instance (consistent hashing on the document id in the path), or accept that two people typing in the same document through different instances are merged by saves only (block-level and word-level, as when someone types without live text). Presence in messaging (who is online) is likewise per instance.
+4. Workflows, email summaries and scheduled work run inside every API process. Set WORKFLOWS_DISABLED=true on all but one. Claiming of due work uses FOR UPDATE SKIP LOCKED, so a duplicate would not run a step twice.
+
+Notifications larger than PostgreSQL's 8,000-byte limit are replaced by a small "refresh" that makes the client look again.
+
+5. Files
+--------
+
+Uploads are stored on local disk in STORAGE_DIR (default under apps/api). Use a persistent volume. Alternatively set STORAGE_DRIVER=s3 with S3_BUCKET, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY and, for non-AWS stores (R2, MinIO, Spaces), S3_ENDPOINT. The driver signs requests itself (SigV4, path-style) and buffers each upload in memory up to MAX_UPLOAD_BYTES. It is verified against a local S3 stub (request shape, payload hash, size cap), not a live bucket (awaiting credentials). Back up the bucket with your provider's versioning/replication instead of rsync.
+
+6. Backups and restore
+----------------------
+
+Back up the database and STORAGE_DIR together, on a schedule (daily is a sensible start):
+
+    DATABASE_URL=postgresql://... ./scripts/backup.sh /var/backups/aven   # keeps 14 days; KEEP_DAYS to change
+    rsync -a "$STORAGE_DIR/" /var/backups/aven-files/
+
+Restore into an empty database, then start the API:
+
+    gunzip -c aven-20260101T020000Z.sql.gz | psql "postgresql://.../aven"
+
+Practise a restore into a scratch database before you need one. A backup you have never restored is a guess.
+
+6b. Database and backups
+------------------------
+
+- Use a long random database password: the API refuses to start in production with a development one. The database should not be reachable from the internet (the compose file binds it to localhost only).
+- Add sslmode=require (or verify-full with the provider's CA) to DATABASE_URL when the database is not on the same host. The API does not force it, because a same-host or private-network database may not offer TLS.
+- Run migrations with a database role that may change the schema, and run the API with a role that may only read and write rows (SELECT, INSERT, UPDATE, DELETE on the tables and USAGE on sequences). The repository does not create these roles for you.
+- scripts/backup.sh writes files readable only by their owner. Set BACKUP_GPG_RECIPIENT to encrypt them for a GPG key; unencrypted backups contain every workspace's content. Pass the database password through the environment of a protected service, as a connection string on a command line is visible to other users of the machine.
+
+7. Payments
+-----------
+
+Create three monthly prices in Stripe (A$9.99, A$19.99, A$29.99 per seat) and set STRIPE_PRICE_PLUS|PRO|BUSINESS. Add a webhook endpoint at POST <api>/api/v1/billing/webhook for checkout.session.completed, customer.subscription.* and invoice.*, and set STRIPE_WEBHOOK_SECRET. Plan limits can be tuned without code through BILLING_PLAN_OVERRIDES.
+
+8. Calendar sync (Google Calendar and Outlook)
+----------------------------------------------
+
+Owners and administrators can connect a calendar under Settings → Connected apps. AVEN imports events from the last 30 days to the next 6 months into the workspace calendar, and re-checks every five minutes (or on Sync now). Events from a connected calendar are visible to everyone in the workspace.
+
+Set up Google: in Google Cloud Console create a project, enable the *Google Calendar API*, configure the OAuth consent screen, and create an *OAuth client ID* of type *Web application*. Add <API_PUBLIC_URL>/api/v1/integrations/calendar/callback as an authorised redirect URI. Put the client ID and secret in GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. AVEN asks for calendar.events access and the account's email address.
+
+Set up Outlook: in Microsoft Entra admin centre register an application (accounts in any organisational directory and personal accounts), add the same redirect URI as a *Web* redirect, create a client secret, and put them in MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET. AVEN asks for Calendars.ReadWrite, User.Read and offline_access.
+
+Both need TOKEN_ENCRYPTION_KEY (32 random bytes, base64: openssl rand -base64 32). Sign-in tokens are stored encrypted with it and are never sent to the browser. If you lose the key, people reconnect their calendars; nothing else is affected.
+
+How it behaves, so nothing surprises you:
+- Events are matched by the provider's own id, never by title, so a sync can't create duplicates. Running it twice changes nothing.
+- A change on one side is copied to the other. If an event was edited in both places, the later edit wins and a note is added to the activity feed.
+- An event deleted on the provider is removed from AVEN (if it falls inside the synced window). An event deleted in AVEN stays deleted: it is not re-imported.
+- Sending AVEN events *to* the calendar is off by default and chosen per connection. An event made in AVEN goes to one calendar only, and repeating events made in AVEN are not sent, because providers use their own repeat rules.
+- If the provider revokes access, the connection shows *Needs to be reconnected* and nothing is lost.
+- Disconnecting forgets the tokens; events already imported stay in AVEN but stop updating.
+- Run syncing on one API server (set CALENDAR_SYNC_DISABLED=true on others). A claim on each connection stops two servers syncing the same account at once.
+
+9. Security notes
+-----------------
+
+- A person can download a copy of their data (GET /api/v1/session/export) and delete their account (POST /api/v1/session/delete-account with { "confirmEmail": "…" }; add "alsoDeleteSignIn": true to remove the Clerk account too). Deleting unlinks the sign-in at once, removes memberships, devices, calendar connections, AI conversations and pins, strips the account row of everything that identifies the person, deletes workspaces they own alone, keeps their work in shared workspaces under "Deleted user", and refuses while they own a workspace that has other members or a paid plan. After deleting, the web app should sign the person out; a session that loads the app again would start a fresh, empty account unless the Clerk account was deleted too. The web app does not yet have a button for either: they are API calls.
+
+- Every request is tied to a Clerk identity and checked against workspace membership on the server; guests are read-only everywhere. Other workspaces' data returns 404.
+- The API sends nosniff, frame-ancestors 'none' and related headers. The web app sends nosniff, X-Frame-Options: SAMEORIGIN, a referrer policy and a permissions policy. It also sends a Content-Security-Policy built per request in apps/web/proxy.ts: scripts run only with that request's random nonce (no unsafe-inline, no unsafe-eval in production), connections go only to the API, Clerk and Clerk's bot protection, and the page cannot be framed, given a new base address or post forms elsewhere. Styles are not restricted yet. If you use a Clerk custom domain, check the browser console for blocked requests after deploying and add the origin to apps/web/csp.ts.
+- apps/api/test/integration/auth-coverage.test.mjs walks every route the API registers. It checks that anonymous requests get 401 (except the three documented public routes), that a signed-in non-member gets 404 on every workspace route, and that a guest is refused on every route that changes something. A new route that forgets its access check fails this test.
+- A person can hold at most five live message connections open at once. Open live connections (messages and documents) are checked again every 25 seconds, so someone removed from a workspace stops receiving updates within that time.
+- Uploaded files are identified by their first bytes, not the type the browser claims: a page or script that calls itself an image or text is stored as a plain download. Word, PowerPoint, Excel and PDF files read into Knowledge are capped at 64 MB of unpacked data in total.
+- Outgoing webhooks from workflows refuse private and internal addresses (checked after DNS resolution, no redirects). WORKFLOW_ALLOW_PRIVATE_WEBHOOKS is refused in production.
+- Stripe webhooks are verified by signature with a five-minute replay window; each event is applied once.
+- Keep .env out of version control and rotate any key that has been pasted anywhere public.
+- Dependencies: npm audit --omit=dev reports nothing. Prisma's tooling pulled in a vulnerable effect (a regular-expression slowdown); the root package.json overrides pins the fixed 3.22.5, and npm update effect is how to refresh it after changing it. The only open advisories are in electron-builder's minimatch (dev-only packaging tools that read this repository's own files, no fix upstream yet); re-run npm audit when upgrading electron-builder.
+- Live typing: edits are size-capped, writes need a non-guest member, requests have their own rate-limit allowance, and the server refuses edits from a source the client has retired.
+
+10. Desktop app
+---------------
+
+apps/desktop is AVEN. in a native window (Electron). It loads your deployed web app, so it needs the network and holds no workspace data; sign-in and notifications are the web app's own. The window is sandboxed with no Node access, keeps links to other sites out of itself (they open in the system browser), and only lets Clerk's hosted sign-in pages load inside it (add others with AVEN_ALLOWED_HOSTS=login.example.com,*.example.com). Camera, microphone and location are refused.
+
+    npm run start --workspace @aven/desktop            # run it against http://localhost:3000 while developing
+    AVEN_URL=https://aven.example.com npm run start --workspace @aven/desktop
+    npm run smoke --workspace @aven/desktop            # load the app once, print what the page can see, exit (0 = loaded)
+    AVEN_APP_URL=https://aven.example.com npm run package --workspace @aven/desktop   # unpacked app in apps/desktop/dist
+
+Without AVEN_APP_URL a packaged app asks for the server address on first run (Menu → Change server… to change it later).
+
+Installers. npm run dist:mac --workspace @aven/desktop builds a .dmg and a .zip (verified on macOS arm64: both build, and hdiutil verify reports the disk image valid; the first run downloads electron-builder's own packaging tools). npm run dist:win --workspace @aven/desktop builds an NSIS installer; it must be run on Windows (or Linux/macOS with Wine), and has not been run. Without signing credentials the macOS build is *unsigned*: Gatekeeper warns on first open and auto-update will not install it.
+
+Signing and notarisation (needs your certificates; nothing is signed or published by the repository):
+- macOS: an Apple Developer ID Application certificate. Set CSC_LINK (the .p12, or a path/URL to it) and CSC_KEY_PASSWORD, and for notarisation APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID, then build again. The build already enables the hardened runtime.
+- Windows: a code-signing certificate. Set WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD, and replace win.publisherName in apps/desktop/package.json with the certificate's subject name: an update must be signed by that publisher or Windows refuses it.
+
+Updates. The app can update itself (electron-updater), but it does nothing until you publish builds and tell it where: set AVEN_UPDATE_URL (an https address, never a local or private one) in the environment the app runs in, or bake it into your packaging. Publish the files electron-builder writes to apps/desktop/dist (latest-mac.yml, latest.yml, the installers and their .blockmap files) to that address. Behaviour: it checks half a minute after start and every six hours; it asks before downloading and again before restarting; it never installs on its own, never goes back to an older version, and a failed or interrupted download leaves the running app alone and is tried again at the next check. The operating system checks the signature: macOS refuses an update not signed by the same Developer ID, Windows one not signed by publisherName. Because of that, updates only work for signed builds, and the update path has been tested here only with a stand-in updater, not against a real feed. AVEN_UPDATES_DISABLED=1 turns it off.
+
+11. iPhone and iPad app
+-----------------------
+
+apps/mobile is AVEN. in a native iOS shell (Capacitor) with a Swift plugin for the device features. It loads your deployed web app and holds no workspace data. Set AVEN_ENV (development, staging, production) and an https address for staging and production; production builds never use localhost. See IOS_SETUP (Part B12), IPADOS_SETUP (Part B12), MOBILE_ARCHITECTURE (Part B10), MOBILE_TESTING (Part B11) (what was and was not run) and MOBILE_RELEASE (Part B12). Deploy the native_push_devices migration with the API. Not done: signing, TestFlight and the App Store (need an Apple Developer account), real APNs delivery, universal links.
+
+
+B2. OPERATIONS, DEPLOYMENT RUNBOOK AND ROLLBACK
+-----------------------------------------------
+
+For setting AVEN. up the first time, see Part B1 (Part B1). This page is for running it: knowing when it is unhealthy, deploying a new version, and going back when a deployment goes wrong. None of the steps here are run by the repository's code; they are for the person operating the servers.
+
+1. What is watched
+------------------
+
+| Signal | Where | Notes |
+|---|---|---|
+| Is the API up | GET /api/v1/health | Liveness. Never touches the database, so a database outage does not get the API restarted. |
+| Can it reach the database | GET /api/v1/health/ready | Readiness: point the load balancer here. 503 when the database does not answer. Reveals nothing but ready. |
+| Metrics | GET /api/v1/metrics with Authorization: Bearer $METRICS_TOKEN | Prometheus text format. Off (401 for everyone) until METRICS_TOKEN (24+ characters) is set. Scrape it from inside your network. |
+| Errors | An error tracker, when ERROR_TRACKING_DSN is set | Any Sentry-compatible DSN. Server exceptions (5xx), failed background jobs, failed calls to outside services and browser errors are sent with a scrubbed message and stack and a few tags. Never bodies, headers, cookies, tokens or user content. Unset means nothing is sent and nothing depends on a tracker. |
+| Logs | stdout/stderr, one JSON object per line in production | time, level, context, requestId, message. Secrets, emails and share/invitation tokens are redacted. Every response carries x-request-id; search the logs for it to follow one request. |
+
+Settings (all optional): ERROR_TRACKING_DSN, ERROR_TRACKING_ENVIRONMENT (default NODE_ENV), APP_RELEASE (any label, e.g. the git commit; it appears on every error report), NEXT_PUBLIC_APP_RELEASE (the same label for browser reports, baked in at build time), METRICS_TOKEN.
+
+Metrics
+.......
+
+http_requests_total{method,route,status} and http_request_duration_seconds (by route *pattern*, never by real address), db_query_duration_seconds, db_ping_seconds, db_connection_failures_total, auth_failures_total{reason}, rate_limit_rejections_total{scope}, rate_limit_store_failures_total{mode}, background_job_failures_total{job} (workflow-runner, calendar-sync, email-summary, push, …), integration_failures_total{integration} (stripe, anthropic, email, calendar, s3, push, clerk, embeddings, web-search), file_upload_failures_total, ai_request_failures_total{kind}, client_errors_total, error_reports_total, account_exports_total, account_deletions_total, and, with REALTIME_BUS=postgres, realtime_bus_connected (1/0), realtime_events_published_total, realtime_events_received_total, realtime_publish_failures_total, realtime_bus_reconnects_total, realtime_duplicates_total, realtime_oversize_events_total. Counters reset when the process restarts; use rate()/increase().
+
+Suggested alerts
+................
+
+| Alert | Condition (PromQL) | First look |
+|---|---|---|
+| API unreachable | the readiness probe fails for 2 minutes | §3 and §4 |
+| Error rate | sum(rate(http_requests_total{status="5xx"}[5m])) / sum(rate(http_requests_total[5m])) > 0.02 for 5 m | error tracker, logs by requestId |
+| Slow API | histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le)) > 2 for 10 m | database load, db_query_duration_seconds |
+| Database | increase(db_connection_failures_total[5m]) > 0 or db_ping_seconds > 0.5 | database host, connection limits |
+| A job keeps failing | increase(background_job_failures_total[15m]) > 3 | logs for that job |
+| An outside service is failing | increase(integration_failures_total[10m]) > 5 by integration | that provider's status page |
+| Sign-in trouble | rate(auth_failures_total{reason="invalid"}[5m]) far above normal | Clerk status; an attack shows as a spike with rate_limit_rejections_total |
+| Live-event bus down | realtime_bus_connected == 0 for 2 minutes, or increase(realtime_publish_failures_total[5m]) > 0 | the database connection used for LISTEN; people on other instances do not hear each other until it reconnects |
+| Rate-limit store down | increase(rate_limit_store_failures_total[5m]) > 0 | with RATE_LIMIT_STORE=postgres, the database; sensitive routes answer 503 meanwhile |
+
+2. Deploying a new version
+--------------------------
+
+1. Check what is changing. git log <deployed>..<new> --stat. Read every new file in apps/api/prisma/migrations/. A migration that only adds tables, columns or indexes is *safe to roll back past*. One that drops or renames something, or makes a column required, is not (see §4).
+2. Back up. DATABASE_URL=… BACKUP_GPG_RECIPIENT=<key> ./scripts/backup.sh /var/backups/aven, and copy STORAGE_DIR (or confirm the object-store bucket has versioning). Note the backup file name in the deployment record.
+3. Record the current release (git commit and build ids), so you know what to go back to.
+4. Build. npm ci && npm run db:generate && npm run build from the repository root. Set APP_RELEASE to the commit.
+5. Apply migrations with the new code present: npm run db:migrate:deploy (it only applies what is pending, and stops on the first error). If it fails, nothing after it ran: stop and go to §4.
+6. Start the new API, then the web app. Wait for GET /api/v1/health/ready to answer 200 before sending traffic to it. With more than one API instance, replace them one at a time.
+7. Verify (§5).
+
+3. Going back after a failed deployment
+---------------------------------------
+
+Decide quickly which of these you are in. When unsure, do (a) first: it is always safe.
+
+(a) Roll the application back (nothing in the database changed, or the migrations were additive).
+1. Redeploy the previous build of the API and web app (the artifacts or commit you recorded in step 3). Do not run any migration "down": Prisma has none, and the previous version works with the extra tables or columns an additive migration left behind.
+2. Restore the previous environment variables if they changed (§6).
+3. Run §5.
+
+(b) A migration failed half way. prisma migrate deploy stops at the first failure and marks that migration as failed; part of it may already have been applied, so inspect the database before going on. Run npx prisma migrate status from apps/api: it names the failed migration. Fix the cause (usually data that violates a new constraint) on a restored copy first. Once the database is back to the state before that migration (by hand, or by restoring as in (c)), run npx prisma migrate resolve --rolled-back <name> and deploy again. Roll the application back as in (a) meanwhile.
+
+(c) A destructive or data-changing migration went through and the data is now wrong. Application rollback is not enough. Put the site in maintenance (stop the API; the web app will show its offline page), restore the database from the backup taken in step 2 into a new, empty database, point DATABASE_URL at it, redeploy the previous build, then run §5. Keep the damaged database untouched until you have confirmed the restore: it may hold work done after the backup, which must be reconciled by hand. Never restore over the live database. Files: restore STORAGE_DIR from the same moment, or rely on bucket versioning.
+
+    createdb aven_restore
+    # plain backup:   gunzip -c aven-<timestamp>.sql.gz | psql "postgresql://…/aven_restore"
+    # encrypted one:  gpg --decrypt aven-<timestamp>.sql.gz.gpg | gunzip | psql "postgresql://…/aven_restore"
+
+Practise (c) on a scratch database before you need it. A backup that has never been restored is a guess.
+
+4. Database migration considerations
+------------------------------------
+
+- Migrations are forward-only and applied in order by name. Never edit or delete a migration that has been applied anywhere: add a new one.
+- Prefer *expand then contract*: ship the migration that adds the new column or table with the code that can work with or without it; remove the old one in a later release, once nothing running uses it. That is what keeps application rollback (a) possible.
+- The rate_limits migration (table rate_limit_buckets) is additive and only used when RATE_LIMIT_STORE=postgres.
+- Before a risky migration, rehearse it: restore the latest backup into a scratch database and run npm run db:migrate:deploy against it, timing it.
+
+5. After any deployment or rollback: verify
+-------------------------------------------
+
+    API=https://api.example.com/api/v1
+    curl -fsS $API/health                      # {"status":"ok",…}
+    curl -fsS $API/health/ready                # {"status":"ready",…}  (503 = the database is not reachable)
+    curl -s -o /dev/null -w '%{http_code}\n' $API/session/me   # 401: signing in is required, and the API is answering
+    curl -fsS -H "Authorization: Bearer $METRICS_TOKEN" $API/metrics | grep -E '^db_ping_seconds|^http_requests_total' | head
+
+Then, in a browser: sign in; open Home, a project, a document and Messages; upload and download a small file; confirm the page shows no banner about being offline. In the error tracker, watch for new issues for ten minutes and compare the 5xx rate with before. In the logs, level":"error" lines should be few and explainable. For billing, confirm the next Stripe webhook is accepted (Stripe dashboard → Webhooks → recent deliveries).
+
+6. Configuration and secrets recovery
+-------------------------------------
+
+- The complete list of settings is .env.example plus the tables in Part B1 (Part B1). Keep the *values* in your secrets manager or platform settings, not in the repository, and keep a dated copy of the production set somewhere separate from the servers.
+- If the environment is lost: recreate it from that copy. Secrets that cannot be recovered can be re-issued: Clerk keys (Clerk dashboard), Stripe keys and the webhook secret (Stripe dashboard; update the endpoint secret), EMAIL_API_KEY, ANTHROPIC_API_KEY, S3 keys, VAPID keys (note: new VAPID keys stop existing browser push subscriptions working until people re-subscribe), METRICS_TOKEN (any new random string).
+- TOKEN_ENCRYPTION_KEY encrypts the stored calendar tokens. If it is lost, those tokens cannot be read: people reconnect their calendars. Do not change it casually.
+- Rotate any secret you suspect was exposed, then redeploy. Run node scripts/secret-scan.mjs history to check the repository itself.
+
+7. Restore drill (executed 22 Nov 2026, on a disposable database)
+-----------------------------------------------------------------
+
+Run against throwaway databases on the development Postgres container (never the working database): aven_drill was migrated from empty, filled through the real API with synthetic data (3 users, a team-only project, 40 tasks, 10 documents, 20 messages, 30 database records, 1 file), backed up with the real scripts/backup.sh, restored into an empty aven_drill_restore, compared, and then an API instance was started on the restored copy. Both databases were dropped afterwards.
+
+| Check | Result |
+|---|---|
+| Backup | 0.84 s, 25 KB, file mode 600 in a 700 directory, gzip -t ok, starts with a pg_dump header |
+| Restore | 0.57 s, psql -v ON_ERROR_STOP=1, 0 errors |
+| Tables and rows | 58 tables; 225 rows in total; identical row counts in every table |
+| Schema | pg_dump --schema-only of both is identical; 171 indexes, 135 foreign keys, 48 unique constraints, 15 enum types, 60 migrations recorded in both |
+| Relationships and content | 0 orphaned tasks; an md5 over all task titles and statuses is identical |
+| Application on the restored copy | /health/ready 200; a member sees 20 of the 40 tasks (the team-only project's half stays hidden), the owner sees all 40, 10 documents, 3 members; a guest's write is refused (403); an outsider is refused (403) |
+
+Limits of this drill: the data set is tiny, so the timings say nothing about a large database; pg_dump ran through docker exec because this machine has no local client (the script itself is unchanged); the GPG-encrypted option was not exercised (GPG is not installed here); file contents are not in the database and are not part of this backup, so a restore of file bytes (from STORAGE_DIR or the bucket) was not drilled; and nothing here replaces a drill on your real infrastructure with a realistic data size.
+
+
+B3. OUTSIDE SERVICES
+--------------------
+
+Status after review of the code (timeouts, retries, error handling, logging, signature checks, tests). "Real provider" means the code was run against the provider itself. None were: no live credentials were used when this was written. Each row says what the tests do instead, and exactly what is left to check with your own credentials.
+
+| Service | Used for | Settings | Timeout | Retry | Errors / logging | Verified how | Still to check with real credentials |
+|---|---|---|---|---|---|---|---|
+| Clerk | Sign-in, session tokens, profile and verified email | NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY or CLERK_JWT_KEY, CLERK_ISSUER | Token check is local (public key) or cached JWKS; profile/delete calls 10 s | None; a slow Clerk answers 503 and the page retries | 401 reasons counted in auth_failures_total; Clerk failures in integration_failures_total{integration="clerk"} | Unit tests with locally signed tokens (signature, expiry, issuer, authorised party, sts); web redirects checked in a real browser | Everything in Clerk's own screens (see Part B4 (Part B4) §3); the dashboard settings list there |
+| Stripe | Checkout, customer portal, seat quantity, webhooks | STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PLUS/PRO/BUSINESS, STRIPE_MANAGED_PAYMENTS (off by default: Stripe handles indirect tax, fraud checks and order support; checkout then sends managed_payments[enabled]=true with API version 2026-02-25.preview; npm run billing:create-plan-products creates test-mode products with the Managed Payments tax code) | 20 s | None on the request; the webhook is retried by Stripe, and handling is idempotent (stored event ids) | Failures counted per integration; messages shown are safe; signature check is HMAC-SHA256, constant time, 5-minute tolerance | Verified in test mode in an audit (checkout, signed webhooks via stripe listen --forward-to .../api/v1/billing/webhook with its signing secret as STRIPE_WEBHOOK_SECRET, upgrade, failed payment, cancel, portal). Checkout refuses a price that is inactive, not monthly or not in the plan's currency and amount (A$9.99/19.99/29.99); an invoice arriving before its subscription is filed from its metadata. The customer portal needs a configuration saved in the Stripe dashboard. Contract tests against a local stub of Stripe's API (checkout with and without Managed Payments, product creation, error handling) and signed webhook fixtures | One test-mode checkout (with Managed Payments on: that it is enabled for your account and that AUD and these products are eligible, and how tax shows for different billing addresses), the product script with --create, a subscription change, a cancellation, and a webhook delivery from Stripe's dashboard ("Send test webhook") |
+| Google Gemini (Google AI Studio) | AVEN Intelligence, agents, workflow AI steps | GOOGLE_AI_API_KEY, AI_MODEL (default gemini-flash-lite-latest: gemini-flash-latest was seen accepting requests and then going silent), AI_PROVIDER, AI_BASE_URL | 5 minutes per answer, 45 s of silence (before the first word or between chunks), and the caller's own abort | None: the person retries, and a free-tier quota or rate limit is reported once (never looped); credits are only charged for output actually produced | The key is sent in a header, never a URL or log. Provider errors become plain messages (key rejected, model unavailable, free-tier quota used up, rate limited, unavailable); counted in ai_request_failures_total and integration_failures_total | Verified against the real API in an audit (streaming, tool round trips with thought signatures, web search, errors). Contract tests against a local streaming stand-in of Gemini's format (idle timeouts, signatures, safety refusals, every tool schema, text, tool calls, tool schemas, usage, every error class), and the whole assistant integration suite (tools, prompt injection, credits, permissions) running on it | One real conversation with a tool call and a confirmed action; that your key can use the model in AI Studio (free-tier models change); real free-tier limits. Anthropic remains available with AI_PROVIDER=anthropic, tested the same way |
+| Resend | Invitation and summary emails | EMAIL_API_KEY, EMAIL_FROM, EMAIL_BASE_URL | 15 s | Summaries: reset and retried with backoff, never repeated in a loop; invitations: the link is still shown if sending fails | Failures counted; no recipient addresses in logs (scrubbed) | Contract tests against a local stub (a bad key and an unverified sender are told apart) | EMAIL_FROM must be on a domain verified in Resend (Gmail/Outlook addresses are refused; AVEN warns at startup). While developing use AVEN <onboarding@resend.dev>, which only delivers to your own Resend account address. Then one real invitation from your verified domain |
+| Google / Microsoft calendars | Two-way event sync | GOOGLE_CLIENT_ID/SECRET, MICROSOFT_CLIENT_ID/SECRET, TOKEN_ENCRYPTION_KEY, API_PUBLIC_URL | 20 s | Failed syncs back off (5, 10, 20… minutes, at most an hour) and stop after 8 in a row; "auth" failures ask the person to reconnect | Failures counted; tokens stored encrypted (AES-256-GCM); the access token is only ever sent to the provider's own address, including for paged results | Integration tests against a local calendar stub (import, duplicates, conflicts, deletions, reconnect); a unit test for the next-page address | The OAuth consent screens (redirect URIs, scopes) and one real sync each way. Use a test calendar |
+| S3-compatible storage (Cloudflare R2) | File contents | STORAGE_DRIVER=s3, S3_BUCKET, S3_REGION (auto for R2), S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_ENDPOINT (https://<account>.r2.cloudflarestorage.com for R2) | 2 min writes, 10 min reads | Three tries on a busy or unreachable store (429, 5xx, network); then the upload fails and nothing is left behind | Failures counted per method; files are never public, and downloads go through the API's permission checks | SigV4 signing against Amazon's published test vector; driver tests against a local server and a stub | A real bucket: set the variables and run npm run storage:check --workspace @aven/api (writes, reads back and deletes one uniquely named object, nothing else), then upload/download/delete in the app and confirm the bucket is private. NOT yet run against a real bucket (no credentials were available). Wrong credentials and a missing bucket are reported as such. Files are always served through the API, never by signed URL. Bucket versioning and a region in Australia if data residency matters |
+| Tavily | Web research for the assistant | TAVILY_API_KEY, TAVILY_BASE_URL | 10 s | None | Key sent as a Bearer header only; 429/432/433 become "usage limit reached"; failures counted; results are labelled third-party text, links are never fetched | Contract tests against a stub (request shape, markup stripped, non-http links dropped, every error class, no key in messages) | One real search; the free monthly credit allowance |
+| Embeddings (any OpenAI-compatible endpoint) | Search by meaning | EMBEDDINGS_API_KEY, EMBEDDINGS_BASE_URL, EMBEDDINGS_MODEL | 30 s | The next search retries unindexed items | Failures counted | Integration tests against a stand-in; results respect workspace and project visibility | One real indexing run; check cost for a large workspace |
+| Browser push | Notifications | VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT | 10 s, no redirects, public addresses only | Expired subscriptions are removed; others retried next pass | Failures counted | Encryption and VAPID signing tests; delivery against a local stand-in | “Send a test notification” in Settings → Browser notifications sends to your own subscribed devices. Real delivery needs the browser's notification permission, which only the person can grant; localhost works in Chrome and Firefox, public HTTPS is only needed for other devices. A real device on a real push service (Chrome, Firefox, Safari); iPhone needs the installed web app |
+
+Live check with your own test credentials. npm run check:live --workspace @aven/api (after npm run build --workspace @aven/api) calls each configured service through AVEN's own client code: Stripe prices and a test-mode Checkout session (expired straight away; it refuses live keys), the AI provider (one tiny request), Tavily (one search) and Resend (one email to Resend's test inbox delivered@resend.dev). It prints pass/fail per service and never prints a key. Run on 28 Nov 2026: all passed (see the Phase 7 report).
+
+Never run these checks with production customer data, take real payments, send email to people who did not ask for it, or change a production calendar.
+
+Calendar sync: how it stays up to date
+--------------------------------------
+
+Connected calendars sync by themselves; "Sync now" on the Connected apps card is only a shortcut.
+
+- When it runs. (1) Right after connecting or reconnecting. (2) In the background: a check runs every minute (and once 20 seconds after the API starts, so a restart never leaves a calendar waiting) and syncs each active connection whose last sync finished about five minutes ago. Only connections whose connector is still an owner or administrator are synced, and a disconnected account is gone from the table, so nothing touches it. (3) While anyone has the Calendar page on screen: POST /workspaces/:id/integrations/calendar/refresh every 10 seconds (and straight away when they open the page or return to the tab) syncs connections that were last synced more than 8 seconds ago, so several tabs or people never multiply the requests. A quiet account costs one small incremental request to Google about every 10 seconds, only while a calendar page is open; nothing runs from a hidden tab. (4) About a second after an event is created, edited or deleted in AVEN, connections that receive AVEN events are synced so the change reaches the calendar promptly. Guests do not trigger (3) or (4); the background run covers them.
+- Incremental sync (Google). The first read takes the whole window (the last 30 days and the next 180). Google returns a *sync token*, kept in the connection, and later syncs ask only for what changed since: new events, edits, and cancellations (deletions). Every six hours, and whenever the token is rejected (Google answers 410), the whole window is read again, which also picks up events that have moved into the window. The token only moves forward when every change was applied, so a partly failed sync is repeated safely. Recurring events are read as their individual occurrences (singleEvents), at the right instant for any time zone; AVEN's own repeating events are not sent to Google.
+- Two-way, without loops or duplicates. Each AVEN event and its provider copy are paired by a stored link, never matched by text. A change AVEN sends comes back from Google with the etag AVEN already stored, so it is not treated as a new change. If both sides changed, the later edit wins and the activity feed says so. An AVEN event goes to one connected calendar only.
+- Failures. Expired access tokens are refreshed; revoked permission or a token that lacks the calendar permission marks the connection "needs to be reconnected". Rate limits, outages and timeouts retry with a growing delay (5, 10, 20, 40 minutes, then hourly) and after eight failures in a row background syncing stops and the card asks to reconnect. Nothing retries in a tight loop, and a single failing event does not stop the others.
+- The card. Shows the account, status, last successful sync, "Syncing now…" while one runs, the last error if there is one, Disconnect, and Sync now. It refreshes itself (every 3 seconds while syncing, otherwise every 15) without a page reload.
+- Setting. CALENDAR_SYNC_DISABLED=true turns the background run and the automatic sends off on a server (it is always off in tests). Opening the calendar and the manual button still work.
+
+The calendar page stays live. The page asks GET /workspaces/:id/events/revision (one small aggregate query: how many events, and when the newest change happened) every 5 seconds while the tab is on screen, and straight away when you return to it. Only when the answer changes does it reload the events (not tasks or projects), so a background sync, another tab or another person's edit shows up within about 5 seconds without touching the page. Measured on a real Google account: an event made in Google appeared in the open calendar in about 6 seconds, and a deletion in about 8. The selected date, view and filters belong to the page and are never reset. After the page's own create, edit or delete it records the new revision itself, so it does not load twice. If the revision check fails the calendar still loads. An unchanged calendar costs about 18 tiny requests a minute while it is open.
+
+Sending AVEN events to Google (needs "Also send events made in AVEN" on). The setting is per connection and is kept when you reconnect. Turning it on asks first, and says how many existing events (non-repeating, from 30 days ago to 6 months ahead) will be added once. There is no separate queue: a change is "pending" while the links don't match it yet (a new event with no link, an edit newer than its link, or a deletion whose link remains), so the card can say "N changes waiting to be sent", a sync that works clears it, and one that fails leaves it for the next try (the scheduled run, at most about 5 minutes later). Events are saved in AVEN first and never lost to a Google failure.
+- *Created once.* The Google copy gets an id derived from the connection and the AVEN event (avn + 40 hex digits), so a retry after a lost answer finds that copy (Google answers 409 for a repeated id) instead of making a second one, and a copy found in the next read is paired with its AVEN event instead of being imported as a new one.
+- *Edits.* Sent with the stored etag; a Google edit made at the same time is reported as a conflict and the later edit wins.
+- *Deletions.* Deleting in AVEN keeps the link (without its event) until Google confirms; the Google event is identified only by that stored id, so an event AVEN never sent is never deleted, and an unsent event deleted before any sync makes no Google request. While the link remains the event is not re-imported.
+- *No loops.* A change that came from Google is stored with Google's etag and the AVEN time it was copied, so it is not sent back; AVEN's own change returns with the etag AVEN stored, so it is not treated as new.
+- *Limits.* A change that Google permanently refuses is retried at every scheduled run (about every 5 minutes) while it stays pending, and shows on the card. Repeating AVEN events are not sent.
+
+Google quota. Calendar API quota is per project and generous for this use (a quiet account costs one small request per sync: about 12 an hour from the schedule, plus about 360 an hour for each calendar page left open, since an open page syncs every 10 seconds; the full read every six hours pages 250 events per request). With many connected accounts, keep an eye on the Calendar API quota page in Google Cloud and raise DUE_AFTER_MS and OPEN_COOLDOWN_MS (in calendar-sync.service.ts) and the 10-second interval in connected-records.tsx if needed. Google push notifications (below) would replace the 10-second polling with an instant call-back.
+
+Google push notifications (not enabled). Google can call AVEN the moment an event changes (the events.watch API) instead of waiting for the next check. It needs a public HTTPS address for the API, so it is not switched on for localhost. To add it in production: register a channel per connection after it connects (address <API_PUBLIC_URL>/api/v1/integrations/calendar/google-notifications, a random channel id and secret token stored with the connection), accept the notification on a public endpoint that checks the channel id and token, and respond by calling CalendarSyncService.syncConnection(id), which already does an incremental read. Channels expire (at most about a week), so renew them from the existing runner, and stop the channel when a connection is disconnected. The one-minute check should stay as the backstop. None of this is built; the sync service is already shaped so it can be added without changing the integration.
+
+OAuth requirements. Scopes openid email https://www.googleapis.com/auth/calendar.events; the Google Calendar API enabled in the project; the redirect address <API_PUBLIC_URL>/api/v1/integrations/calendar/callback; GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and TOKEN_ENCRYPTION_KEY. Tokens are stored encrypted and never sent to the browser. On Google's screen the person must leave the calendar permission ticked; otherwise AVEN refuses the connection instead of saving a broken one.
+
+All of this is tested against a local stand-in for Google's calendar API (sync tokens, expiry, cancellations, failures, quota-style errors). No real Google account was used.
+
+Outlook Calendar: what is and isn't verified
+--------------------------------------------
+
+Needs an Azure app registration: redirect URI <API_PUBLIC_URL>/api/v1/integrations/calendar/callback, delegated permissions Calendars.ReadWrite, User.Read, offline_access, a client secret, then MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET and (for a single organisation) MICROSOFT_TENANT. Tested only against a fake Microsoft Graph (apps/api/test/outlook.test.mjs and the calendar integration suite): sign-in address, token exchange, permission check, refresh and reconnect, full text descriptions, cancellations, same-host paging, conditional edits, delete, and idempotent create through transactionId. Never run against a real Microsoft account. Known limits: no incremental (delta) reads, so each sync reads the whole window; repeating events arrive as separate occurrences.
+
+Real-account checks done in the audit (Google Calendar)
+-------------------------------------------------------
+
+One event titled "AVEN INTEGRATION TEST - DELETE ME" was created in AVEN, appeared in Google Calendar, was edited in AVEN (title, description, location, time, duration, all-day), edited in Google (appeared in AVEN's open calendar in about four seconds), then deleted in AVEN and disappeared from Google. No duplicates; no other event was touched. Turning on "Also send events made in AVEN" now offers "send only new events", so existing AVEN events can stay out of the connected calendar.
+
+
+B4. TESTING
+-----------
+
+1. The suites
+-------------
+
+| What | Command | Needs |
+|---|---|---|
+| API unit tests | npm test --workspace @aven/api | nothing |
+| Web logic tests | npm test --workspace @aven/web | nothing |
+| Web component tests (rendered React in jsdom, with axe accessibility rules) | npm run test:components --workspace @aven/web | nothing |
+| API integration tests (real app, real PostgreSQL, Clerk's token check replaced by a test header) | INTEGRATION_DATABASE_URL=postgresql://…/aven_integration npm run test:integration --workspace @aven/api | a throwaway, migrated database |
+| Browser tests (real Chrome against a fresh API and web server and a throwaway database) | npm run test:e2e --workspace @aven/web | Postgres running, Chrome installed |
+| Secret scan | node scripts/secret-scan.mjs history (and working) | full git history |
+| Lint, types, build | npm run lint, npm run typecheck --workspace @aven/api, npm run build | |
+
+Browser tests cover: shared document links and the public API behind them, the signed-out redirect, the landing page, the script policy, installability and offline, accessibility (axe, WCAG 2.2 A/AA incl. colour contrast, light and dark; keyboard focus visibility; reduced motion; 200 % text) and responsive layout at ten viewport sizes (1920×1080 down to 375×812: no sideways scroll, nothing pushed off-screen, touch targets ≥ 24 px). Component tests cover the shared dialog, form, notice, tab and empty-state pieces, the editor's slash menu, block browser and format bar, the theme and account-data settings cards, and a project dialog, including loading, error, disabled and keyboard behaviour. jsdom has no layout or painting, so contrast and responsive checks run only in the browser suite.
+
+2. Signed-in browser tests (real Clerk, development instance)
+-------------------------------------------------------------
+
+apps/web/e2e/tests/authenticated.spec.ts signs in through Clerk's supported testing mechanism (@clerk/testing: the helper asks Clerk's backend API for a one-time sign-in ticket for an existing user, so no password is typed or stored) and then:
+- checks signed-out pages and API data are closed, and that signing in and out works;
+- loads every main screen at 1440, 768 and 390 px wide and checks no sideways scroll and no WCAG 2.2 AA violations;
+- creates a project; downloads the data export and opens (and cancels) the account-deletion dialog; changes the theme.
+
+It refuses a production Clerk key. With the development instance's keys in the root .env (NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY), npm run test:e2e creates a throwaway Clerk test user (aven-e2e-…+clerk_test@example.com, no password) through Clerk's backend API before the run and deletes it afterwards, so the signed-in tests run without any manual set-up. To use an existing user instead, set E2E_CLERK_USER_EMAIL; to skip the signed-in tests, set E2E_NO_TEST_USER=1.
+
+Credentials never go in the repository: they are read from .env and passed in the environment only. These tests were first run in Phase 7 (the phase reports are in Git history).
+
+3. What only a person can check in Clerk
+----------------------------------------
+
+Clerk's own screens are third-party, and its testing support cannot drive them. Check by hand on the development instance (use name+clerk_test@example.com addresses: Clerk accepts the fixed code 424242 for them):
+
+- Registration, email verification, sign-in, sign-out, "forgot password", session expiry, multi-factor, passkeys.
+- In the Clerk dashboard: email verification required; password policy and compromised-password protection; MFA and passkeys offered or required; account lockout and bot protection; session lifetime and inactivity timeout; allowed redirect URLs and origins; a separate production instance from development.
+- After deleting a test account with alsoDeleteSignIn, that user no longer appears in Clerk.
+
+4. Known limits
+---------------
+
+The integration suite replaces Clerk's token check with a test header, so it proves AVEN's permission logic, not Clerk. Live-update fan-out is in memory (one API instance). Color-contrast, keyboard and responsive checks cover the public pages in this repository's own run; the signed-in screens are covered only by the Clerk-backed suite above.
+
+
+B5. PUBLIC WEBSITE
+------------------
+
+The marketing website and the signed-in app are one Next.js app (apps/web). The website is the route group app/(site)/; the app is everything under /workspace. Only /workspace requires sign-in (apps/web/proxy.ts).
+
+Pages
+-----
+
+| Route | Source | Notes |
+|---|---|---|
+| / | (site)/page.tsx | Hero, problem, every part (ecosystem), a day in AVEN., connected work (one request through Intake, a meeting, a decision and the radar), task board, AI (with approvals and source freshness), automations, trust, pricing teaser, call to action. JSON-LD SoftwareApplication. |
+| /product | (site)/product/page.tsx | How the parts connect, modules by group, platforms. |
+| /features/[slug] | (site)/features/[slug]/page.tsx | 21 pages generated from site-content.ts: the 13 tools plus 8 connected-work capabilities (Decisions & Commitments, Meetings to Action, Project Radar, Universal Capture, AI Actions & Approvals, Work Offline, Knowledge Confidence, Client & Partner Spaces). Unknown slugs are 404. |
+| /integrations | (site)/integrations/page.tsx | Only connections that exist in code. |
+| /pricing | (site)/pricing/page.tsx | Plan cards and comparison table from the API (see below). |
+| /enterprise, /about | | No certifications, customers or history are claimed. |
+| /contact | (site)/contact/ | Form posts to the API's POST /api/v1/contact. ?topic=enterprise preselects a topic. |
+| /faq | (site)/faq/page.tsx | JSON-LD FAQPage. Questions live in site-content.ts. |
+| /help, /help/[slug] | (site)/help/ | 8 articles in help-content.ts, searchable in the browser. |
+| /legal/privacy, /legal/terms | (site)/legal/ | Describe what the code does. Need legal review before launch (no entity name or governing law). |
+| /sitemap.xml, /robots.txt | app/sitemap.ts, app/robots.ts | Website pages only; /workspace, /invite, /shared, /api are disallowed and marked noindex. |
+
+The iPhone and iPad app loads the site's bare address; it adds AVEN-iOS to its user agent (apps/mobile/capacitor.config.ts) and proxy.ts sends it to /workspace. Rebuild the iOS app (npx cap sync ios) for this to take effect.
+
+Content rules
+-------------
+
+- site-content.ts is the single source for feature, integration and FAQ claims. Every statement there was checked against the code; change it when the product changes.
+- Prices are never written into the website. plans.ts reads the API's public GET /api/v1/plans (the same catalogue, including BILLING_PLAN_OVERRIDES, that billing uses). If the API cannot be reached, the pages say so instead of showing a price.
+- The website is English only for now (tests/hardcoded-text.test.mjs skips (site)/).
+
+Design: "the full stop"
+-----------------------
+
+Styles: (site)/site.css (base, scoped under .site) and (site)/site-experience.css (the redesign, layered on top). Light only.
+
+- Motif: the bronze full stop from the wordmark marks headings ("organised."), kickers, active states and connections.
+- Palette: ivory #F8F6F1, sand #E9E3D9, taupe #D2C7B9, bronze #A48766 (accent only; #7D6449 for small text on ivory, umber #6B5746 on sand), charcoal #2B2A27, ink #111111, night #121110 for dark sections, and terracotta #C2643E used only for "something is happening now" (live dots, the assistant).
+- Type: Playfair Display for editorial headlines (.site-display-xl, .site-statement with an italic accent word), Inter for everything else.
+- Section blends: night and sand sections fade into their neighbours with an eased oklab ramp (with a little umber in the middle of night ramps), so there is never a hard edge. The neighbour colour comes from :has() rules.
+- Motion system: durations 180, 360 and 720 ms; easing cubic-bezier(.16, 1, .3, 1); only transforms and opacity. Scroll reveals use CSS scroll-driven animations ([data-reveal]), so content is never hidden when unsupported, and with prefers-reduced-motion nothing moves.
+
+Interactive experiences (`(site)/demos/`)
+-----------------------------------------
+
+All demo content is invented; each demo says on screen that nothing is saved, and only shows behaviour AVEN. really has.
+
+| Demo | Where | What it shows |
+|---|---|---|
+| hero-stage.tsx | Home hero | A real screenshot in perspective with live cards at three depths (pointer parallax on fine pointers). Confirming the assistant's proposal adds the task to the task card, calendar card and project progress. |
+| chaos.tsx | Home | Scattered app "chips" fall into one ordered column when scrolled into view. |
+| ecosystem.tsx | Home, Product, every feature page | The 13 tools on the outer ring and the 8 connected-work capabilities on an inner ring (set between them so labels never collide); on phones the parts become a three-column grid of the same buttons; choosing one lights its real connections (related in site-content.ts). All panels share one grid cell, so the page never jumps. |
+| day-story.tsx | Home, Product | Sticky scroll story through a day with the real screenshots; inline screenshots on phones. |
+| task-board.tsx | Home, Tasks | Move cards (View Transitions where supported); progress follows. |
+| ai-demo.tsx | Home, Intelligence | Scripted answers with sources, and a proposal that waits for Confirm. No AI is called. |
+| automation-flow.tsx | Home, Automations | Triggers, a condition and steps light up in turn; "A run that fails" shows a real runner error and the steps that did not run. |
+| feature-demos.tsx | One per feature page | Projects timeline with dependencies, Calendar move and undo, Documents slash menu with a teammate, Databases four views, Whiteboard drag, Knowledge ranked by meaning, Files read locally and never uploaded, Messages channel, Analytics chart, Workspaces role switcher (matches the API's checks). |
+| capability-demos.tsx | The 8 connected-work feature pages, and the homepage | Decision with linked work, history and change-impact review; meeting prepare → notes → review proposals; radar warnings with facts, estimate, rule and snooze; capture with the same reasoned classification rules as the API, duplicates and routing; AI approval with edit, refusal when the task changed first, and undo; offline queue, reconnect and a clash to settle; knowledge freshness, conflicting figures and "still current"; client space team view vs client view, requests and removal; homepage WorkTrail. Controls sit above content that changes size, so nothing moves under the pointer. |
+| seat-calculator.tsx | Pricing | Business price × seats, from the API catalogue. |
+
+The Product menu (site-header.tsx) is a night panel with a live preview of the part you point at or tab to.
+
+Screenshots and social card
+---------------------------
+
+Product images are real screenshots of the app, never mock-ups:
+
+    npm run capture:site --workspace @aven/web
+
+This runs e2e/tests/site-shots.spec.ts against a throwaway database and Clerk test user, fills a demo workspace through the API and writes public/site/shots/*.jpg. If port 3100 is taken, set E2E_WEB_PORT=3200. node apps/web/e2e/make-og.mjs renders the 1200 × 630 social card public/site/og.png.
+
+Settings
+--------
+
+| Variable | Purpose |
+|---|---|
+| NEXT_PUBLIC_SITE_URL | The website's public address (canonical links, sitemap, social cards). |
+| CONTACT_INBOX (API) | Where contact-form enquiries are emailed, through the existing Resend set-up. Without it the form answers that it is not set up. |
+
+Tests
+-----
+
+e2e/tests/website.spec.ts: every page at 1440 and 390 px (one h1, title, description, canonical link, no WCAG 2.2 AA violations, no sideways scroll), every internal link, the menus by keyboard and on a phone, sign-in entry points, the iOS redirect, pricing against the API, the contact form, Help search, robots and sitemap. API: test/contact.test.mjs, test/integration/website-public.test.mjs.
+
+
+B6. DESIGN SYSTEM
+-----------------
+
+AVEN uses a premium editorial interface: warm ivory backgrounds, white paper-like surfaces, charcoal text, quiet bronze accents, elegant serif headings, and readable sans-serif controls. The supplied dashboard, document, database, calendar, project, and Intelligence concepts share this visual language. Build from that shared language without copying screenshot artifacts or fictional production data.
+
+Visual principles
+-----------------
+
+- Keep the canvas warm and the working surfaces light.
+- Use charcoal for primary actions and navigation emphasis; reserve bronze for brand details and selected emphasis.
+- Use green, amber, red, and blue as semantic status colours, paired with labels or icons.
+- Set page titles in an editorial serif and dense controls in a clear sans-serif.
+- Use spacious layouts, subtle borders, and restrained shadows instead of stacked decoration.
+- Use mountain-haze artwork as a quiet contextual accent on overview pages, not as a background behind dense data.
+- Keep the persistent navigation clear and let each module provide its own contextual navigation.
+- Label sample content as preview data and replace it with persisted records in functional views.
+
+Colour tokens
+-------------
+
+| Token | Value | Use |
+| --- | --- | --- |
+| Ivory | #F8F6F1 | Application canvas |
+| Paper | #FFFFFF | Cards and work surfaces |
+| Sand | #E9E3D9 | Selected navigation and subtle grouping |
+| Taupe | #D2C7B9 | Soft borders and neutral emphasis |
+| Bronze | #A48766 | AVEN wordmark accent and warm highlights |
+| Umber | #6B5746 | Secondary warm emphasis |
+| Charcoal | #2B2A27 | Primary text and primary controls |
+| Ink | #111111 | Strong text and display headings |
+| Muted text | #77766E | Supporting copy and metadata |
+| Border | #DCD9D0 | Dividers and outlines |
+| Success | #34765A | Positive task and project status |
+| Warning | #C18A42 | At-risk and approaching deadlines |
+| Error | #B95353 | Errors and blocked status |
+| Information | #567BA8 | Informational status |
+
+Use CSS custom properties for these values. Do not introduce one-off colours when a semantic token fits.
+
+Typography
+----------
+
+- Display and page headings: Playfair Display, with Georgia as a local fallback.
+- Interface and body: Inter, with system sans-serif fallbacks.
+- Use serif type selectively for page titles, editorial panels, and prominent briefing headings.
+- Use sans-serif type for navigation, forms, tables, buttons, and dense content.
+- Keep control text readable at 14–16px, metadata at 11–12px, and use uppercase letter-spaced labels sparingly.
+
+Geometry and layout
+-------------------
+
+- Base spacing unit: 4px. Prefer 8, 12, 16, 24, and 32px increments.
+- Expanded sidebar: about 252px; collapsed sidebar: about 68px.
+- Top navigation: about 60px.
+- Standard cards: 12px radius; large panels: 18px radius.
+- Standard controls: 38–42px high with visible focus states.
+- Use soft, low-contrast outlines and shallow shadows for floating surfaces only.
+
+Shared patterns
+---------------
+
+- Primary action: charcoal fill, white label, compact rounded corners.
+- Selected navigation: warm sand fill with charcoal text.
+- Status: semantic tint, concise label, and optional icon.
+- AI panel: bronze spark detail, restrained copy, clearly described actions, and visible context.
+- Dashboard: answer what needs attention today, then provide quick access to projects and recent work.
+- Empty state: explain what belongs in the area and give one clear next action.
+
+Themes
+------
+
+Light mode is the default. Define semantic tokens so a future dark theme can change surface and text values without changing component structure. Dark mode is built: Settings → Appearance offers light (default), dark, or matching the device, and the choice applies before the first paint.
+
+Current implementation
+----------------------
+
+The static dashboard is a visual prototype. It uses sample figures and names for layout exploration; those values are not live workspace data. Its palette and typography now follow these tokens; the framework migration will replace the static prototype with reusable application components.
+
+Reference images
+----------------
+
+The UI reference screens are not in the repository. They live in /Users/Business/Desktop/AVEN. UI/ (20 images: Analytics, Automations, Calendar, Documents, Intelligence, Knowledge, My Tasks, People, Project Templates, Task Board (two), Task Labels, Inbox, Whiteboards, Workspace Dashboard, Database, Projects, Files, Messaging, Activity). There is no reference for Settings or the account-data screens, so those follow the existing settings cards and the tokens above.
+
+
+B7. DOCUMENT EXPORT
+-------------------
+
+GET /workspaces/:workspaceId/documents/:documentId/export?format=pdf|docx gives a signed-in member a file made from the saved document (the web app saves, and waits for live text to be sent, before it asks). A shared link with downloads allowed has the same thing at GET /shared/documents/:token/export?format=…; what a link reader gets is the same restricted view they see on the page.
+
+Code: apps/api/src/export/. One model, two writers:
+
+- document-model.ts turns saved blocks into export nodes through a registry (exporters), one entry per block type. A block type nobody registered still shows its text, or says it is there. Containers (toggle, tabs, meeting notes) export their content in order.
+- docx.ts writes real Office Open XML with the docx library (heading styles, numbering, tables, images, hyperlinks, a page-number footer); everything stays editable.
+- pdf.ts draws an A4 PDF with pdfkit and embedded fonts (Inter, Playfair Display, JetBrains Mono, OFL-licensed, in apps/api/assets/fonts).
+
+How each block is exported, and the limits:
+
+| Block | PDF and Word |
+| --- | --- |
+| Text, headings, lists (nested), to-dos, quotes, callouts, dividers, code, tables, images with captions, links | As themselves. Bold, italic, underline, strike, inline code and text colours are kept; highlights are kept in Word only. |
+| Equation | The LaTeX source, centred. It is not typeset. |
+| Mermaid | The diagram source in a labelled code block. It is not drawn as a picture. |
+| Toggle, tabs, meeting notes, synced block | Opened out: summary, then content; each tab with its name; meeting title, date and attendees, then notes. |
+| Database | A table of up to 200 records. Chart views (bar, donut, line, number, dashboard) become the counts behind the chart. |
+| File, video, audio, linked page | A line naming it (or that it is not available to this reader). Files are not embedded. |
+| Table of contents | Built from the headings. |
+| Buttons, breadcrumbs | Left out: they are controls, not content. |
+
+The PDF fonts cover Latin text (including accents). Characters outside them, such as Chinese, Japanese, Arabic or emoji, print as "?" in the PDF; the Word file keeps them. Images are limited to 12 MB each and 40 per document; a damaged image becomes a note. Exports are built in memory, three at a time per API process, with a per-address rate limit.
+
+
+B8. OFFLINE AND SYNC
+--------------------
+
+What AVEN. does without a connection. The in-app page Offline and sync (/workspace/offline) shows the same thing per device, plus what is waiting to be sent.
+
+| Area | Offline | How it is kept and sent |
+| --- | --- | --- |
+| Tasks (edit an open task) | Kept | app/workspace/task-offline.ts + task-sync.tsx: each edit stores the fields and their values at edit time (base). On reconnect the server's 409 with current lets clean fields apply and clashing ones become a choice for the person. Re-sending an edit already applied is a no-op. |
+| Documents (edit an open document) | Kept | Draft in local storage (offline-draft.ts), saved with baseUpdatedAt when back online. |
+| Documents (create new) | Kept | local-documents.ts keeps it under a local-… id. Its first save sends clientRef = that id; the API returns the same document for a repeated create by the same person (unique workspaceId, createdById, clientRef), so a lost reply never makes a copy. It is sent when the document is opened again. |
+| Intake (quick capture) | Kept | capture-offline.ts + capture-sync.tsx: queued with the idempotency key made when Capture was pressed; sent on reconnect and every 15 s; the API returns the existing capture for a repeated key. |
+| Everything else | Online only | Projects, calendar, messages, files, decisions, meetings, approvals, automations, AI, settings. |
+
+Not done, on purpose:
+
+- No offline reading. The service worker (public/sw.js) stores only offline.html; it never caches workspace pages or API responses, so nothing stays on a shared device after sign-out.
+- Queued items live in localStorage, keyed by user and workspace, and are removed once the server accepts them. A capture the server refuses (for example after access was removed) is dropped.
+
+
+B9. PRIVACY DECISIONS
+---------------------
+
+This is a technical note, not legal advice. Items under "Decisions" need legal or management approval before they are changed in code or written in a privacy notice.
+
+What is built
+-------------
+
+- Data export (GET /api/v1/session/export, Settings → Your data): a JSON copy of the person's profile, workspaces and roles, and what they created or are assigned in workspaces they still belong to (tasks, documents, Knowledge items, comments, messages, AI conversations, file names, pins, calendar connections). Excludes other people's content, tasks of team-only projects they are outside of, passwords (held by Clerk) and tokens. It is generated on request and sent straight to the person (Cache-Control: no-store), so there is no stored export file or download link to expire. Each request is logged (who and when, never the content) and counted.
+- Account deletion (POST /api/v1/session/delete-account, Settings → Your data): needs the email typed back; unlinks the sign-in at once; removes memberships, devices, calendar connections, AI conversations, pins; strips the account row of everything identifying; deletes workspaces owned alone; keeps work in shared workspaces as "Deleted user"; refuses while the person owns a workspace with other members or a paid plan. Optionally deletes the Clerk account too.
+- Logs and error reports are scrubbed of tokens, keys, emails and share/invitation secrets. Access to workspace data is checked on the server on every request and again while a live stream is open.
+
+Decisions needed
+----------------
+
+1. Retention periods for: AI conversations; audit-log entries; activity; files in the recycle bin; deleted-account tombstones (the stripped account row is kept so authorship can show "Deleted user"); application logs; backups. AVEN. has no automatic expiry for the first five (they last until a person, workspace or file is deleted); log retention is whatever your log host does; scripts/backup.sh keeps backups for 14 days (KEEP_DAYS).
+2. Backups and deletion: deleted data remains in backups until they expire. Decide whether that is acceptable and how it is described.
+3. Cross-border disclosure: Clerk (sign-in), Stripe (payments), the AI provider (conversation content and workspace excerpts sent for answers), the email provider, the embeddings provider (document, Knowledge and task text), Tavily (search queries), the error tracker (scrubbed errors) and the object store may process data outside Australia. Decide which are acceptable, region choices (e.g. S3 in ap-southeast-2, a Sydney database), and what the privacy notice says. S3_REGION defaults to us-east-1 when unset: set it.
+4. Privacy notice, collection notice and consent wording (including AI processing and optional email/push notifications), and where they are shown at sign-up.
+5. Breach response: who decides, who is told, within what time (the Notifiable Data Breaches scheme applies to eligible breaches), and the template. The metrics and alerts in Part B2 (Part B2) help detect; they do not replace a process.
+6. Other people's data in an export or deletion: messages a person wrote in a conversation with others are included in their export and kept (as "Deleted user") after deletion. Confirm that is the intended policy.
+7. Account deletion and paid plans: the owner of a workspace with a paid plan must cancel or hand it over first. Decide whether AVEN. should do any of that automatically.
+8. Children and age limits, if relevant to the intended users.
+
+Free-tier AI provider (Google AI Studio): conversation text and workspace excerpts the assistant uses are sent to Google. Google's terms for the unpaid Gemini API tier have said that content on that tier may be used to improve Google's products, and that a paid tier does not. Check the current terms before using real customer data, and use the paid tier (or another provider with AI_PROVIDER) for production data. The assistant sends the conversation and the tool results it asked for; this pass did not audit exactly which workspace fields those results can contain.
+
+
+B10. MOBILE ARCHITECTURE
+------------------------
+
+Decision
+--------
+One universal iOS app (TARGETED_DEVICE_FAMILY = 1,2, iOS 15+) built with Capacitor 8. The shell loads the deployed AVEN web app of one environment (server.url); a custom Swift plugin, AvenNative, adds device features. Chosen over React Native/Expo/SwiftUI because the whole product (documents, whiteboards, database views, Clerk sign-in) already exists in the Next.js app, and rewriting it natively would fork the product. It is not a plain browser view: the app has its own icon, launch screen, tab bar, native lock, push, share sheet, scanner, deep links and an offline page.
+
+Layers
+------
+- apps/mobile – Capacitor project, ios/App Xcode project, scripts/build-ios.mjs, capacitor.config.ts (resolveServer).
+- Native Swift (ios/App/App): AvenBridgeViewController, AvenNativePlugin, AppLock, Keychain, AvenNotificationCenter, AppDelegate, SceneDelegate.
+- Web (apps/web/app/mobile): native.ts (plugin bridge, deviceClass, routeForLink), mobile-tab-bar.tsx, native-events.tsx; workspace/settings/device-card.tsx; CSS in globals.css.
+- API (apps/api/src/push): NativePushDevice registry, ApnsClient, device endpoints.
+
+Environments
+------------
+AVEN_ENV = development (default; http://localhost:3000 or AVEN_APP_URL), staging, production. Staging/production require an https URL (AVEN_APP_URL, AVEN_STAGING_URL/AVEN_PRODUCTION_URL) that is not local or private. Bundle ids: app.aven.mobile.dev, .staging, app.aven.mobile. Development builds point at your dev server; release builds never use localhost.
+
+Authentication
+--------------
+Clerk runs inside the web view as on the website; its session lives in the web view's cookies/storage. No Clerk secret key is in the app. The native Keychain only stores native flags (app lock). Face ID / Touch ID is an extra local lock and never replaces Clerk. Sign-out wipes the Keychain and web data and unregisters the push token.
+
+Deep links
+----------
+aven://<route> (and the app's own origin) are allow-listed to fixed /workspace/... routes (optionally with a UUID); anything else is ignored. Clerk and the API still enforce access. Universal links are plumbing only: they need a domain and an apple-app-site-association file (not done).
+
+Push
+----
+iOS registers for APNs; the token is stored per user (max 10 devices, environment-aware). The API signs an ES256 token with the .p8 key and sends over HTTP/2; dead tokens are removed. Sign-out unregisters through a public, rate-limited endpoint where the token is the proof.
+
+Layout
+------
+Phones (≤820px or Capacitor): bottom tab bar (Home, Inbox, My Tasks, Calendar, More), safe-area padding. iPad: persistent sidebar, no tab bar.
+
+
+B11. MOBILE TESTING
+-------------------
+
+Executed
+--------
+- Unsigned simulator build and launch on iPhone 17 Pro: the app loads the dev web server and shows the Clerk sign-in inside the native shell.
+- apps/mobile: npm test (config tests, 3 pass). Note: these predate AVEN_ENV; they do not yet cover the new resolveServer rules.
+- API: apps/api/test/apns.test.mjs (5 pass: JWT signature, send, dead tokens, timeout, trimming); integration push-native.test.mjs (3 pass: register/limit/auth, move/unregister, delivery to an HTTP/2 stub of Apple and dead-token removal) and auth-coverage against a fresh migrated database. APNs is stubbed locally; real Apple delivery is untested.
+- Migration 20261208090000_native_push_devices applies to a fresh database with no drift on its table.
+- Web: tsc clean; vitest 37 pass (existing tests; no new tests yet for tab bar, device card, routeForLink).
+
+Not executed
+------------
+iPhone 17e / 17 Pro Max, iPad Air / Pro, landscape; signed-in screens (no Clerk test user); Face ID, document scanning, camera, real push and haptics (need a device and credentials); Release/staging/production builds; accessibility audit with VoiceOver; performance profiling.
+
+Added later
+-----------
+- Web tests/native-links.test.mjs (3 pass: deep-link allow-list and refusals, device class) and mobile config tests for the environment rules (4 pass in total).
+- A production-configuration Release build (AVEN_PRODUCTION_URL=https://app.aven.example) compiled for the simulator (BUILD SUCCEEDED) and was installed and launched (no crash reported by simctl launch) on the iPad Air 11-inch and iPhone 17e simulators. No screenshots were taken, so the layout and the offline page on those devices are not verified.
+- iPhone 17e (small), portrait, screenshot taken: the production-config build cannot reach its placeholder address and shows the branded offline page (logo, message, Try again button) correctly within the safe areas. This verifies the offline fallback and launch on a small iPhone, not the signed-in app. The iPad Air screenshot was not obtained (access not granted), so iPad layout remains unverified.
+- iPad Air 11-inch, portrait, screenshot taken (via Simulator window capture): the same production-config build shows the branded offline page centred and legible. Again this verifies launch and the offline fallback only; the signed-in iPad layout (persistent sidebar) is not verified.
+
+Full verification run (this machine)
+------------------------------------
+API unit 290/290; API integration 201/201 on a freshly migrated database; web unit 190/190; web components 37/37; mobile 4/4; web tsc clean and eslint clean; web production build succeeded; npm audit --omit=dev 0 vulnerabilities; secret scan (history and working tree) no findings after allow-listing the PEM header text in api-environment.ts. API has no eslint config, so it was not linted.
+iPhone 17e landscape: the offline page rotates and stays intact (offline page only). Still unverified: signed-in UI on any device, iPhone 17 Pro Max, iPad Pro 13, iPad landscape and split view, VoiceOver, performance, and every real-device feature.
+- Development build on iPhone 17e (portrait) against the local web server: the real Clerk sign-in page loads in the native shell. First look showed the AVEN. wordmark overlapping the clock (no top safe-area padding on .auth-page); fixed in globals.css and re-checked in the simulator, and the wordmark now sits clear of the status bar. The small "◂ Safari" at the top is iOS's return-to-previous-app indicator from the simulator launch, and the round "N" is Next.js's dev-mode badge; neither is in the app.
+- Signed in on iPhone 17e (a real Clerk account supplied by the user, development build, local API and database): Home, My Tasks and Settings load with real data and the bottom tab bar appears with the current tab highlighted. Three defects were found by looking and fixed: (1) a crash in NativeEvents cleanup (listener.then is not a function: the bridge returns a handle, not a promise); (2) the top bar overlapped the status bar (its minimum height did not include the safe-area inset); (3) the page could scroll sideways and clipped the left edge (overflow-x: clip on phones). Re-checked on this one device only. The first "could not load your workspace" screen was because the API was not running and the dev database was missing two new migrations; both are environment setup, not app bugs. In dev builds the Next.js "N" badge covers the tab bar's "More" label.
+- iPad Air 11-inch, signed in, landscape (development build): the persistent sidebar, top bar with search, and no tab bar render as designed; Home, Calendar and Knowledge load with real data. Found and fixed: the sidebar wordmark overlapped the status bar (safe-area padding), and two- and three-field form rows (Calendar "Starts/Ends", Knowledge "Source URL/Tags" and the project/document/task selects) overflowed or clipped their values (grid columns now shrink and wrap). After the change the Knowledge form was re-checked in a rotated, partly cropped simulator screenshot and looked right; the Calendar event form was not re-checked, and other forms with the same grid pattern were not audited. aven://knowledge opened the Knowledge screen after iOS's "Open in AVEN." prompt (deep link verified on this device). Portrait, Split View and iPad Pro 13 are untested.
+- Optimisation pass: the top bar overlapped the status bar on iPhone 17e (a later redesign.css rule fixed its height and overrode the earlier safe-area rule); a final rule now adds the safe-area inset to the bar's padding and height. Re-checked on iPhone 17e (cold launch) and the iPad Air (landscape). Inbox opened through an aven://inbox deep link on the iPhone. The "/" menu's highlighted row now runs edge to edge (iPad). Not covered: iPhone 17 Pro Max and iPad Pro 13 were booted and the app installed, but they are signed out (Clerk emails a code per device), so no signed-in screens were audited there; portrait iPad, Split View, and screens other than Home, Inbox, My Tasks, Settings, Calendar, Knowledge and Documents were not audited.
+
+
+B12. MOBILE RELEASE AND IOS/IPADOS SETUP
+----------------------------------------
+
+
+[Mobile Release]
+
+Nothing here has been run; it is the checklist.
+1. Set production AVEN_PRODUCTION_URL (https) and run build:ios:production once to confirm it compiles.
+2. In Xcode: set the team, bundle id app.aven.mobile, entitlement aps-environment=production, version and build number.
+3. Add Associated Domains (applinks:<domain>) and host apple-app-site-association if universal links are wanted.
+4. Configure API APNS_* and deploy the migration (prisma migrate deploy).
+5. Archive, validate and upload via Xcode Organizer / TestFlight. App Store submission needs privacy answers (Face ID, camera, push) and review notes with a test account.
+Never put Clerk secret keys or the .p8 key in the app.
+
+
+[Ios Setup]
+
+Requirements: macOS, Xcode with an iOS platform, Node 20+, CocoaPods not needed (Swift Package Manager via Capacitor).
+
+    npm install
+    npm run build:ios --prefix apps/mobile          # unsigned simulator build, development env
+    open apps/mobile/ios/App/App.xcodeproj
+In Xcode choose the App scheme and an iPhone simulator, then Run. The development build loads http://localhost:3000 (run the web app with npm run dev); for another host set AVEN_APP_URL.
+
+Staging / production simulator builds:
+    AVEN_STAGING_URL=https://staging.example.com npm run build:ios:staging --prefix apps/mobile
+    AVEN_PRODUCTION_URL=https://app.example.com npm run build:ios:production --prefix apps/mobile
+Re-sync after changing environment: npm run sync[:staging|:production] --prefix apps/mobile.
+
+Device builds (you must provide)
+--------------------------------
+- An Apple Developer team: set DEVELOPMENT_TEAM, build with SIGN=1. No certificates are included.
+- Push: enable Push Notifications, create an APNs .p8 key, set APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY (and APNS_BUNDLE_ID) on the API. The entitlement is aps-environment=development; change to production for release.
+- Clerk: add the app's origin to your Clerk instance. Google/Apple OAuth inside a web view is blocked by Google; use email sign-in or add a native OAuth flow.
+
+
+[Ipados Setup]
+
+The same app runs on iPad (universal target). Open the project as in Part B12 and pick an iPad simulator (Air 11", Pro 13").
+
+- Wide windows show the persistent sidebar and hide the iPhone tab bar; narrow windows (Split View / Slide Over, ≤820px) fall back to the drawer and tab bar.
+- External keyboard: the web app's shortcuts work; UIApplicationSupportsIndirectInputEvents is set.
+- Share sheet anchors to a popover on iPad.
+- Not yet implemented: multi-column split panels beyond the sidebar, multiple scenes/windows, Stage Manager specific behaviour, drag and drop between apps.

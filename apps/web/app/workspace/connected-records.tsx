@@ -153,7 +153,7 @@ export function CalendarWorkspace() {
   const reload = useCallback(async () => {
     knownRevision.current = await fetchRevision().catch(() => null); // the live check is a bonus: if it fails, the calendar still loads
     const [taskRows, eventRows, projectRows] = await Promise.all([
-      request(`/workspaces/${workspace.id}/tasks`),
+      request(`/workspaces/${workspace.id}/tasks?open=true&view=summary`), // the calendar shows open deadlines only
       request(`/workspaces/${workspace.id}/events`),
       request(`/workspaces/${workspace.id}/projects`),
     ]) as [Task[], CalendarEvent[], Project[]];

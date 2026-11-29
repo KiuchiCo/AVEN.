@@ -67,8 +67,8 @@ export function ProjectProvider({ projectId, children, fallback }: { projectId: 
   const clear = useCallback(() => { setError(''); setNotice(''); }, []);
 
   const reloadTasks = useCallback(async () => {
-    const [taskRows, labelRows] = await Promise.all([request<Task[]>('/tasks'), request<LabelUsage[]>('/tasks/labels')]);
-    setTasks(taskRows.filter((task) => task.project?.id === projectId)); setLabels(labelRows);
+    const [taskRows, labelRows] = await Promise.all([request<Task[]>(`/tasks?projectId=${projectId}`), request<LabelUsage[]>('/tasks/labels')]); // the server sends this project's tasks, not the workspace's
+    setTasks(taskRows); setLabels(labelRows);
   }, [projectId, request]);
   const reloadMilestones = useCallback(async () => setMilestones(await request<Milestone[]>(`/projects/${projectId}/milestones`)), [projectId, request]);
   const reloadTeam = useCallback(async () => setTeam(await request<TeamMember[]>(`/projects/${projectId}/team`)), [projectId, request]);

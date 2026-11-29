@@ -3,12 +3,13 @@ import { accessibilityProblems, sidewaysOverflow } from '../helpers';
 
 /** The public website: every page, its links, menus, forms and search-engine files. Signed out throughout. */
 const pages = ['/', '/product', '/features/tasks', '/features/projects', '/features/calendar', '/features/documents', '/features/databases', '/features/whiteboards', '/features/knowledge', '/features/files', '/features/intelligence',
-  '/features/messages', '/features/automations', '/features/analytics', '/features/workspaces', '/integrations', '/pricing', '/enterprise', '/about', '/contact', '/faq', '/help', '/help/getting-started', '/legal/privacy', '/legal/terms'];
+  '/features/messages', '/features/automations', '/features/analytics', '/features/workspaces',
+  '/features/decisions', '/features/meetings', '/features/project-radar', '/features/capture', '/features/ai-approvals', '/features/offline', '/features/knowledge-confidence', '/features/client-spaces', '/integrations', '/pricing', '/enterprise', '/about', '/contact', '/faq', '/help', '/help/getting-started', '/help/topics/plans-billing', '/help/plans-and-billing', '/help/permission-model', '/help/what-ai-can-access', '/legal/privacy', '/legal/terms'];
 
 test.describe('every website page', () => {
   for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     test(`loads with one heading, a title and description, no WCAG 2.2 AA violations and no sideways scroll at ${width} px`, async ({ page }) => {
-      test.setTimeout(240_000);
+      test.setTimeout(420_000); // 33 pages, each checked for accessibility
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: 'reduce' }); // contrast is checked on content at rest, not halfway through a scroll reveal
       const errors: string[] = []; page.on('pageerror', (error) => errors.push(error.message));
@@ -27,7 +28,7 @@ test.describe('every website page', () => {
   }
 
   test('every link on the website leads somewhere that exists', async ({ page, request }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000);
     const seen = new Set<string>();
     for (const path of pages) {
       await page.goto(path);
@@ -112,13 +113,53 @@ test.describe('website content and forms', () => {
     await expect(page.getByText('your message has been sent')).toHaveCount(0);
   });
 
-  test('the Help Centre search filters articles and says when nothing matches', async ({ page }) => {
+  test('the Help Centre answers natural questions, ranks results and says when nothing matches', async ({ page }) => {
     await page.goto('/help');
-    await page.getByRole('searchbox').fill('calendar outlook');
-    await expect(page.locator('#help-results').getByRole('link')).toHaveCount(1);
-    await expect(page.locator('#help-results').getByRole('link')).toContainText('Calendar');
-    await page.getByRole('searchbox').fill('zebra crossing');
+    const box = page.getByRole('searchbox');
+    // Typing before hydration is lost, so keep asking until results appear.
+    await expect(async () => {
+      await box.fill('How do I connect Google Calendar?');
+      await expect(page.locator('#help-results li').first()).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(page.locator('#help-results li').first()).toContainText('Connect Google Calendar or Outlook');
+    await expect(page.locator('#help-results mark').first()).toBeVisible();
+    await box.fill('zebra crossing');
     await expect(page.getByText(/No articles match/)).toBeVisible();
+    await expect(page.locator('.hc-empty').getByRole('link', { name: 'Troubleshooting' })).toHaveAttribute('href', '/help/topics/troubleshooting');
+    await box.fill('');
+    await page.getByRole('button', { name: 'How do I cancel?' }).click();
+    await expect(page.locator('#help-results li').first()).toContainText('Upgrade, downgrade or cancel');
+  });
+
+  test('help topics, article contents, related articles and feedback work', async ({ page }) => {
+    await page.goto('/help');
+    await page.getByRole('link', { name: /^Troubleshooting/ }).first().click();
+    await expect(page).toHaveURL(/\/help\/topics\/troubleshooting$/);
+    await page.getByRole('link', { name: /A workspace, project, task or document is missing/ }).click();
+    await expect(page).toHaveURL(/\/help\/missing-workspace-or-content$/);
+    await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'What can be recovered' }).click();
+    await expect(page).toHaveURL(/#what-can-be-recovered$/);
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Troubleshooting' })).toHaveAttribute('href', '/help/topics/troubleshooting');
+    await expect(async () => {
+      await page.getByRole('button', { name: 'No', exact: true }).click({ timeout: 1000 });
+      await expect(page.getByRole('link', { name: 'Tell us what was missing' })).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+    expect(await accessibilityProblems(page)).toEqual([]);
+  });
+
+  test('the FAQ filters and highlights questions and links to the full guides', async ({ page }) => {
+    await page.goto('/faq');
+    await expect(async () => {
+      await page.getByRole('searchbox').fill('cancel');
+      await expect(page.getByText(/questions? match/)).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(page.locator('.hc-faq mark').first()).toBeVisible();
+    await expect(page.getByText('How do I cancel?')).toBeVisible();
+    await expect(page.getByText('What is AVEN.?')).toHaveCount(0);
+    await page.getByRole('searchbox').fill('');
+    await page.getByText('How do I invite someone?').click();
+    await expect(page.locator('details[open]').getByRole('link', { name: 'Invite, manage and remove members' })).toHaveAttribute('href', '/help/workspaces-and-members');
+    expect(await accessibilityProblems(page)).toEqual([]);
   });
 
   test('search engines see the website and not the app', async ({ request }) => {
@@ -193,8 +234,11 @@ test.describe('the interactive demos (nothing is saved)', () => {
     const { plans } = await (await request.get(`http://127.0.0.1:${process.env.E2E_API_PORT ?? '4100'}/api/v1/plans`)).json();
     const business = plans.find((plan: { key: string }) => plan.key === 'BUSINESS');
     await page.goto('/pricing');
-    await page.getByLabel(/Business for/).fill('3');
-    await expect(page.locator('output')).toContainText(`A$${((business.priceCents * 3) / 100).toFixed(2)}`);
+    // Typing before React hydrates is overwritten by its first render, so keep setting it until the total follows.
+    await expect(async () => {
+      await page.getByLabel(/Business for/).fill('3');
+      await expect(page.locator('output')).toContainText(`A$${((business.priceCents * 3) / 100).toFixed(2)}`, { timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
   });
 
   test('with reduced motion every page is fully visible', async ({ browser }) => {
@@ -234,5 +278,42 @@ test.describe('feature page demos', () => {
     const notes = await page.locator('.site-wb-note').evaluateAll((nodes) => nodes.slice(-3).map((node) => [getComputedStyle(node).backgroundColor, (node as HTMLElement).style.left, (node as HTMLElement).style.top].join()));
     expect(new Set(notes.map((note) => note.split('),')[0])).size).toBe(3);
     expect(new Set(notes).size).toBe(3);
+  });
+});
+
+test.describe('connected-work pages', () => {
+  test('each new capability is in the Product menu and its demo responds without saving anything', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Product' }).click();
+    for (const name of ['Decisions & Commitments', 'Meetings to Action', 'Project Radar', 'Universal Capture', 'AI Actions & Approvals', 'Work Offline', 'Knowledge Confidence', 'Client & Partner Spaces']) await expect(page.locator('#site-product-menu').getByRole('link', { name })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // The homepage follows one request through Intake, a meeting, a decision and the radar.
+    await page.getByRole('button', { name: 'Next: discussed' }).click();
+    await expect(page.locator('.site-trail-card')).toContainText('Launch review, Tuesday');
+
+    await page.goto('/features/decisions');
+    await page.getByRole('button', { name: 'Move the launch a week' }).click();
+    await expect(page.getByText(/Change-impact review · 4 to look at/)).toBeVisible();
+    await page.getByRole('button', { name: 'Accept: Book the venue' }).click();
+    await expect(page.getByText(/3 to look at/)).toBeVisible();
+
+    await page.goto('/features/capture');
+    await page.getByPlaceholder(/Try: Urgent/).fill('Urgent @Priya review Website refresh tomorrow');
+    await page.getByRole('button', { name: 'Capture', exact: true }).click();
+    await expect(page.getByText('Mentions @Priya.')).toBeVisible();
+    await expect(page.getByText('high confidence')).toBeVisible();
+
+    await page.goto('/features/ai-approvals');
+    await page.getByText('A teammate edits the task before you approve').click();
+    await page.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(page.getByText(/Refused: the task changed after this was proposed/)).toBeVisible();
+
+    await page.goto('/features/client-spaces');
+    await page.getByRole('radio', { name: 'Jo at Acme' }).click();
+    await expect(page.getByText('Pricing notes')).toHaveCount(0);
+    await expect(page.getByText('Creative brief')).toBeVisible();
+    expect(await accessibilityProblems(page)).toEqual([]);
   });
 });

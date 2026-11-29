@@ -62,6 +62,13 @@ const arts: Record<string, ReactNode> = {
 };
 
 /** Friendly empty state: a small line illustration, a serif heading, one sentence and (optionally) actions. */
+/** Large lists draw their first rows and add more on request: thousands of rows (each with menus) made screens slow to open and to type in. */
+export const firstRows = 50;
+export const moreRows = 200;
+export function ShowMore({ label, onClick }: { label: string; onClick: () => void }) {
+  return <button type="button" className="rd-btn rd-btn--soft rd-btn--small rd-showmore" onClick={onClick}>{label}</button>;
+}
+
 export function EmptyState({ art = 'stack', title, text, children, compact }: { art?: keyof typeof arts; title: ReactNode; text?: ReactNode; children?: ReactNode; compact?: boolean }) {
   return <div className={`rd-empty${compact ? ' rd-empty--compact' : ''}`}>
     <svg aria-hidden="true" viewBox="0 0 120 120" width={compact ? 64 : 110} height={compact ? 64 : 110}>{arts[art]}</svg>

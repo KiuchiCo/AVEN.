@@ -14,7 +14,7 @@ export function Shot({ src, alt, priority = false }: { src: string; alt: string;
   );
 }
 
-/** The closing moment of every page: night, an orbit of the thirteen parts, and the full stop. */
+/** The closing moment of every page: night, an orbit of every part, and the full stop. */
 export function Cta({ title = 'organised', body = 'Start on the Free plan. Upgrade only when you need more room.', signedIn = false }: { title?: string; body?: string; signedIn?: boolean }) {
   return (
     <section className="site-section site-night site-finale">

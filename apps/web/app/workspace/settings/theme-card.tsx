@@ -14,6 +14,8 @@ export function ThemeCard() {
     setTheme(next);
     try { localStorage.setItem('aven-theme', next); } catch { /* private mode: applies for this visit only */ }
     const root = document.documentElement; root.setAttribute('data-theme', next);
+    // The browser's toolbar colour follows too (the same rule as the script in the root layout).
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => { meta.content = next === 'dark' || (next === 'system' && (meta.getAttribute('media') ?? '').includes('dark')) ? '#2B2A27' : '#F8F6F1'; });
   }
   const values = ['light', 'dark', 'system'] as const;
   // A radio group is one tab stop; the arrow keys move between the choices and choose as they go (the standard keyboard pattern for radio buttons).

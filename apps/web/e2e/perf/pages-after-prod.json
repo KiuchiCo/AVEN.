@@ -1,0 +1,90 @@
+{
+ "label": "after-prod",
+ "base": "http://127.0.0.1:3300",
+ "results": [
+  {
+   "path": "/",
+   "ttfbMs": 384,
+   "fcpMs": 504,
+   "lcpMs": 504,
+   "cls": 0,
+   "tbtMs": 0,
+   "loadMs": 544,
+   "jsKb": 563,
+   "totalKb": 1349,
+   "requests": 36
+  },
+  {
+   "path": "/features/tasks",
+   "ttfbMs": 340,
+   "fcpMs": 436,
+   "lcpMs": 436,
+   "cls": 0,
+   "tbtMs": 0,
+   "loadMs": 475,
+   "jsKb": 573,
+   "totalKb": 1346,
+   "requests": 40
+  },
+  {
+   "path": "/features/decisions",
+   "ttfbMs": 326,
+   "fcpMs": 432,
+   "lcpMs": 432,
+   "cls": 0,
+   "tbtMs": 0,
+   "loadMs": 464,
+   "jsKb": 573,
+   "totalKb": 1309,
+   "requests": 39
+  },
+  {
+   "path": "/pricing",
+   "ttfbMs": 336,
+   "fcpMs": 436,
+   "lcpMs": 436,
+   "cls": 0,
+   "tbtMs": 0,
+   "loadMs": 469,
+   "jsKb": 516,
+   "totalKb": 1223,
+   "requests": 34
+  },
+  {
+   "path": "/help",
+   "ttfbMs": 581,
+   "fcpMs": 660,
+   "lcpMs": 660,
+   "cls": 0,
+   "tbtMs": 0,
+   "loadMs": 694,
+   "jsKb": 506,
+   "totalKb": 1360,
+   "requests": 50
+  },
+  {
+   "path": "/help/permission-model",
+   "ttfbMs": 613,
+   "fcpMs": 700,
+   "lcpMs": 700,
+   "cls": 0,
+   "tbtMs": 0,
+   "loadMs": 732,
+   "jsKb": 501,
+   "totalKb": 1236,
+   "requests": 47
+  },
+  {
+   "path": "/faq",
+   "ttfbMs": 339,
+   "fcpMs": 412,
+   "lcpMs": 412,
+   "cls": 0,
+   "tbtMs": 0,
+   "loadMs": 447,
+   "jsKb": 510,
+   "totalKb": 1268,
+   "requests": 39
+  }
+ ]
+}

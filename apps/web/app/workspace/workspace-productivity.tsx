@@ -10,7 +10,7 @@ import { useWorkspaceSession } from './workspace-shell';
 import { TaskLabelFilter, TaskLabels } from './task-labels';
 import { TaskBadges } from './task-badges';
 import { Icon, type IconName } from './home-icons';
-import { EmptyState, PageHeader, Panel, PillTabs, Pill, StatCard, StatRow } from './ui';
+import { EmptyState, PageHeader, Panel, PillTabs, Pill, ShowMore, StatCard, StatRow, firstRows, moreRows } from './ui';
 import { ago } from './relative-time';
 import { connectionError, apiFetch } from './connection-error';
 
@@ -65,7 +65,7 @@ function useWorkspaceProductivity() {
 
   const reload = useCallback(async () => {
     const [taskRows, projectRows] = await Promise.all([
-      request(`/workspaces/${workspace.id}/tasks`),
+      request(`/workspaces/${workspace.id}/tasks?view=summary`), // what the rows and cards show; the task page loads the rest
       request(`/workspaces/${workspace.id}/projects`),
     ]) as [TaskRecord[], ProjectRecord[]];
     setTasks(taskRows);
@@ -82,22 +82,34 @@ function useWorkspaceProductivity() {
     return () => { cancelled = true; };
   }, [reload]);
 
+  // After changes, refresh once in the background (a repeating task's next occurrence, automations): never before the row has changed.
+  const refreshTimer = useRef<number | undefined>(undefined);
+  const refreshSoon = useCallback(() => { window.clearTimeout(refreshTimer.current); refreshTimer.current = window.setTimeout(() => { void reload().catch(() => undefined); }, 2000); }, [reload]);
+  useEffect(() => () => window.clearTimeout(refreshTimer.current), []);
+  const tasksNow = useRef(tasks); useEffect(() => { tasksNow.current = tasks; }, [tasks]);
+
+  /** Changes the row at once, then saves; if saving fails the row goes back and the reason is shown. */
   const updateStatus = useCallback(async (taskId: string, status: string) => {
+    const before = tasksNow.current.find((task) => task.id === taskId)?.status;
     setSavingId(taskId); setError('');
+    setTasks((current) => current.map((task) => (task.id === taskId ? { ...task, status } : task)));
     try {
       await request(`/workspaces/${workspace.id}/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify({ status }) });
-      await reload();
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not update this task.'); }
-    finally { setSavingId(''); }
-  }, [reload, request, workspace.id]);
+      refreshSoon();
+    } catch (reason) {
+      if (before) setTasks((current) => current.map((task) => (task.id === taskId ? { ...task, status: before } : task)));
+      setError(reason instanceof Error ? reason.message : 'Could not update this task.');
+    } finally { setSavingId(''); }
+  }, [refreshSoon, request, workspace.id]);
 
   /** Creates a task from the quick-add row. A project is optional: a task can live on its own in My Tasks. */
   const createTask = useCallback(async (fields: { title: string; dueAt: string | null; projectId: string | null }) => {
     setError('');
     const created = await request(`/workspaces/${workspace.id}/tasks`, { method: 'POST', body: JSON.stringify({ title: fields.title, ...(fields.dueAt ? { dueAt: fields.dueAt } : {}), ...(fields.projectId ? { projectId: fields.projectId } : {}) }) }) as TaskRecord;
-    await reload();
+    setTasks((current) => [{ ...created, labels: created.labels ?? [], events: created.events ?? [], project: created.project ?? projects.find((project) => project.id === fields.projectId) ?? null }, ...current]);
+    refreshSoon();
     return created;
-  }, [reload, request, workspace.id]);
+  }, [projects, refreshSoon, request, workspace.id]);
 
   return { tasks, projects, loading, savingId, error, updateStatus, createTask };
 }
@@ -143,15 +155,17 @@ const boardColumns = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'COMPLETED'] as const;
 export function MyTaskBoard({ tasks, savingId, onStatus }: { tasks: TaskRecord[]; savingId: string | null; onStatus: (id: string, status: string) => void }) {
   const t = useT();
   const [over, setOver] = useState('');
+  const [limits, setLimits] = useState<Record<string, number>>({});
   const statusLabel = (value: string) => t(taskStatuses.find((status) => status.value === value)?.label ?? 'status.todo');
   return <div className="pw-board task-board">{boardColumns.map((column) => {
     const cards = tasks.filter((task) => task.status === column);
+    const shown = limits[column] ?? firstRows;
     return <section key={column} className={`pw-column${over === column ? ' is-over' : ''}`} aria-label={t('pj.columnAria', { title: statusLabel(column), n: cards.length })}
       onDragOver={(event) => { event.preventDefault(); setOver(column); }} onDragLeave={() => setOver((current) => (current === column ? '' : current))}
       onDrop={(event) => { event.preventDefault(); setOver(''); const id = event.dataTransfer.getData('text/plain'); const task = tasks.find((row) => row.id === id); if (task && task.status !== column) onStatus(id, column); }}>
       <h3><span>{statusLabel(column)}</span><b>{cards.length}</b></h3>
-      <div className="pw-column__cards">{cards.length === 0 ? <p className="task-board__empty">{t('tasks.boardEmpty')}</p> : cards.map((task) => <article key={task.id} className="pw-task" draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', task.id)}>
-        <Link href={`/workspace/tasks/${task.id}`} className="pw-task__title">{task.title}</Link>
+      <div className="pw-column__cards">{cards.length === 0 ? <p className="task-board__empty">{t('tasks.boardEmpty')}</p> : cards.slice(0, shown).map((task) => <article key={task.id} className="pw-task" draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', task.id)}>
+        <Link href={`/workspace/tasks/${task.id}`} prefetch={false} className="pw-task__title">{task.title}</Link>
         <TaskBadges task={task} />
         {task.labels.length > 0 && <TaskLabels labels={task.labels} compact />}
         <div className="pw-task__foot">
@@ -159,8 +173,9 @@ export function MyTaskBoard({ tasks, savingId, onStatus }: { tasks: TaskRecord[]
           {task.dueAt && <time className="rd-due" dateTime={task.dueAt}><Icon name="calendar" size={14} />{new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).format(new Date(`${task.dueAt.slice(0, 10)}T12:00:00`))}</time>}
           <select className="pw-select-sm" value={task.status} disabled={savingId === task.id} aria-label={t('tasks.statusFor', { title: task.title })} onChange={(event) => onStatus(task.id, event.target.value)}>{taskStatuses.map((status) => <option key={status.value} value={status.value}>{t(status.label)}</option>)}</select>
         </div>
-        {task.project && <Link className="rd-projectpill" href={`/workspace/projects/${task.project.id}`}><Icon name="layers" size={15} />{task.project.name}</Link>}
-      </article>)}</div>
+        {task.project && <Link className="rd-projectpill" prefetch={false} href={`/workspace/projects/${task.project.id}`}><Icon name="layers" size={15} />{task.project.name}</Link>}
+      </article>)}
+        {cards.length > shown && <ShowMore label={t('list.showMore', { n: Math.min(cards.length - shown, moreRows), total: cards.length - shown })} onClick={() => setLimits((current) => ({ ...current, [column]: shown + moreRows }))} />}</div>
     </section>;
   })}</div>;
 }
@@ -177,6 +192,7 @@ export function MyTasksWorkspace() {
   const [filter, setFilter] = useState('OPEN');
   const [tab, setTab] = useState<'ALL' | 'MINE'>('ALL');
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  const [groupLimits, setGroupLimits] = useState<Record<string, number>>({});
   const [groupBy, setGroupBy] = useState<TaskGroupBy>('DUE');
   const [projectFilter, setProjectFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
@@ -285,16 +301,17 @@ export function MyTasksWorkspace() {
                 : <EmptyState art="check" title={filter === 'COMPLETED' ? t('tasks.emptyDone') : t('tasks.emptyClear')} text={filter === 'COMPLETED' ? t('tasks.emptyDoneHint') : t('tasks.emptyClearHint')}><button type="button" className="rd-btn rd-btn--soft" onClick={() => quickAdd.current?.focus()}>{t('tasks.add.label')}</button><Link className="rd-btn rd-btn--soft" href="/workspace/projects">{t('tasks.openProjects')} <span aria-hidden="true">→</span></Link></EmptyState>
             ) : (
               <div className="rd-groups">{groups.map((group) => <section key={group.key} className={`rd-group${collapsedGroups.includes(group.key) ? ' is-collapsed' : ''}`}><h3><button type="button" className="rd-group__toggle" aria-expanded={!collapsedGroups.includes(group.key)} onClick={() => setCollapsedGroups((current) => (current.includes(group.key) ? current.filter((key) => key !== group.key) : [...current, group.key]))}><Icon name="chevron" size={18} />{group.title}<span>{group.items.length}</span></button></h3>
-                {!collapsedGroups.includes(group.key) && group.items.map((task) => <article className={`rd-taskrow${dayOf(task) && dayOf(task)! < todayKey && task.status !== 'COMPLETED' ? ' is-overdue' : ''}${task.status === 'COMPLETED' ? ' is-done' : ''}`} key={task.id}>
+                {!collapsedGroups.includes(group.key) && group.items.slice(0, groupLimits[group.key] ?? firstRows).map((task) => <article className={`rd-taskrow${dayOf(task) && dayOf(task)! < todayKey && task.status !== 'COMPLETED' ? ' is-overdue' : ''}${task.status === 'COMPLETED' ? ' is-done' : ''}`} key={task.id}>
                   <input type="checkbox" className="rd-check" checked={task.status === 'COMPLETED'} disabled={savingId === task.id} aria-label={t('tasks.markDone', { title: task.title })} onChange={(event) => toggleDone(task, event.target.checked)} />
-                  <div className="rd-taskrow__main"><h4><Link href={`/workspace/tasks/${task.id}`}>{task.title}</Link><TaskBadges task={task} /></h4><TaskLabels labels={task.labels} compact />{task.events.length > 0 && <small>{task.events.length === 1 ? t('tasks.scheduled') : t('tasks.events', { n: task.events.length })}</small>}</div>
-                  {task.project ? <Link className="rd-projectpill" href={`/workspace/projects/${task.project.id}`}><Icon name="layers" size={15} />{task.project.name}</Link> : <span />}
+                  <div className="rd-taskrow__main"><h4><Link href={`/workspace/tasks/${task.id}`} prefetch={false}>{task.title}</Link><TaskBadges task={task} /></h4><TaskLabels labels={task.labels} compact />{task.events.length > 0 && <small>{task.events.length === 1 ? t('tasks.scheduled') : t('tasks.events', { n: task.events.length })}</small>}</div>
+                  {task.project ? <Link className="rd-projectpill" prefetch={false} href={`/workspace/projects/${task.project.id}`}><Icon name="layers" size={15} />{task.project.name}</Link> : <span />}
                   <Pill tone={priorityTone(task.priority)}><i className="rd-dot" />{t(`prio.${task.priority.toLowerCase()}` as Key).replace(/^./, (c) => c.toLocaleUpperCase())}</Pill>
                   <span className="rd-due">{task.dueAt ? <time dateTime={task.dueAt}><Icon name="calendar" size={16} />{dayOf(task) === todayKey ? t('tasks.gr.today') : dateOf(task.dueAt)}</time> : <span className="rd-due--none">—</span>}</span>
                   <details className="rd-menu"><summary className="rd-iconbtn" aria-label={t('tasks.rowActions', { title: task.title })}><Icon name="more" size={20} /></summary>
-                    <div className="rd-menu__list"><Link href={`/workspace/tasks/${task.id}`}><Icon name="arrow" size={16} />{t('tasks.openTask')}</Link>
+                    <div className="rd-menu__list"><Link href={`/workspace/tasks/${task.id}`} prefetch={false}><Icon name="arrow" size={16} />{t('tasks.openTask')}</Link>
                       <label className="rd-menu__field">{t('tasks.changeStatus')}<select value={task.status} disabled={savingId === task.id} aria-label={t('tasks.statusFor', { title: task.title })} onChange={(event) => void updateStatus(task.id, event.target.value)}>{taskStatuses.map((status) => <option key={status.value} value={status.value}>{t(status.label)}</option>)}</select></label></div></details>
                 </article>)}
+                {!collapsedGroups.includes(group.key) && group.items.length > (groupLimits[group.key] ?? firstRows) && <ShowMore label={t('list.showMore', { n: Math.min(group.items.length - (groupLimits[group.key] ?? firstRows), moreRows), total: group.items.length - (groupLimits[group.key] ?? firstRows) })} onClick={() => setGroupLimits((current) => ({ ...current, [group.key]: (current[group.key] ?? firstRows) + moreRows }))} />}
               </section>)}</div>
             )}
           </section>
@@ -332,6 +349,7 @@ export function InboxWorkspace() {
   const [updatesError, setUpdatesError] = useState('');
   const [updatesBusy, setUpdatesBusy] = useState(false);
   const [filter, setFilter] = useState<InboxFilter>('ATTENTION');
+  const [taskLimit, setTaskLimit] = useState(firstRows);
   const [tab, setTab] = useState<InboxTab>('ALL');
   const [labelFilter, setLabelFilter] = useState('');
   const allLabels = useMemo(() => [...new Set(tasks.flatMap((task) => task.labels))].sort(), [tasks]);
@@ -475,14 +493,15 @@ export function InboxWorkspace() {
       <Panel eyebrow={t('inbox.queue')} title={queueSummary} id="inbox-queue" className="inbox-panel" actions={<Link className="rd-btn rd-btn--soft rd-btn--small" href="/workspace/projects">{t('inbox.manage')} <span aria-hidden="true">→</span></Link>}>
         <div className="rd-filterbar"><PillTabs size="small" label={t('inbox.filterAria')} value={filter} onChange={setFilter} items={filters.map((item) => ({ key: item.key, label: item.label, count: item.count }))} /><TaskLabelFilter labels={allLabels} value={labelFilter} onChange={setLabelFilter} /></div>
         {loading ? <p className="productivity-message">{t('inbox.loading')}</p> : visibleFilteredTasks.length === 0 ? <EmptyState art="check" compact title={filter === 'ATTENTION' ? t('inbox.caughtUp') : t('inbox.emptyQueue')} text={filter === 'ATTENTION' ? t('inbox.caughtUpHint') : t('inbox.emptyQueueHint')}><Link className="rd-btn rd-btn--soft" href="/workspace/projects">{t('tasks.openProjects')} <span aria-hidden="true">→</span></Link></EmptyState> : (
-          <div className="rd-groups">{visibleFilteredTasks.map((task) => <article className={`rd-taskrow inbox-task${task.dueAt && task.dueAt.slice(0, 10) < todayKey ? ' is-overdue' : ''}`} key={task.id}>
+          <div className="rd-groups">{visibleFilteredTasks.slice(0, taskLimit).map((task) => <article className={`rd-taskrow inbox-task${task.dueAt && task.dueAt.slice(0, 10) < todayKey ? ' is-overdue' : ''}`} key={task.id}>
             <span className="rd-tile rd-tile--round rd-tile--small" aria-hidden="true"><Icon name="tasks" size={18} /></span>
-            <div className="rd-taskrow__main"><h4><Link href={`/workspace/tasks/${task.id}`}>{task.title}</Link><TaskBadges task={task} /></h4><TaskLabels labels={task.labels} compact /></div>
-            {task.project ? <Link className="rd-projectpill" href="/workspace/projects"><Icon name="layers" size={15} />{task.project.name}</Link> : <span />}
+            <div className="rd-taskrow__main"><h4><Link href={`/workspace/tasks/${task.id}`} prefetch={false}>{task.title}</Link><TaskBadges task={task} /></h4><TaskLabels labels={task.labels} compact /></div>
+            {task.project ? <Link className="rd-projectpill" href="/workspace/projects" prefetch={false}><Icon name="layers" size={15} />{task.project.name}</Link> : <span />}
             <Pill tone={priorityTone(task.priority)}><i className="rd-dot" />{t(`prio.${task.priority.toLowerCase()}` as Key).replace(/^./, (c) => c.toLocaleUpperCase())}</Pill>
             <span className={`rd-due${task.dueAt && task.dueAt.slice(0, 10) < todayKey ? ' rd-due--late' : ''}`}><time><Icon name="calendar" size={16} />{dueLabel(task.dueAt)}</time></span>
             <label className="rd-statuspick"><span className="visually-hidden">{t('tasks.statusFor', { title: task.title })}</span><select className="rd-select" value={task.status} disabled={savingId === task.id} onChange={(event) => void updateStatus(task.id, event.target.value)}>{taskStatuses.slice(0, 4).map((status) => <option key={status.value} value={status.value}>{t(status.label)}</option>)}</select></label>
-          </article>)}</div>
+          </article>)}
+            {visibleFilteredTasks.length > taskLimit && <ShowMore label={t('list.showMore', { n: Math.min(visibleFilteredTasks.length - taskLimit, moreRows), total: visibleFilteredTasks.length - taskLimit })} onClick={() => setTaskLimit((current) => current + moreRows)} />}</div>
         )}
       </Panel>
     </div>

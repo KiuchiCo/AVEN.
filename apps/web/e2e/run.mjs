@@ -61,6 +61,12 @@ try {
   const shared = { ...process.env, E2E_API_PORT: String(ports.api), E2E_WEB_PORT: String(ports.web), E2E_DATABASE_URL: e2eUrl, E2E_TOKEN_ACTIVE: tokens.active, E2E_TOKEN_REVOKED: tokens.revoked, E2E_TOKEN_EXPIRED: tokens.expired, E2E_TOKEN_DOWNLOAD: tokens.download, E2E_CLERK_PUBLISHABLE_KEY: env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '', E2E_CLERK_SECRET_KEY: env.CLERK_SECRET_KEY ?? '',
     // @clerk/testing (clerkSetup, sign-in tickets) reads these names in the test process itself.
     CLERK_PUBLISHABLE_KEY: env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '', CLERK_SECRET_KEY: env.CLERK_SECRET_KEY ?? '' };
+  if (process.env.E2E_WEB_PROD === '1' && !(process.env.E2E_REUSE_BUILD === '1' && existsSync(`${webDir}/.next-perf/BUILD_ID`))) { // performance runs measure a production build; NEXT_PUBLIC_* values are fixed at build time, so build for these ports
+    console.log('Building the API and the web app for production (E2E_WEB_PROD=1)…'); // the API too: a dist/ left from older code would serve old responses
+    if (spawnSync('npm', ['run', 'build'], { cwd: apiDir, stdio: 'inherit' }).status !== 0) throw new Error('The API build failed.');
+    const built = spawnSync('npx', ['next', 'build', '--webpack'], { cwd: webDir, stdio: 'inherit', env: { ...process.env, NEXT_DIST_DIR: '.next-perf', NEXT_TELEMETRY_DISABLED: '1', NEXT_PUBLIC_API_BASE_URL: `http://127.0.0.1:${ports.api}/api/v1`, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '' } });
+    if (built.status !== 0) throw new Error('The production build failed.');
+  }
   const result = spawnSync('npx', ['playwright', 'test', '--config', 'e2e/playwright.config.ts', ...process.argv.slice(2)], { cwd: webDir, env: shared, stdio: 'inherit' });
   status = result.status ?? 1;
 } catch (error) { console.error(error instanceof Error ? error.message : error); } finally {

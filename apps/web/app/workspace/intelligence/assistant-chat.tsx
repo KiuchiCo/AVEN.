@@ -10,6 +10,7 @@ import { useWorkspaceSession } from '../workspace-shell';
 import { AgentsPanel, type AgentInfo } from './agents-panel';
 import { encodeBlocks, textToBlocks, titleFromText } from './text-to-blocks';
 import { connectionError, apiFetch } from '../connection-error';
+import { composing } from '../ime';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 const actionLabels: Record<string, Key> = { create_task: 'as.proposedTask', update_task: 'as.proposedChange', create_document: 'as.proposedDocument', create_event: 'as.proposedEvent' };
@@ -138,7 +139,7 @@ export function AssistantChat() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not apply your choice.'); }
   }
 
-  const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } };
+  const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => { if (event.key === 'Enter' && !event.shiftKey && !composing(event)) { event.preventDefault(); void send(); } };
   const percent = status?.creditsLimit ? Math.min(100, Math.round((status.creditsUsed / status.creditsLimit) * 100)) : 0;
 
   if (status && !status.configured) return <section className="assistant assistant--off" aria-label={t('as.askAven')}>

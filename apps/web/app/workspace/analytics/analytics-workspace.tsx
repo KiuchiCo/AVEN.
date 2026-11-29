@@ -66,7 +66,7 @@ export function AnalyticsWorkspace() {
     void (async () => {
       try {
         const token = await getToken(); const headers = { Authorization: `Bearer ${token}` };
-        const [projectRows, taskRows] = await Promise.all([apiFetch(`${apiBase}/workspaces/${workspace.id}/projects`, { headers }).then((response) => response.ok ? response.json() : []), apiFetch(`${apiBase}/workspaces/${workspace.id}/tasks`, { headers }).then((response) => response.ok ? response.json() : [])]) as [ProjectRow[], TaskRow[]];
+        const [projectRows, taskRows] = await Promise.all([apiFetch(`${apiBase}/workspaces/${workspace.id}/projects`, { headers }).then((response) => response.ok ? response.json() : []), apiFetch(`${apiBase}/workspaces/${workspace.id}/tasks?view=summary`, { headers }).then((response) => response.ok ? response.json() : [])]) as [ProjectRow[], TaskRow[]];
         if (live) { setProjects(projectRows); setTasks(taskRows); }
       } catch { /* the charts above still work without the project table */ }
     })();

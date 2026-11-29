@@ -1,0 +1,249 @@
+{
+ "label": "phase2-after",
+ "scale": {
+  "tasks": 5000,
+  "comments": 20000,
+  "checklist": 10000,
+  "documents": 1000,
+  "versions": 5000,
+  "docComments": 3000,
+  "activity": 30000,
+  "records": 20000,
+  "knowledge": 2000,
+  "events": 1500
+ },
+ "results": [
+  {
+   "name": "session workspaces",
+   "status": 200,
+   "medianMs": 2,
+   "p90Ms": 3,
+   "queries": 3,
+   "kb": 0
+  },
+  {
+   "name": "dashboard",
+   "status": 200,
+   "medianMs": 22,
+   "p90Ms": 34,
+   "queries": 13,
+   "kb": 4
+  },
+  {
+   "name": "tasks list",
+   "status": 200,
+   "medianMs": 153,
+   "p90Ms": 162,
+   "queries": 12,
+   "kb": 4488
+  },
+  {
+   "name": "tasks list (summary)",
+   "status": 200,
+   "medianMs": 94,
+   "p90Ms": 106,
+   "queries": 9,
+   "kb": 2407
+  },
+  {
+   "name": "tasks list (one project)",
+   "status": 200,
+   "medianMs": 12,
+   "p90Ms": 15,
+   "queries": 12,
+   "kb": 230
+  },
+  {
+   "name": "tasks list (open, summary)",
+   "status": 200,
+   "medianMs": 55,
+   "p90Ms": 57,
+   "queries": 9,
+   "kb": 1420
+  },
+  {
+   "name": "task detail",
+   "status": 200,
+   "medianMs": 4,
+   "p90Ms": 5,
+   "queries": 11,
+   "kb": 1
+  },
+  {
+   "name": "task comments",
+   "status": 200,
+   "medianMs": 3,
+   "p90Ms": 3,
+   "queries": 6,
+   "kb": 16
+  },
+  {
+   "name": "task checklist",
+   "status": 200,
+   "medianMs": 3,
+   "p90Ms": 3,
+   "queries": 7,
+   "kb": 9
+  },
+  {
+   "name": "projects",
+   "status": 200,
+   "medianMs": 5,
+   "p90Ms": 6,
+   "queries": 7,
+   "kb": 10
+  },
+  {
+   "name": "project",
+   "status": 200,
+   "medianMs": 3,
+   "p90Ms": 4,
+   "queries": 7,
+   "kb": 1
+  },
+  {
+   "name": "milestones",
+   "status": 200,
+   "medianMs": 3,
+   "p90Ms": 3,
+   "queries": 6,
+   "kb": 3
+  },
+  {
+   "name": "radar",
+   "status": 200,
+   "medianMs": 3,
+   "p90Ms": 3,
+   "queries": 9,
+   "kb": 0
+  },
+  {
+   "name": "activity",
+   "status": 200,
+   "medianMs": 4,
+   "p90Ms": 5,
+   "queries": 6,
+   "kb": 35
+  },
+  {
+   "name": "inbox",
+   "status": 200,
+   "medianMs": 4,
+   "p90Ms": 4,
+   "queries": 7,
+   "kb": 18
+  },
+  {
+   "name": "search",
+   "status": 200,
+   "medianMs": 20,
+   "p90Ms": 22,
+   "queries": 13,
+   "kb": 10
+  },
+  {
+   "name": "search (rare)",
+   "status": 200,
+   "medianMs": 19,
+   "p90Ms": 22,
+   "queries": 13,
+   "kb": 0
+  },
+  {
+   "name": "search (no match)",
+   "status": 200,
+   "medianMs": 19,
+   "p90Ms": 21,
+   "queries": 13,
+   "kb": 0
+  },
+  {
+   "name": "documents",
+   "status": 200,
+   "medianMs": 43,
+   "p90Ms": 46,
+   "queries": 6,
+   "kb": 987
+  },
+  {
+   "name": "document",
+   "status": 200,
+   "medianMs": 3,
+   "p90Ms": 3,
+   "queries": 5,
+   "kb": 4
+  },
+  {
+   "name": "document versions",
+   "status": 200,
+   "medianMs": 3,
+   "p90Ms": 3,
+   "queries": 5,
+   "kb": 7
+  },
+  {
+   "name": "document comments",
+   "status": 200,
+   "medianMs": 3,
+   "p90Ms": 3,
+   "queries": 5,
+   "kb": 13
+  },
+  {
+   "name": "records page",
+   "status": 200,
+   "medianMs": 5,
+   "p90Ms": 5,
+   "queries": 7,
+   "kb": 14
+  },
+  {
+   "name": "knowledge",
+   "status": 200,
+   "medianMs": 5,
+   "p90Ms": 5,
+   "queries": 9,
+   "kb": 35
+  },
+  {
+   "name": "events",
+   "status": 200,
+   "medianMs": 27,
+   "p90Ms": 30,
+   "queries": 6,
+   "kb": 746
+  },
+  {
+   "name": "briefing",
+   "status": 200,
+   "medianMs": 8,
+   "p90Ms": 13,
+   "queries": 11,
+   "kb": 28
+  },
+  {
+   "name": "members",
+   "status": 200,
+   "medianMs": 2,
+   "p90Ms": 2,
+   "queries": 4,
+   "kb": 2
+  },
+  {
+   "name": "delete task (cascade)",
+   "status": 200,
+   "medianMs": 4,
+   "p90Ms": 4,
+   "queries": 7,
+   "kb": 0
+  },
+  {
+   "name": "delete document (cascade)",
+   "status": 200,
+   "medianMs": 3,
+   "p90Ms": 5,
+   "queries": 6,
+   "kb": 0
+  }
+ ]
+}

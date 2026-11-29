@@ -4,7 +4,7 @@ import { pageMeta } from '../../site-meta';
 
 export const metadata = pageMeta('/legal/privacy', 'Privacy policy', 'What AVEN. collects, why, which services help run it, and the choices you have.');
 
-/** Describes what the code does (see docs/PRIVACY-DECISIONS.md). Change this page when the data AVEN. handles changes. */
+/** Describes what the code does (see AVEN_GUIDE.txt, Part B9). Change this page when the data AVEN. handles changes. */
 export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy policy" updated="29 November 2026">

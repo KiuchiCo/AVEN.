@@ -45,7 +45,7 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
         </button>
       </div>
 
-      {/* The Product menu: a night panel. The thirteen parts as a quiet list; whichever one you point at or tab to is previewed beside it. */}
+      {/* The Product menu: a night panel. Every part, grouped, as a quiet list; whichever one you point at or tab to is previewed beside it. */}
       <div id="site-product-menu" className="site-mega site-mega2" hidden={open !== 'product'}>
         <div className="site-wrap site-mega2-grid">
           <div className="site-mega2-groups">

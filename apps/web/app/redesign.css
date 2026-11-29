@@ -115,6 +115,7 @@
 .rd-groups { display: grid; gap: 4px; }
 .rd-group h3 { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; font-family: var(--aven-interface-font); font-size: 16px; font-weight: 600; color: var(--m-ink); }
 .rd-group h3 span { color: var(--m-muted); font-size: 14px; font-weight: 500; }
+.rd-showmore { margin: 8px 0 4px; } .pw-column__cards > .rd-showmore { align-self: center; }
 .rd-taskrow { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 200px) 96px 128px 40px; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--ds-radius-md); }
 .rd-taskrow:hover { background: color-mix(in srgb, var(--m-active) 40%, transparent); }
 .rd-taskrow.is-overdue { background: color-mix(in srgb, var(--m-bad-bg) 60%, transparent); }

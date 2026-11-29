@@ -5,6 +5,6 @@
 	<!-- Push notifications. Release builds are given the production value by their provisioning profile. -->
 	<key>aps-environment</key>
 	<string>development</string>
-	<!-- Universal links: add "applinks:<your web domain>" here once the domain serves /.well-known/apple-app-site-association (see docs/IOS_SETUP.md). -->
+	<!-- Universal links: add "applinks:<your web domain>" here once the domain serves /.well-known/apple-app-site-association (see AVEN_GUIDE.txt, Part B12). -->
 </dict>
 </plist>

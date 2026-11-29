@@ -10,7 +10,7 @@ import { accessibilityProblems, sidewaysOverflow } from '../helpers';
  *   E2E_CLERK_USER_EMAIL         an existing user of the dev instance (use a throwaway test user)
  *   E2E_CLERK_PUBLISHABLE_KEY / E2E_CLERK_SECRET_KEY    the dev instance's keys (read from the root .env by `npm run test:e2e`)
  *
- * `npm run test:e2e` creates and deletes a throwaway test user automatically (see e2e/run.mjs and docs/TESTING.md).
+ * `npm run test:e2e` creates and deletes a throwaway test user automatically (see e2e/run.mjs and AVEN_GUIDE.txt, Part B4).
  */
 const email = process.env.E2E_CLERK_USER_EMAIL;
 const production = (process.env.E2E_CLERK_PUBLISHABLE_KEY ?? '').startsWith('pk_live_') || (process.env.E2E_CLERK_SECRET_KEY ?? '').startsWith('sk_live_');
@@ -144,7 +144,7 @@ test.describe('phase 7 journeys', () => {
 });
 
 // Registration, email verification, password reset and multi-factor happen inside Clerk's own screens. Clerk's testing support signs in an existing user but cannot drive those:
-// run them by hand against the development instance with a "+clerk_test" address (Clerk accepts the fixed code 424242 for those), as listed in docs/TESTING.md.
+// run them by hand against the development instance with a "+clerk_test" address (Clerk accepts the fixed code 424242 for those), as listed in AVEN_GUIDE.txt, Part B4.
 
 test.describe('decision and commitment graph', () => {
   test('record a decision from a project, link a task, change it, review the impact and supersede it', async ({ page }) => {

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Cta, Shot } from '../site-parts';
 import { Ecosystem } from '../demos/ecosystem';
+import { features } from '../site-content';
 import { DayStory } from '../demos/day-story';
 import { isSignedIn } from '../site-auth';
 import { pageMeta } from '../site-meta';
@@ -54,7 +55,7 @@ export default async function ProductPage() {
       <section className="site-section site-night" id="modules">
         <div className="site-wrap">
           <div className="site-section-head" data-reveal>
-            <p className="site-kicker">Thirteen parts, one product</p>
+            <p className="site-kicker">{features.length} parts, one product</p>
             <h2 className="site-statement">Explore how it <em>fits together</em>.</h2>
             <p className="site-lead">Choose any part to see what it does and which parts it works with.</p>
           </div>

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { CurrentIdentity } from '../auth/current-identity.decorator.js';
@@ -46,8 +46,12 @@ export class TasksController {
   }
 
   @Get()
-  async list(@CurrentIdentity() identity: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string, @Res({ passthrough: true }) response: Response, @Query('label') label?: string) {
-    const { tasks, truncated } = await this.productivity.listTasks(identity, workspaceId, label);
+  async list(
+    @CurrentIdentity() identity: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string, @Res({ passthrough: true }) response: Response,
+    @Query('label') label?: string, @Query('projectId') projectId?: string, @Query('open') open?: string, @Query('view') view?: string,
+  ) {
+    if (view !== undefined && view !== 'full' && view !== 'summary') throw new BadRequestException('view must be full or summary.');
+    const { tasks, truncated } = await this.productivity.listTasks(identity, workspaceId, { label, projectId, open: open === 'true', view });
     response.setHeader('X-Row-Count', String(tasks.length)); if (truncated) response.setHeader('X-Truncated', 'true');
     return tasks;
   }

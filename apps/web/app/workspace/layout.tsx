@@ -6,6 +6,7 @@ import { pickLanguage, translate } from '../i18n/core';
 import { requestLanguage } from '../i18n/request-language';
 import { AuthSetupNotice } from '../auth-setup-notice';
 import { WorkspaceShell } from './workspace-shell';
+import { WithClerk } from '../clerk-provider';
 
 export interface WorkspaceSession {
   user: { id: string; displayName: string; email: string; timeZone?: string | null; language?: string | null };
@@ -58,12 +59,11 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
         {/* A full page load, not client navigation, so Clerk can refresh the session cookie first. */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="workspace-unavailable__retry" href="/workspace">{t('ws.retry')}</a>
-        {developing && <a className="workspace-link" href="/prototype.html">{t('ws.preview')}</a>}
       </main>
     );
   }
 
   // No saved language yet: follow this device's choice or the browser, as the sign-in pages and Clerk do, rather than defaulting to English.
   const language = session.user.language ?? await requestLanguage();
-  return <WorkspaceShell session={{ ...session, user: { ...session.user, language } }}>{children}</WorkspaceShell>;
+  return <WithClerk><WorkspaceShell session={{ ...session, user: { ...session.user, language } }}>{children}</WorkspaceShell></WithClerk>;
 }

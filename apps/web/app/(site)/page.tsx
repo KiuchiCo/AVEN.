@@ -10,13 +10,16 @@ import { DayStory } from './demos/day-story';
 import { TaskBoard } from './demos/task-board';
 import { AiDemo } from './demos/ai-demo';
 import { AutomationFlow } from './demos/automation-flow';
+import { WorkTrail } from './demos/capability-demos';
 
 export const metadata = { ...pageMeta('/', 'AVEN. Your entire world, organised.', 'One calm workspace for tasks, projects, documents, databases, your calendar, files, messages and an AI assistant that knows your work.'), title: { absolute: 'AVEN. Your entire world, organised.' } };
 
 const trust = [
   ['Checked on the server', 'Every request is checked against the person’s role in that workspace. Hiding a button is never the only protection.'],
-  ['Asks before acting', 'AVEN Intelligence proposes; you confirm. It works with your permissions, never around them.'],
+  ['Asks before acting', 'AVEN Intelligence proposes; you see exactly what would change and confirm. It works with your permissions, never around them.'],
   ['Yours to take', 'Export everything at any time, or delete your account. Downgrading a plan never deletes anything.'],
+  ['Clients see only what you share', 'A client space shows chosen milestones, documents and files from one project. Outside people never become members of your workspace.'],
+  ['Keeps going offline', 'Task edits, document drafts and captures wait on your device and are sent once when you reconnect. AVEN. says plainly what needs a connection.'],
   ['Specialists for secrets', 'Sign-in is handled by Clerk and payments by Stripe, so AVEN. never stores your password or card number.'],
 ] as const;
 
@@ -66,7 +69,7 @@ export default async function HomePage() {
         <div className="site-wrap">
           <div className="site-section-head" data-reveal>
             <p className="site-kicker">One workspace</p>
-            <h2 className="site-statement">Thirteen tools that <em>already know</em> each other.</h2>
+            <h2 className="site-statement">Every part <em>already knows</em> the others.</h2>
             <p className="site-lead">Same people, same permissions, same search. Choose any part to see what it does and what it works with.</p>
           </div>
           <Ecosystem />
@@ -80,6 +83,17 @@ export default async function HomePage() {
             <h2 className="site-statement">From the first coffee to <em>done</em>.</h2>
           </div>
           <DayStory />
+        </div>
+      </section>
+
+      <section className="site-section site-section-sand">
+        <div className="site-wrap">
+          <div className="site-section-head" data-reveal>
+            <p className="site-kicker">Connected work</p>
+            <h2 className="site-statement">From the first request to the <em>decision</em>, and after.</h2>
+            <p className="site-lead">A request is captured once, discussed with its context, decided with a reason, and watched until it is done. Follow one through.</p>
+          </div>
+          <WorkTrail />
         </div>
       </section>
 
@@ -100,8 +114,8 @@ export default async function HomePage() {
           <div className="site-section-head" data-reveal="left">
             <p className="site-kicker">AVEN Intelligence</p>
             <h2 className="site-statement">An assistant that knows your work, and <em>asks first</em>.</h2>
-            <p className="site-lead">It reads only what you can see, shows where an answer came from, and every change it suggests waits for your yes.</p>
-            <Link className="site-arrow-link" href="/features/intelligence">How AVEN Intelligence works</Link>
+            <p className="site-lead">It reads only what you can see, shows where an answer came from and says when a source may be out of date. Every change it suggests waits for your yes, and can be undone.</p>
+            <p className="site-actions"><Link className="site-arrow-link" href="/features/intelligence">How AVEN Intelligence works</Link><Link className="site-arrow-link" href="/features/ai-approvals">Approvals and undo</Link></p>
           </div>
           <AiDemo />
         </div>

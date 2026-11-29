@@ -341,6 +341,10 @@ model Task {
   @@index([milestoneId])
   @@index([assigneeId, status])
   @@index([parentId])
+  @@index([labels], type: Gin, map: "tasks_labels_gin_idx")
+  // Workspace search matches title and description anywhere (ILIKE '%…%'); trigram indexes answer that without reading every task.
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "tasks_title_trgm_idx")
+  @@index([description(ops: raw("gin_trgm_ops"))], type: Gin, map: "tasks_description_trgm_idx")
   @@map("tasks")
 }
 
@@ -358,6 +362,8 @@ model TaskComment {
   author           User      @relation("TaskCommentAuthor", fields: [authorId], references: [id], onDelete: Restrict)
 
   @@index([workspaceId, taskId, createdAt])
+  // Deleting a task cascades here by taskId alone; the workspace-first index above cannot serve that lookup.
+  @@index([taskId])
   @@map("task_comments")
 }
 
@@ -378,6 +384,8 @@ model TaskChecklistItem {
   completedBy   User?     @relation("TaskChecklistCompleter", fields: [completedById], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, taskId, position])
+  // Deleting a task cascades here by taskId alone; the workspace-first index above cannot serve that lookup.
+  @@index([taskId])
   @@map("task_checklist_items")
 }
 
@@ -534,6 +542,9 @@ model Document {
   @@index([projectId])
   @@index([workspaceId, folderId])
   @@unique([workspaceId, createdById, clientRef])
+  // Search reads document text only through these: without them a rare word meant reading every document in the workspace.
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "documents_title_trgm_idx")
+  @@index([content(ops: raw("gin_trgm_ops"))], type: Gin, map: "documents_content_trgm_idx")
   @@map("documents")
 }
 
@@ -630,6 +641,8 @@ model DocumentVersion {
   createdBy   User      @relation("DocumentVersionCreator", fields: [createdById], references: [id], onDelete: Restrict)
 
   @@index([workspaceId, documentId, createdAt])
+  // Deleting a document cascades here by documentId alone; the workspace-first index above cannot serve that lookup.
+  @@index([documentId])
   @@map("document_versions")
 }
 
@@ -654,6 +667,8 @@ model DocumentComment {
   replies     DocumentComment[] @relation("CommentReplies")
 
   @@index([workspaceId, documentId, resolvedAt, createdAt])
+  // Deleting a document cascades here by documentId alone; the workspace-first index above cannot serve that lookup.
+  @@index([documentId])
   @@index([parentId])
   @@map("document_comments")
 }

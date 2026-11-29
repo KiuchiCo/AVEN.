@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { faqGroups } from '../site-content';
+import { faqGroups } from '../faq/faq-content';
+import { Rich } from '../help/rich';
 import { featureNames, formatBytes, formatLimit, loadPlans, type PublicPlan } from '../plans';
 import { Cta, PlanCards } from '../site-parts';
 import { isSignedIn } from '../site-auth';
@@ -22,7 +23,7 @@ const rows: [string, (plan: PublicPlan) => string][] = [
 
 export default async function PricingPage() {
   const [plans, signedIn] = await Promise.all([loadPlans(), isSignedIn()]);
-  const billing = faqGroups.find((group) => group.title === 'Plans and billing')!;
+  const billing = faqGroups.find((group) => group.id === 'plans-billing')!;
   const business = plans?.find((plan) => plan.key === 'BUSINESS');
   return (
     <>
@@ -66,7 +67,7 @@ export default async function PricingPage() {
         <div className="site-wrap site-split">
           <div className="site-section-head"><h2 className="site-h2">Billing questions</h2><Link className="site-arrow-link" href="/faq">All questions</Link></div>
           <div className="site-faq">
-            <div className="site-faq-group">{billing.items.map((item) => <details key={item.q}><summary>{item.q}</summary><p>{item.a}</p></details>)}</div>
+            <div className="site-faq-group">{billing.items.map((item) => <details key={item.q}><summary>{item.q}</summary><p><Rich text={item.a} /></p></details>)}</div>
           </div>
         </div>
       </section>
