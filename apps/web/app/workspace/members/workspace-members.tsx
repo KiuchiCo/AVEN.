@@ -115,7 +115,7 @@ export function WorkspaceMembers() {
   }
 
   async function makeOwner(member: Member) {
-    if (!window.confirm(t('mem.makeOwnerConfirm', { name: member.displayName, workspace: workspace.name }))) return;
+    if (!window.confirm(t(workspace.isPersonal ? 'mem.makeOwnerPersonalConfirm' : 'mem.makeOwnerConfirm', { name: member.displayName, workspace: workspace.name }))) return;
     setBusy(true); setError(''); setNotice('');
     try {
       await request(`/workspaces/${workspace.id}/members/${member.userId}/make-owner`, { method: 'POST' });
@@ -149,7 +149,7 @@ export function WorkspaceMembers() {
   const date = (iso: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(iso));
   const tone = (value: string) => (value === 'OWNER' ? 'bronze' : value === 'ADMINISTRATOR' ? 'violet' : value === 'MANAGER' ? 'blue' : value === 'GUEST' ? 'amber' : 'neutral') as 'bronze' | 'violet' | 'blue' | 'amber' | 'neutral';
   const pendingPanel = <Panel icon="mail" title={<>{t('mem.pending')}</>} subtitle={t(data.invitations.length === 1 ? 'mem.countOne' : 'mem.countMany', { n: data.invitations.length }).replace(/member/i, 'invitation')} id="pending" className="members-pending-panel">
-    {loading ? <p className="productivity-message">{t('mem.loadingInv')}</p> : data.invitations.length ? <div className="rd-table-wrap"><table className="rd-table"><thead><tr><th>{t('mem.col.email')}</th><th>{t('mem.col.role')}</th><th>{t('mem.col.expires')}</th><th /></tr></thead><tbody>{data.invitations.map((invite) => <tr key={invite.id}><td><span className="rd-rulecell"><span className="rd-tile rd-tile--sm"><Icon name="mail" size={16} /></span><strong>{invite.email}</strong></span></td><td><Pill tone={tone(invite.role)}>{roleLabel(invite.role)}</Pill></td><td>{date(invite.expiresAt)}</td><td>{canInvite && <button type="button" className="rd-btn rd-btn--soft members-revoke" disabled={busy} onClick={() => void revokeInvite(invite.id)}>{t('mem.revoke')}</button>}</td></tr>)}</tbody></table></div>
+    {loading ? <p className="productivity-message">{t('mem.loadingInv')}</p> : data.invitations.length ? <div className="rd-table-wrap" role="region" aria-label={t('mem.pending')} tabIndex={0}><table className="rd-table"><thead><tr><th>{t('mem.col.email')}</th><th>{t('mem.col.role')}</th><th>{t('mem.col.expires')}</th><th /></tr></thead><tbody>{data.invitations.map((invite) => <tr key={invite.id}><td><span className="rd-rulecell"><span className="rd-tile rd-tile--sm"><Icon name="mail" size={16} /></span><strong>{invite.email}</strong></span></td><td><Pill tone={tone(invite.role)}>{roleLabel(invite.role)}</Pill></td><td>{date(invite.expiresAt)}</td><td>{canInvite && <button type="button" className="rd-btn rd-btn--soft members-revoke" disabled={busy} onClick={() => void revokeInvite(invite.id)}>{t('mem.revoke')}</button>}</td></tr>)}</tbody></table></div>
       : <EmptyState art="envelope" title={t('mem.noPending')} text={canInvite ? t('mem.inviteSub') : undefined}>{canInvite && <button type="button" className="rd-btn rd-btn--soft" onClick={() => document.getElementById('invite-email')?.focus()}><Icon name="plus" size={16} />{t('mem.emptyInvite')}</button>}</EmptyState>}
   </Panel>;
 
@@ -164,7 +164,7 @@ export function WorkspaceMembers() {
         {tab === 'MEMBERS' ? <Panel title={t('mem.teamTitle')} subtitle={t(data.members.length === 1 ? 'mem.countOne' : 'mem.countMany', { n: data.members.length })} id="members-list" className="members-panel"
           actions={<><div className="rd-search"><Icon name="search" size={18} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('mem.searchMembers')} aria-label={t('mem.searchMembers')} /></div>
             <select className="rd-select" aria-label={t('mem.col.role')} value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}><option value="ALL">{t('mem.allRoles')}</option>{Object.keys(roleKeys).map((value) => <option key={value} value={value}>{roleLabel(value)}</option>)}</select></>}>
-          {loading ? <p className="productivity-message">{t('mem.loading')}</p> : shownMembers.length === 0 ? <EmptyState art="search" compact title={t('mem.noMatch')} /> : <div className="rd-table-wrap"><table className="rd-table"><thead><tr><th>{t('mem.col.member')}</th><th>{t('mem.col.role')}</th><th>{t('mem.col.joined')}</th><th /></tr></thead><tbody>{shownMembers.map((member) => {
+          {loading ? <p className="productivity-message">{t('mem.loading')}</p> : shownMembers.length === 0 ? <EmptyState art="search" compact title={t('mem.noMatch')} /> : <div className="rd-table-wrap" role="region" aria-label={t('mem.teamTitle')} tabIndex={0}><table className="rd-table"><thead><tr><th>{t('mem.col.member')}</th><th>{t('mem.col.role')}</th><th>{t('mem.col.joined')}</th><th /></tr></thead><tbody>{shownMembers.map((member) => {
             const isSelf = member.userId === user.id;
             const currentRole = roleDrafts[member.userId] ?? member.role;
             const manageable = canManageMembers && !isSelf && member.role !== 'OWNER' && (isOwner || member.role !== 'ADMINISTRATOR');
@@ -174,7 +174,7 @@ export function WorkspaceMembers() {
               <td>{manageable && <details className="rd-menu"><summary className="rd-iconbtn" aria-label={t('mem.moreFor', { name: member.displayName })}><Icon name="more" size={20} /></summary><div className="rd-menu__list members-menu">
                 <label className="rd-menu__field">{t('mem.col.role')}<select aria-label={t('mem.roleFor', { name: member.displayName })} value={currentRole} onChange={(event) => setRoleDrafts((current) => ({ ...current, [member.userId]: event.target.value }))}>{isOwner && <option value="ADMINISTRATOR">{t('role.administrator')}</option>}<option value="MANAGER">{t('role.manager')}</option><option value="MEMBER">{t('role.member')}</option><option value="GUEST">{t('role.guest')}</option></select></label>
                 <button type="button" disabled={busy || currentRole === member.role} onClick={() => void updateRole(member)}><Icon name="checkCircle" size={16} />{t('mem.save')}</button>
-                {isOwner && !workspace.isPersonal && member.role !== 'GUEST' && <button type="button" disabled={busy} onClick={() => void makeOwner(member)}><Icon name="shield" size={16} />{t('mem.makeOwner')}</button>}
+                {isOwner && member.role !== 'GUEST' && <button type="button" disabled={busy} onClick={() => void makeOwner(member)}><Icon name="shield" size={16} />{t('mem.makeOwner')}</button>}
                 <button type="button" className="is-danger" disabled={busy} onClick={() => void removeMember(member)}><Icon name="trash" size={16} />{t('mem.remove')}</button></div></details>}</td></tr>;
           })}</tbody></table></div>}
         </Panel> : pendingPanel}
@@ -185,7 +185,7 @@ export function WorkspaceMembers() {
           {canInvite ? <>
             <form className="members-invite-form" onSubmit={(event) => void createInvite(event)}>
               <label>{t('mem.email')}<input id="invite-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={320} placeholder="teammate@example.com" /></label>
-              <label>{t('mem.workspaceRole')}<select value={role} onChange={(event) => setRole(event.target.value)}><option value="ADMINISTRATOR">{t('role.administrator')}</option><option value="MANAGER">{t('role.manager')}</option><option value="MEMBER">{t('role.member')}</option><option value="GUEST">{t('role.guest')}</option></select></label>
+              <label>{t('mem.workspaceRole')}<select value={role} onChange={(event) => setRole(event.target.value)}>{isOwner && <option value="ADMINISTRATOR">{t('role.administrator')}</option>}<option value="MANAGER">{t('role.manager')}</option><option value="MEMBER">{t('role.member')}</option><option value="GUEST">{t('role.guest')}</option></select></label>
               <small>{t('mem.expiry')}</small>
               <button type="submit" className="rd-btn rd-btn--block" disabled={busy || loading}><Icon name="send" size={18} />{busy ? t('mem.creating') : t('mem.send')}</button>
             </form>

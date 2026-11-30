@@ -66,3 +66,8 @@ export function unlinkHidden<T>(item: T, hidden: ReadonlySet<string>): T {
   }
   return row as T;
 }
+
+/** Which calendar events a person may see: everything shared with the workspace, plus events private to them (imported from their own calendar). */
+export function visibleEventWhere(userId: string) {
+  return { OR: [{ privateToId: null }, { privateToId: userId }] };
+}

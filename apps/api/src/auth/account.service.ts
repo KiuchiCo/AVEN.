@@ -1,6 +1,7 @@
 import { createClerkClient } from '@clerk/backend';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { BillingService } from '../billing/billing.service.js';
+import { FilesService } from '../files/files.service.js';
 import { readApiEnvironment } from '../config/api-environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { reportIntegrationFailure } from '../observability/error-reporter.js';
@@ -16,7 +17,7 @@ const EXPORT_ROWS = 5000;
 @Injectable()
 export class AccountService {
   private readonly logger = new Logger('Account');
-  constructor(private readonly prisma: PrismaService, private readonly billing: BillingService) {}
+  constructor(private readonly prisma: PrismaService, private readonly billing: BillingService, private readonly files: FilesService) {}
 
   private async currentUser(identity: AuthenticatedIdentity) {
     const user = await this.prisma.user.findUnique({ where: { identityIssuer_identitySubject: { identityIssuer: identity.issuer, identitySubject: identity.subject } } });
@@ -75,14 +76,18 @@ export class AccountService {
     const body = input && typeof input === 'object' && !Array.isArray(input) ? input as { confirmEmail?: unknown; alsoDeleteSignIn?: unknown } : {};
     const user = await this.currentUser(identity);
     if (typeof body.confirmEmail !== 'string' || body.confirmEmail.trim().toLowerCase() !== user.email.toLowerCase()) throw new BadRequestException('Type your email address to confirm that you want to delete your account.');
-    const owned = await this.prisma.workspaceMember.findMany({ where: { userId: user.id, role: 'OWNER' }, select: { workspace: { select: { id: true, name: true, _count: { select: { members: true } }, subscription: { select: { status: true, planKey: true } } } } } });
-    const blocking = owned.map((member) => member.workspace).filter((workspace) => workspace._count.members > 1 || (workspace.subscription && workspace.subscription.planKey !== 'FREE' && ['ACTIVE', 'TRIALING', 'PAST_DUE'].includes(workspace.subscription.status)));
-    if (blocking.length) throw new ConflictException(`Hand over or delete these workspaces first: ${blocking.map((workspace) => `“${workspace.name}”`).join(', ')}. They have other members or a paid plan.`);
+    const owned = await this.prisma.workspaceMember.findMany({ where: { userId: user.id, role: 'OWNER' }, select: { workspace: { select: { id: true, name: true, personalOwnerId: true, _count: { select: { members: true } }, subscription: { select: { status: true, planKey: true } } } } } });
+    const problems = owned.map((member) => member.workspace).map(deletionBlocker).filter((problem): problem is string => Boolean(problem));
+    if (problems.length) throw new ConflictException(`Before your account can be deleted: ${problems.join(' ')}`);
     const others = await this.prisma.workspaceMember.findMany({ where: { userId: user.id, role: { not: 'OWNER' } }, select: { workspaceId: true } });
     const aloneIds = owned.map((member) => member.workspace.id);
     const anonymousEmail = `deleted-${user.id}@deleted.invalid`;
-    await this.prisma.$transaction(async (transaction) => {
+    const keys = await this.prisma.$transaction(async (transaction) => {
+      // Stored files of the deleted workspaces are queued for removal in this same transaction, so none is left behind if storage fails.
+      const queued = await this.files.queueWorkspaceObjects(transaction, aloneIds);
       if (aloneIds.length) await transaction.workspace.deleteMany({ where: { id: { in: aloneIds } } });
+      // Events imported from their own calendars that only they could see go with them.
+      await transaction.calendarEvent.deleteMany({ where: { privateToId: user.id } });
       await transaction.workspaceMember.deleteMany({ where: { userId: user.id } });
       await transaction.task.updateMany({ where: { assigneeId: user.id }, data: { assigneeId: null } });
       await transaction.pushSubscription.deleteMany({ where: { userId: user.id } });
@@ -96,7 +101,9 @@ export class AccountService {
       await transaction.projectMember.deleteMany({ where: { userId: user.id } });
       await transaction.workspaceInvite.deleteMany({ where: { email: user.email } });
       await transaction.user.update({ where: { id: user.id }, data: { email: anonymousEmail, displayName: 'Deleted user', identityIssuer: null, identitySubject: null, emailNotifications: false, notifyTeamActivity: false, notifyTaskUpdates: false, emailEnabledAt: null, timeZone: null, language: null, dashboardHiddenWidgets: [] } });
+      return queued;
     });
+    await this.files.drainStorageDeletions({ keys }).catch(() => undefined); // anything left is retried by the storage sweep
     this.logger.log(JSON.stringify({ event: 'account-deleted', userId: user.id, workspacesDeleted: aloneIds.length }));
     metrics.inc('account_deletions_total');
     for (const { workspaceId } of others) await this.billing.syncSeatsQuietly(workspaceId);
@@ -108,4 +115,19 @@ export class AccountService {
     }
     return { deleted: true, signInDeleted, workspacesDeleted: aloneIds.length };
   }
+}
+
+type OwnedWorkspace = { name: string; personalOwnerId: string | null; _count: { members: number }; subscription: { status: string; planKey: string } | null };
+
+/** Why deleting the account would harm this workspace, with the step that resolves it, or null when it can simply be deleted with the account. */
+export function deletionBlocker(workspace: OwnedWorkspace): string | null {
+  const paid = Boolean(workspace.subscription && workspace.subscription.planKey !== 'FREE' && ['ACTIVE', 'TRIALING', 'PAST_DUE'].includes(workspace.subscription.status));
+  const others = workspace._count.members > 1;
+  if (!paid && !others) return null;
+  const name = `“${workspace.name}”`;
+  if (paid && others) return `${name} has a paid plan and other members: cancel the plan (Settings → Plan and usage → Manage billing), then make another member its owner on People, or delete it.`;
+  if (paid) return `${name} has a paid plan: cancel it first (Settings → Plan and usage → Manage billing).`;
+  return workspace.personalOwnerId
+    ? `${name} is your personal workspace and has other members: on People, make one of them its owner (it becomes a shared workspace they keep), or remove them.`
+    : `${name} has other members: on People, make one of them its owner, or delete the workspace in Settings.`;
 }

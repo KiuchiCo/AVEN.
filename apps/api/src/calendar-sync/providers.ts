@@ -101,7 +101,7 @@ export class GoogleCalendar implements CalendarProvider {
     const cancelled = item.status === 'cancelled';
     const allDay = Boolean(item.start?.date);
     const range = allDay ? fromAllDayDates(item.start.date, item.end?.date) : { startsAt: new Date(item.start?.dateTime ?? 0), endsAt: item.end?.dateTime ? new Date(item.end.dateTime) : null };
-    return { id: String(item.id), etag: String(item.etag ?? item.updated ?? ''), title: String(item.summary ?? ''), description: item.description ?? null, location: item.location ?? null, isAllDay: allDay, startsAt: range.startsAt, endsAt: range.endsAt, updatedAt: new Date(item.updated ?? Date.now()), cancelled };
+    return { id: String(item.id), etag: String(item.etag ?? item.updated ?? ''), title: String(item.summary ?? ''), description: item.description ?? null, location: item.location ?? null, isAllDay: allDay, startsAt: range.startsAt, endsAt: range.endsAt, updatedAt: new Date(item.updated ?? Date.now()), cancelled, private: item.visibility === 'private' || item.visibility === 'confidential' };
   }
   async list(token: string, window: Window) { return (await this.read(token, window, null)).events; }
 
@@ -190,7 +190,7 @@ export class MicrosoftCalendar implements CalendarProvider {
     const allDay = item.isAllDay === true;
     const start = this.utc(item.start?.dateTime ?? '1970-01-01T00:00:00'); const end = item.end?.dateTime ? this.utc(item.end.dateTime) : null;
     const range = allDay ? fromAllDayDates(start.toISOString().slice(0, 10), end ? end.toISOString().slice(0, 10) : undefined) : { startsAt: start, endsAt: end };
-    return { id: String(item.id), etag: String(item['@odata.etag'] ?? item.lastModifiedDateTime ?? ''), title: String(item.subject ?? ''), description: (typeof item.body?.content === 'string' ? item.body.content : item.bodyPreview) ?? null, location: item.location?.displayName ?? null, isAllDay: allDay, startsAt: range.startsAt, endsAt: range.endsAt, updatedAt: new Date(item.lastModifiedDateTime ?? Date.now()), cancelled: item.isCancelled === true };
+    return { id: String(item.id), etag: String(item['@odata.etag'] ?? item.lastModifiedDateTime ?? ''), title: String(item.subject ?? ''), description: (typeof item.body?.content === 'string' ? item.body.content : item.bodyPreview) ?? null, location: item.location?.displayName ?? null, isAllDay: allDay, startsAt: range.startsAt, endsAt: range.endsAt, updatedAt: new Date(item.lastModifiedDateTime ?? Date.now()), cancelled: item.isCancelled === true, private: item.sensitivity === 'private' || item.sensitivity === 'confidential' };
   }
   /** The next page the provider names, only if it is on the provider's own address: the access token is sent with it, so a link elsewhere must not be followed. */
   private sameOrigin(link: unknown): string | null {

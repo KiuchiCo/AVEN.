@@ -17,7 +17,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { taskSummarySelect } from './task-overview-rules.js';
 import { AutomationsService } from './automations.service.js';
 import { documentTypes } from './document-library-rules.js';
-import { canAdminister, hiddenIdsFor, hiddenLinksFor, unlinkHidden, startBeforeDue, viewerOf, visibleProjectWhere, visibleTaskWhere, type ProjectAccessor } from './project-rules.js';
+import { canAdminister, hiddenIdsFor, hiddenLinksFor, unlinkHidden, startBeforeDue, viewerOf, visibleEventWhere, visibleProjectWhere, visibleTaskWhere, type ProjectAccessor } from './project-rules.js';
 
 const projectStatuses = ['PLANNING', 'IN_PROGRESS', 'ON_HOLD', 'COMPLETED', 'ARCHIVED'] as const;
 const projectVisibilities = ['WORKSPACE', 'TEAM'] as const;
@@ -487,7 +487,7 @@ export class ProductivityService {
         project: { select: { id: true, name: true } },
         milestone: { select: { id: true, title: true } },
         assignee: { select: { id: true, displayName: true } },
-        events: { select: { id: true, title: true, startsAt: true } },
+        events: { where: visibleEventWhere(actor.userId), select: { id: true, title: true, startsAt: true } },
         dependsOn: { select: { id: true, title: true, status: true } },
         blocks: { select: { id: true, title: true, status: true } },
         parent: { select: { id: true, title: true } },
@@ -1220,12 +1220,12 @@ export class ProductivityService {
     return comment;
   }
 
-  /** A comment (and the replies under it) can be removed by whoever wrote it, or by a workspace administrator. */
+  /** A comment (and the replies under it) can be removed by whoever wrote it, or by the workspace's owner or an administrator. */
   async deleteDocumentComment(identity: AuthenticatedIdentity, workspaceId: string, documentId: string, commentId: string) {
     const actor = await this.projectActor(identity, workspaceId, true);
     const comment = await this.prisma.documentComment.findFirst({ where: { id: commentId, documentId, workspaceId } });
     if (!comment) throw new NotFoundException('Comment not found for this document.');
-    if (comment.createdById !== actor.userId && actor.role !== 'ADMINISTRATOR') throw new ForbiddenException('You can only delete your own comments.');
+    if (comment.createdById !== actor.userId && actor.role !== 'OWNER' && actor.role !== 'ADMINISTRATOR') throw new ForbiddenException('You can only delete your own comments.');
     await this.prisma.documentComment.delete({ where: { id: comment.id } });
     await this.recordActivity(workspaceId, actor.userId, 'DOCUMENT', documentId, 'deleted a comment');
     return { id: comment.id, deleted: true };
@@ -1250,12 +1250,12 @@ export class ProductivityService {
   async listCalendarEvents(identity: AuthenticatedIdentity, workspaceId: string) {
     const userId = await this.requireMembership(identity, workspaceId);
     const [newestFirst, hidden] = await Promise.all([this.prisma.calendarEvent.findMany({
-      where: { workspaceId },
+      where: { workspaceId, ...visibleEventWhere(userId) },
       orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
       take: ProductivityService.eventListLimit + 1,
       include: { task: { select: { id: true, title: true } }, project: { select: { id: true, name: true } } },
     }), hiddenLinksFor(this.prisma, workspaceId, userId)]);
-    const events = newestFirst.slice(0, ProductivityService.eventListLimit).reverse().map((event) => unlinkHidden(event, hidden));
+    const events = newestFirst.slice(0, ProductivityService.eventListLimit).reverse().map(({ privateToId, sourceConnectionId: _source, providerPrivate: _marked, ...event }) => ({ ...unlinkHidden(event, hidden), onlyMe: privateToId !== null }));
     return { events, truncated: newestFirst.length > ProductivityService.eventListLimit };
   }
 
@@ -1274,7 +1274,7 @@ export class ProductivityService {
       this.prisma.workspaceDatabase.findMany({ where: { workspaceId, OR: [{ name: contains }, { description: contains }] }, orderBy: { updatedAt: 'desc' }, take: 8, select: { id: true, name: true, description: true, updatedAt: true } }),
       this.searchDatabaseRecords(workspaceId, needle),
       this.prisma.knowledgeItem.findMany({ where: { workspaceId, archivedAt: null, OR: [{ title: contains }, { content: contains }, { tags: { has: query.toLocaleLowerCase() } }] }, orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }], take: 12, select: { id: true, title: true, content: true, tags: true, updatedAt: true } }),
-      this.prisma.calendarEvent.findMany({ where: { workspaceId, OR: [{ title: contains }, { description: contains }, { location: contains }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, description: true, location: true, startsAt: true, updatedAt: true } }),
+      this.prisma.calendarEvent.findMany({ where: { workspaceId, AND: [visibleEventWhere(seer.userId), { OR: [{ title: contains }, { description: contains }, { location: contains }] }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, description: true, location: true, startsAt: true, updatedAt: true } }),
       this.prisma.decision.findMany({ where: { workspaceId, OR: [{ title: contains }, { details: contains }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, details: true, status: true, kind: true, updatedAt: true } }),
     ]);
     const results = [
@@ -1356,7 +1356,7 @@ export class ProductivityService {
     const actorId = await this.requireMembership(identity, workspaceId, true);
     const body = objectInput(input);
     const baseUpdatedAt = parseBaseUpdatedAt(body.baseUpdatedAt);
-    const existing = await this.prisma.calendarEvent.findFirst({ where: { id: eventId, workspaceId }, select: { id: true, title: true, startsAt: true, endsAt: true, recurrence: true, recurrenceInterval: true, recurrenceUntil: true, recurrenceTimeZone: true } });
+    const existing = await this.prisma.calendarEvent.findFirst({ where: { id: eventId, workspaceId, ...visibleEventWhere(actorId) }, select: { id: true, title: true, startsAt: true, endsAt: true, recurrence: true, recurrenceInterval: true, recurrenceUntil: true, recurrenceTimeZone: true } });
     if (!existing) throw new NotFoundException('Calendar event not found in this workspace.');
     const data: { title?: string; startsAt?: Date; endsAt?: Date | null; taskId?: string | null; projectId?: string | null; description?: string | null; location?: string | null; type?: typeof calendarEventTypes[number]; isAllDay?: boolean; recurrence?: typeof calendarRecurrences[number] | null; recurrenceInterval?: number; recurrenceUntil?: Date | null; recurrenceTimeZone?: string | null } = {};
     if ('title' in body) data.title = textField(body.title, 'Event title', 200);
@@ -1391,14 +1391,15 @@ export class ProductivityService {
     const recurrenceTimeZone = 'recurrenceTimeZone' in data ? data.recurrenceTimeZone : existing.recurrenceTimeZone;
     validateRecurrence(recurrence ?? null, recurrenceUntil ?? null, startsAt, recurrenceTimeZone ?? null);
     const include = { task: { select: { id: true, title: true } }, project: { select: { id: true, name: true } } };
-    const saved = await this.prisma.calendarEvent.updateMany({ where: { id: eventId, workspaceId, updatedAt: baseUpdatedAt }, data });
+    const saved = await this.prisma.calendarEvent.updateMany({ where: { id: eventId, workspaceId, updatedAt: baseUpdatedAt, ...visibleEventWhere(actorId) }, data });
     if (saved.count !== 1) {
-      const current = await this.prisma.calendarEvent.findFirst({ where: { id: eventId, workspaceId }, include });
+      const current = await this.prisma.calendarEvent.findFirst({ where: { id: eventId, workspaceId, ...visibleEventWhere(actorId) }, include });
       if (!current) throw new NotFoundException('Calendar event not found in this workspace.');
       throw eventConflict(current);
     }
     const updated = await this.prisma.calendarEvent.findFirstOrThrow({ where: { id: eventId, workspaceId }, include });
-    await this.recordActivity(workspaceId, actorId, 'CALENDAR', eventId, `updated ${updated.recurrence ? 'recurring series' : 'event'} “${updated.title}”`);
+    // A private event's title must not reach the workspace's activity feed or anyone else's Inbox.
+    if (!updated.privateToId) await this.recordActivity(workspaceId, actorId, 'CALENDAR', eventId, `updated ${updated.recurrence ? 'recurring series' : 'event'} “${updated.title}”`);
     this.calendarSync?.requestPush(workspaceId);
     return updated;
   }
@@ -1439,10 +1440,10 @@ export class ProductivityService {
 
   async deleteCalendarEvent(identity: AuthenticatedIdentity, workspaceId: string, eventId: string) {
     const actorId = await this.requireMembership(identity, workspaceId, true);
-    const event = await this.prisma.calendarEvent.findFirst({ where: { id: eventId, workspaceId }, select: { id: true, title: true, recurrence: true } });
+    const event = await this.prisma.calendarEvent.findFirst({ where: { id: eventId, workspaceId, ...visibleEventWhere(actorId) }, select: { id: true, title: true, recurrence: true, privateToId: true } });
     if (!event) throw new NotFoundException('Calendar event not found in this workspace.');
     await this.prisma.$transaction([
-      this.prisma.workspaceActivity.create({ data: { workspaceId, actorId, entityType: 'CALENDAR', entityId: eventId, message: `removed ${event.recurrence ? 'recurring series' : 'event'} “${event.title}” from calendar` } }),
+      this.prisma.workspaceActivity.create({ data: { workspaceId, actorId, entityType: 'CALENDAR', entityId: eventId, message: event.privateToId ? 'removed a private event from their calendar' : `removed ${event.recurrence ? 'recurring series' : 'event'} “${event.title}” from calendar` } }),
       this.prisma.calendarEvent.delete({ where: { id: eventId } }),
     ]);
     this.calendarSync?.requestPush(workspaceId);

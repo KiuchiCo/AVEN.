@@ -52,7 +52,7 @@ export default function PrivacyPage() {
         <li>Change your details, language and notification preferences in Settings.</li>
         <li>Download a copy of your data from Settings at any time.</li>
         <li>Delete your account from Settings. Workspaces you own that have other members or a paid plan must be handed over or deleted first.</li>
-        <li>Disconnect a calendar from Settings → Connections.</li>
+        <li>Disconnect a calendar from Settings → Connected apps.</li>
       </ul>
 
       <h2>Questions</h2>

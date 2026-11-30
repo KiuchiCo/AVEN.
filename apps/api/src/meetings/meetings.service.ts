@@ -5,7 +5,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import { AiService } from '../ai/ai.service.js';
 import { DecisionsService } from '../decisions/decisions.service.js';
 import { ProductivityService } from '../productivity/productivity.service.js';
-import { hiddenLinksFor } from '../productivity/project-rules.js';
+import { hiddenLinksFor, visibleEventWhere } from '../productivity/project-rules.js';
 import { extractProposals, proposalsFromAi, similarity, type Proposal } from './meeting-rules.js';
 
 type PrepItem = { type: 'TASK' | 'MILESTONE' | 'DOCUMENT' | 'DECISION' | 'ACTIVITY' | 'QUESTION' | 'PERSON'; id: string; title: string; href: string | null; why: string };
@@ -25,7 +25,7 @@ export class MeetingsService {
     const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId);
     if (!uuid.test(eventId)) throw new BadRequestException('Choose an event.');
     const hidden = await hiddenLinksFor(this.prisma, workspaceId, userId);
-    const event = await this.prisma.calendarEvent.findFirst({ where: { id: eventId, workspaceId }, include: { project: { select: { id: true, name: true } }, task: { select: { id: true, title: true, projectId: true } } } });
+    const event = await this.prisma.calendarEvent.findFirst({ where: { id: eventId, workspaceId, ...visibleEventWhere(userId) }, include: { project: { select: { id: true, name: true } }, task: { select: { id: true, title: true, projectId: true } } } });
     if (!event || (event.projectId && hidden.has(event.projectId))) throw new NotFoundException('Event not found in this workspace.');
     const items: PrepItem[] = [];
     const project = event.project;
@@ -83,7 +83,7 @@ export class MeetingsService {
     const record = await this.prisma.meetingRecord.findFirst({ where: { id: meetingId, workspaceId } });
     if (!record || (record.projectId && (await hiddenLinksFor(this.prisma, workspaceId, userId)).has(record.projectId))) throw new NotFoundException('Meeting not found in this workspace.');
     const project = record.projectId ? await this.prisma.project.findFirst({ where: { id: record.projectId, workspaceId }, select: { id: true, name: true } }) : null;
-    const event = record.eventId ? await this.prisma.calendarEvent.findFirst({ where: { id: record.eventId, workspaceId }, select: { id: true, title: true, startsAt: true } }) : null;
+    const event = record.eventId ? await this.prisma.calendarEvent.findFirst({ where: { id: record.eventId, workspaceId, ...visibleEventWhere(userId) }, select: { id: true, title: true, startsAt: true } }) : null;
     return { ...record, project, event };
   }
 

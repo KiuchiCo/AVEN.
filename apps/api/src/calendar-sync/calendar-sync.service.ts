@@ -43,7 +43,7 @@ export class CalendarSyncService {
   private redirectUri() { return `${readApiEnvironment().calendar.apiPublicUrl}/api/v1/integrations/calendar/callback`; }
   private webUrl(path: string) { return `${readApiEnvironment().webBaseUrl.replace(/\/$/, '')}${path}`; }
 
-  /** Connecting and managing calendars is for owners and administrators: the events become visible to everyone in the workspace. */
+  /** Connecting and managing calendars is for owners and administrators. Imported events are private to the person who connected them unless they share them. */
   private async manager(identity: AuthenticatedIdentity, workspaceId: string) {
     const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId, true);
     const membership = await this.prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId, userId } }, select: { role: true } });
@@ -52,14 +52,14 @@ export class CalendarSyncService {
   }
 
   async overview(identity: AuthenticatedIdentity, workspaceId: string) {
-    await this.manager(identity, workspaceId);
+    const userId = await this.manager(identity, workspaceId);
     const { calendar } = readApiEnvironment();
-    const connections = await this.prisma.calendarConnection.findMany({ where: { workspaceId }, orderBy: { createdAt: 'asc' }, select: { id: true, provider: true, accountEmail: true, pushEnabled: true, status: true, lastSyncedAt: true, lastError: true, syncingSince: true, createdAt: true, connectedBy: { select: { displayName: true } } } });
+    const connections = await this.prisma.calendarConnection.findMany({ where: { workspaceId }, orderBy: { createdAt: 'asc' }, select: { id: true, provider: true, accountEmail: true, pushEnabled: true, shareEvents: true, status: true, lastSyncedAt: true, lastError: true, syncingSince: true, createdAt: true, connectedById: true, connectedBy: { select: { displayName: true } } } });
     const providers = (['GOOGLE', 'MICROSOFT'] as const).map((key) => ({ key, label: key === 'GOOGLE' ? 'Google Calendar' : 'Outlook Calendar', configured: this.byKey.has(key) && Boolean(calendar.tokenKey), setup: key === 'GOOGLE' ? 'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET' : 'MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET' }));
     const pending = await this.pendingOutbound(workspaceId);
     // What turning on "send AVEN events" would send for the first time: every AVEN event in the synced window that isn't paired with a calendar event yet.
-    const unsentEvents = await this.prisma.calendarEvent.count({ where: { workspaceId, recurrence: null, startsAt: { gte: new Date(Date.now() - 30 * DAY), lte: new Date(Date.now() + 180 * DAY) }, externalLinks: { none: {} } } });
-    return { providers, connections: connections.map(({ syncingSince, ...rest }) => ({ ...rest, syncing: Boolean(syncingSince && syncingSince.getTime() > Date.now() - STALE_CLAIM_MS), pendingOutbound: pending.get(rest.id) ?? 0, unsentEvents })), redirectUri: this.redirectUri() };
+    const unsentEvents = await this.prisma.calendarEvent.count({ where: { workspaceId, privateToId: null, recurrence: null, startsAt: { gte: new Date(Date.now() - 30 * DAY), lte: new Date(Date.now() + 180 * DAY) }, externalLinks: { none: {} } } });
+    return { providers, connections: connections.map(({ syncingSince, connectedById, ...rest }) => ({ ...rest, mine: connectedById === userId, syncing: Boolean(syncingSince && syncingSince.getTime() > Date.now() - STALE_CLAIM_MS), pendingOutbound: pending.get(rest.id) ?? 0, unsentEvents })), redirectUri: this.redirectUri() };
   }
 
   /**
@@ -71,7 +71,7 @@ export class CalendarSyncService {
       SELECT c.id,
         (SELECT count(*) FROM external_event_links l WHERE l."connectionId" = c.id AND l."eventId" IS NULL)
         + (SELECT count(*) FROM external_event_links l JOIN calendar_events e ON e.id = l."eventId" WHERE l."connectionId" = c.id AND e.recurrence IS NULL AND e."updatedAt" > l."localSyncedAt")
-        + (SELECT count(*) FROM calendar_events e WHERE e."workspaceId" = c."workspaceId" AND e.recurrence IS NULL AND e."startsAt" BETWEEN now() - interval '30 days' AND now() + interval '180 days' AND (c."pushFrom" IS NULL OR e."createdAt" >= c."pushFrom") AND NOT EXISTS (SELECT 1 FROM external_event_links x WHERE x."eventId" = e.id)) AS pending
+        + (SELECT count(*) FROM calendar_events e WHERE e."workspaceId" = c."workspaceId" AND e."privateToId" IS NULL AND e.recurrence IS NULL AND e."startsAt" BETWEEN now() - interval '30 days' AND now() + interval '180 days' AND (c."pushFrom" IS NULL OR e."createdAt" >= c."pushFrom") AND NOT EXISTS (SELECT 1 FROM external_event_links x WHERE x."eventId" = e.id)) AS pending
       FROM calendar_connections c WHERE c."workspaceId" = ${workspaceId}::uuid AND c."pushEnabled" = true AND c.status = 'ACTIVE'`;
     return new Map(rows.map((row) => [row.id, Number(row.pending)]));
   }
@@ -116,16 +116,32 @@ export class CalendarSyncService {
     return connection;
   }
 
+  /**
+   * Sending AVEN events into the calendar, and sharing its imported events with the workspace. Both are the choice of the person whose calendar it is,
+   * so only the one who connected it can change them (another administrator can still disconnect it).
+   */
   async setPush(identity: AuthenticatedIdentity, workspaceId: string, connectionId: string, input: unknown) {
-    await this.manager(identity, workspaceId); await this.owned(workspaceId, connectionId);
-    const body = (input && typeof input === 'object' ? input : {}) as { pushEnabled?: unknown; existing?: unknown };
-    const pushEnabled = body.pushEnabled;
-    if (typeof pushEnabled !== 'boolean') throw new BadRequestException('pushEnabled must be true or false.');
+    const userId = await this.manager(identity, workspaceId); await this.owned(workspaceId, connectionId);
+    const connection = await this.prisma.calendarConnection.findUniqueOrThrow({ where: { id: connectionId }, select: { connectedById: true, pushEnabled: true, shareEvents: true } });
+    if (connection.connectedById !== userId) throw new ForbiddenException('Only the person who connected this calendar can change what it sends and shares.');
+    const body = (input && typeof input === 'object' ? input : {}) as { pushEnabled?: unknown; existing?: unknown; shareEvents?: unknown };
+    if (body.pushEnabled === undefined && body.shareEvents === undefined) throw new BadRequestException('Send pushEnabled or shareEvents.');
+    if (body.pushEnabled !== undefined && typeof body.pushEnabled !== 'boolean') throw new BadRequestException('pushEnabled must be true or false.');
+    if (body.shareEvents !== undefined && typeof body.shareEvents !== 'boolean') throw new BadRequestException('shareEvents must be true or false.');
     if (body.existing !== undefined && body.existing !== 'send' && body.existing !== 'skip') throw new BadRequestException('existing must be "send" or "skip".');
+    const pushEnabled = typeof body.pushEnabled === 'boolean' ? body.pushEnabled : connection.pushEnabled;
+    const shareEvents = typeof body.shareEvents === 'boolean' ? body.shareEvents : connection.shareEvents;
     // Turning sending on can leave the events that already exist in AVEN out ("skip"): only ones made from now on are sent.
-    const pushFrom = pushEnabled && body.existing === 'skip' ? new Date() : pushEnabled && body.existing === 'send' ? null : undefined;
-    await this.prisma.calendarConnection.update({ where: { id: connectionId }, data: { pushEnabled, ...(pushFrom !== undefined ? { pushFrom } : {}) } });
-    return { pushEnabled };
+    const pushFrom = body.pushEnabled === true && body.existing === 'skip' ? new Date() : body.pushEnabled === true && body.existing === 'send' ? null : undefined;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.calendarConnection.update({ where: { id: connectionId }, data: { pushEnabled, shareEvents, ...(pushFrom !== undefined ? { pushFrom } : {}) } });
+      // Sharing applies at once to everything already imported from this calendar, except events the calendar itself marks private.
+      if (shareEvents !== connection.shareEvents) {
+        await tx.calendarEvent.updateMany({ where: { workspaceId, sourceConnectionId: connectionId, providerPrivate: false }, data: { privateToId: shareEvents ? null : connection.connectedById } });
+        await tx.calendarEvent.updateMany({ where: { workspaceId, sourceConnectionId: connectionId, providerPrivate: true }, data: { privateToId: connection.connectedById } });
+      }
+    });
+    return { pushEnabled, shareEvents };
   }
 
   /** Disconnecting stops syncing and forgets the tokens. Events already imported stay in AVEN; they just stop updating. */
@@ -245,7 +261,7 @@ export class CalendarSyncService {
         const known = new Set((await this.prisma.externalEventLink.findMany({ where: { connectionId }, select: { externalId: true } })).map((link) => link.externalId));
         const strays = remote.filter((item) => !item.cancelled && !known.has(item.id) && provider.isSentCopy!(item.id));
         if (strays.length) {
-          const candidates = await this.prisma.calendarEvent.findMany({ where: { workspaceId: connection.workspaceId, externalLinks: { none: {} } }, select: { id: true } });
+          const candidates = await this.prisma.calendarEvent.findMany({ where: { workspaceId: connection.workspaceId, privateToId: null, externalLinks: { none: {} } }, select: { id: true } });
           const eventFor = new Map(candidates.map((candidate) => [provider.idForKey!(`${connection.id}:${candidate.id}`), candidate.id]));
           for (const stray of strays) {
             const eventId = eventFor.get(stray.id); if (!eventId) continue;
@@ -259,7 +275,7 @@ export class CalendarSyncService {
       const events = eventIds.length ? await this.prisma.calendarEvent.findMany({ where: { workspaceId: connection.workspaceId, id: { in: eventIds } } }) : [];
       const eventById = new Map(events.map((event) => [event.id, event]));
       const locals = new Map(events.map((event) => [event.id, { id: event.id, updatedAt: event.updatedAt, startsAt: event.startsAt, recurring: event.recurrence !== null }]));
-      const unlinkedRows = connection.pushEnabled ? await this.prisma.calendarEvent.findMany({ where: { workspaceId: connection.workspaceId, externalLinks: { none: {} }, ...(connection.pushFrom ? { createdAt: { gte: connection.pushFrom } } : {}), startsAt: { gte: window.from, lte: window.to } }, take: 500 }) : [];
+      const unlinkedRows = connection.pushEnabled ? await this.prisma.calendarEvent.findMany({ where: { workspaceId: connection.workspaceId, privateToId: null, externalLinks: { none: {} }, ...(connection.pushFrom ? { createdAt: { gte: connection.pushFrom } } : {}), startsAt: { gte: window.from, lte: window.to } }, take: 500 }) : [];
       const unlinkedById = new Map(unlinkedRows.map((event) => [event.id, event]));
       const plan = planSync({ remote, links: links.map((link) => ({ id: link.id, eventId: link.eventId, externalId: link.externalId, etag: link.etag, localSyncedAt: link.localSyncedAt })), locals, unlinked: unlinkedRows.map((event) => ({ id: event.id, updatedAt: event.updatedAt, startsAt: event.startsAt, recurring: event.recurrence !== null })), pushEnabled: connection.pushEnabled, partial: incremental, window });
       summary.skippedRecurring = plan.skippedRecurring;
@@ -302,20 +318,22 @@ export class CalendarSyncService {
     return summary;
   }
 
-  private async apply(action: Action, c: { connection: { id: string; workspaceId: string }; provider: CalendarProvider; token: string; label: string; eventById: Map<string, any>; unlinkedById: Map<string, any>; summary: SyncSummary; notes: string[] }) {
+  private async apply(action: Action, c: { connection: { id: string; workspaceId: string; connectedById: string; shareEvents: boolean }; provider: CalendarProvider; token: string; label: string; eventById: Map<string, any>; unlinkedById: Map<string, any>; summary: SyncSummary; notes: string[] }) {
     const { connection, provider, token, summary } = c;
     switch (action.type) {
       case 'createLocal': {
         const content = toContent(action.remote);
         await this.prisma.$transaction(async (tx) => {
-          const event = await tx.calendarEvent.create({ data: { workspaceId: connection.workspaceId, type: 'OTHER', ...content } });
+          const event = await tx.calendarEvent.create({ data: { workspaceId: connection.workspaceId, type: 'OTHER', ...content, ...importedVisibility(connection, action.remote) } });
           await tx.externalEventLink.create({ data: { connectionId: connection.id, eventId: event.id, externalId: action.remote.id, etag: action.remote.etag, localSyncedAt: event.updatedAt } });
         }).catch((error) => { if ((error as { code?: string }).code !== 'P2002') throw error; });
         summary.imported += 1; return;
       }
       case 'updateLocal': {
         const content = toContent(action.remote); const current = c.eventById.get(action.eventId);
-        const event = await this.prisma.calendarEvent.update({ where: { id: action.eventId }, data: content });
+        // An event that came from this calendar follows its privacy marking; one made in AVEN and sent there keeps its own visibility.
+        const imported = current?.sourceConnectionId === connection.id;
+        const event = await this.prisma.calendarEvent.update({ where: { id: action.eventId }, data: { ...content, ...(imported ? importedVisibility(connection, action.remote) : {}) } });
         await this.prisma.externalEventLink.update({ where: { id: action.linkId }, data: { etag: action.remote.etag, localSyncedAt: event.updatedAt } });
         if (!current || !sameContent(content, toLocalContent(current))) summary.updated += 1;
         if (action.conflict) { summary.conflicts += 1; c.notes.push(`“${event.title}” was edited in both places; the newer copy from ${c.label} was kept.`); }
@@ -350,4 +368,10 @@ export class CalendarSyncService {
       case 'dropLink': await this.prisma.externalEventLink.deleteMany({ where: { id: action.linkId } }); return;
     }
   }
+}
+
+/** Who may see an event imported through a connection: everyone when the calendar is shared and the event isn't marked private there, otherwise only the person who connected it. */
+export function importedVisibility(connection: { id: string; connectedById: string; shareEvents: boolean }, remote: { private?: boolean }) {
+  const providerPrivate = remote.private === true;
+  return { sourceConnectionId: connection.id, providerPrivate, privateToId: connection.shareEvents && !providerPrivate ? null : connection.connectedById };
 }

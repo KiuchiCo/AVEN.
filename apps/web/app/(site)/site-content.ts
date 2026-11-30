@@ -79,12 +79,12 @@ export const features: Feature[] = [
     everyday: 'Your events and due dates. It can sync with Google or Outlook.',
     line: 'Your events and deadlines, with Google and Outlook in sync.',
     title: 'One calendar for your time and your work.',
-    intro: 'Meetings, deadlines and plans side by side. Connect Google Calendar or Outlook and changes travel both ways.',
+    intro: 'Meetings, deadlines and plans side by side. Connect Google Calendar or Outlook to bring your events in, and send AVEN. events back if you want.',
     capabilities: [
       { title: 'Day, week, month and agenda', body: 'Move between views in a click, with task deadlines shown alongside your events.' },
       { title: 'Drag to reschedule', body: 'Drag an event to another day or hour, or stretch it to change how long it lasts, then undo with one click if you change your mind. On a phone, change times in the event itself.' },
-      { title: 'Repeating events', body: 'Daily, weekly or monthly series, with single occurrences you can change on their own.' },
-      { title: 'Two-way sync', body: 'Connect Google Calendar or Microsoft Outlook. Events you add or change in either place appear in the other.' },
+      { title: 'Repeating events', body: 'Daily, weekly or monthly series, changed together as one series.' },
+      { title: 'Two-way sync, private by default', body: 'Connect Google Calendar or Microsoft Outlook. Your events come into AVEN. and keep updating, visible only to you unless you share that calendar with your workspace. Events made in AVEN. go back to it only if you turn that on.' },
     ],
     details: ['Times kept correct across time zones and daylight saving', 'Export your calendar as iCal for any other calendar app', 'If someone else changes an event while you edit it, you are told instead of their change being overwritten'],
     shot: { src: '/site/workspace/calendar.jpg', alt: 'The AVEN. calendar in week view' },
@@ -149,7 +149,7 @@ export const features: Feature[] = [
       { title: 'Link items together', body: 'Connect an item to items in another database, such as each assignment to its subject, or each job to its client. These links are called relations, and a map shows how everything connects. A rollup adds up linked items, like the hours spent on one subject.' },
       { title: 'Bring data in and out', body: 'Bring in a spreadsheet saved as a CSV file, or save your database as one. Large databases stay quick.' },
     ],
-    details: ['Each item opens as a full page you can write in', 'Formulas and rollups update when the details they use change', 'Databases can also live inside documents'],
+    details: ['Each item holds the details you choose: text, numbers, dates, checkboxes, a status and links to other items', 'Formulas and rollups update when the details they use change', 'Databases can also live inside documents'],
     related: ['documents', 'analytics', 'automations'],
   },
   {
@@ -355,10 +355,10 @@ export const featureBySlug = (slug: string) => features.find((feature) => featur
 export type Integration = { name: string; kind: string; body: string; status: 'Available' | 'Built in' };
 /** Only connections AVEN. has code for. */
 export const integrations: Integration[] = [
-  { name: 'Google Calendar', kind: 'Calendar', body: 'Two-way sync of events. Connect your Google account in Settings → Connections; disconnecting removes AVEN.’s access.', status: 'Available' },
+  { name: 'Google Calendar', kind: 'Calendar', body: 'Two-way sync of events, private to you unless you share them. Connect your Google account in Settings → Connected apps; disconnecting removes AVEN.’s access.', status: 'Available' },
   { name: 'Microsoft Outlook', kind: 'Calendar', body: 'Two-way sync with your Outlook or Microsoft 365 calendar, connected the same way.', status: 'Available' },
   { name: 'iCal', kind: 'Calendar', body: 'Export your AVEN. calendar as an .ics file for any calendar app.', status: 'Built in' },
-  { name: 'Webhooks', kind: 'Automations', body: 'Automation steps can send a message to any public web address when something happens in AVEN.', status: 'Built in' },
+  { name: 'Webhooks', kind: 'Automations', body: 'On Pro, Business and Enterprise, automation steps can send a message to any public web address when something happens in AVEN. (outgoing only).', status: 'Built in' },
   { name: 'Web search', kind: 'Intelligence', body: 'AVEN Intelligence can search the web for current information and cite its sources.', status: 'Built in' },
   { name: 'CSV', kind: 'Data', body: 'Import and export tasks and database records as CSV, for spreadsheets and other tools.', status: 'Built in' },
   { name: 'PDF and Word', kind: 'Documents', body: 'Export any document as PDF or Word, including from a share link when downloads are allowed.', status: 'Built in' },

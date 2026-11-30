@@ -40,7 +40,7 @@ test.describe('signing in and out', () => {
   });
 });
 
-const screens = ['/workspace', '/workspace/tasks', '/workspace/projects', '/workspace/documents', '/workspace/databases', '/workspace/calendar', '/workspace/messages', '/workspace/files', '/workspace/inbox', '/workspace/knowledge', '/workspace/whiteboards', '/workspace/automations', '/workspace/intelligence', '/workspace/analytics', '/workspace/settings'];
+const screens = ['/workspace', '/workspace/tasks', '/workspace/projects', '/workspace/documents', '/workspace/databases', '/workspace/calendar', '/workspace/messages', '/workspace/files', '/workspace/inbox', '/workspace/knowledge', '/workspace/whiteboards', '/workspace/automations', '/workspace/intelligence', '/workspace/analytics', '/workspace/settings', '/workspace/settings/connections', '/workspace/members'];
 for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]] as const) {
   test.describe(`every screen at ${width} × ${height}`, () => {
     test.use({ viewport: { width, height } });
@@ -57,6 +57,21 @@ for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]] as const) {
 }
 
 test.describe('working journeys', () => {
+  test('a task with no project can have its labels edited on its own page, at phone width too', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page); await page.goto('/workspace/tasks');
+    const title = `E2E standalone ${Date.now()}`;
+    await page.locator('#quick-add-task').fill(title); await page.locator('#quick-add-task').press('Enter');
+    await page.getByRole('link', { name: title }).first().click();
+    await page.getByRole('button', { name: 'Edit labels' }).click();
+    await page.getByRole('textbox', { name: 'Labels' }).fill('Errands, home');
+    await page.getByRole('button', { name: 'Save labels' }).click();
+    await expect(page.getByText('#errands', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
+    await page.reload(); await expect(page.getByText('#home', { exact: true }).first()).toBeVisible({ timeout: 15_000 }); // saved, not just shown
+    expect(await sidewaysOverflow(page), 'sideways overflow in px').toBeLessThanOrEqual(1);
+    expect(await accessibilityProblems(page)).toEqual([]);
+  });
+
   test('create a project, see it in the list, and open it', async ({ page }) => {
     await signIn(page); await page.goto('/workspace/projects');
     const name = `E2E project ${Date.now()}`;

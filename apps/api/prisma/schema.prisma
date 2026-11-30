@@ -148,6 +148,7 @@ model User {
   messageReactions      ChannelMessageReaction[]
   channelReads          ChannelRead[]        @relation("ChannelReader")
   calendarConnections   CalendarConnection[] @relation("CalendarConnector")
+  privateEvents         CalendarEvent[]      @relation("PrivateEventOwner")
   favourites            Favourite[]          @relation("FavouriteOwner")
   documentSharesCreated DocumentShare[]      @relation("DocumentShareCreator")
   channelMemberships    ChannelMember[]      @relation("ChannelParticipant")
@@ -692,15 +693,26 @@ model CalendarEvent {
   recurrenceUntil    DateTime?           @db.Timestamptz(3)
   recurrenceTimeZone String?             @db.VarChar(80)
   externalUid        String?             @db.VarChar(255)
+  /// Set when only this person may see the event: one imported from their calendar that they haven't shared, or one their calendar marks private.
+  /// Null means everyone in the workspace can see it.
+  privateToId        String?             @db.Uuid
+  /// The calendar connection this event was imported through (null for events made in AVEN or imported from a file).
+  sourceConnectionId String?             @db.Uuid
+  /// The provider marks the event private or confidential, so it stays private even when its calendar is shared.
+  providerPrivate    Boolean             @default(false)
   createdAt          DateTime            @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime            @updatedAt @db.Timestamptz(3)
   workspace          Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   task               Task?               @relation(fields: [taskId], references: [id], onDelete: SetNull)
   project            Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  privateTo          User?               @relation("PrivateEventOwner", fields: [privateToId], references: [id], onDelete: Cascade)
+  sourceConnection   CalendarConnection? @relation("ImportedEvents", fields: [sourceConnectionId], references: [id], onDelete: SetNull)
 
   externalLinks ExternalEventLink[]
 
   @@unique([workspaceId, externalUid])
+  @@index([workspaceId, privateToId])
+  @@index([sourceConnectionId])
   @@index([workspaceId, startsAt])
   @@index([taskId])
   @@index([projectId])
@@ -884,6 +896,20 @@ model FileVersion {
   @@unique([fileId, version])
   @@index([workspaceId])
   @@map("file_versions")
+}
+
+/// A stored object whose database record is gone and which still has to be removed from storage. Written in the same transaction
+/// that deletes the record, so a failed or interrupted storage call is retried instead of leaving the object behind for ever.
+model StorageDeletion {
+  id            String   @id @default(uuid()) @db.Uuid
+  storageKey    String   @unique @db.VarChar(255)
+  attempts      Int      @default(0)
+  lastError     String?  @db.VarChar(300)
+  nextAttemptAt DateTime @default(now()) @db.Timestamptz(3)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([nextAttemptAt])
+  @@map("storage_deletions")
 }
 
 /// Links a file to exactly one task, document, or project (enforced by a CHECK constraint in the migration).
@@ -1258,6 +1284,8 @@ model CalendarConnection {
   pushEnabled     Boolean             @default(false)
   /// When set, only events created in AVEN after this time are sent (the person chose not to send what already existed).
   pushFrom        DateTime?           @db.Timestamptz(3)
+  /// Show the events imported from this calendar to everyone in the workspace. Off by default: they are visible only to the person who connected it.
+  shareEvents     Boolean             @default(false)
   /// ACTIVE, or NEEDS_ATTENTION when the provider refused our tokens and the person must reconnect.
   status          String              @default("ACTIVE") @db.VarChar(20)
   lastSyncedAt    DateTime?           @db.Timestamptz(3)
@@ -1277,6 +1305,7 @@ model CalendarConnection {
   workspace       Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   connectedBy     User                @relation("CalendarConnector", fields: [connectedById], references: [id], onDelete: Cascade)
   links           ExternalEventLink[]
+  importedEvents  CalendarEvent[]     @relation("ImportedEvents")
 
   @@unique([workspaceId, provider, accountEmail])
   @@index([status, lastSyncedAt])

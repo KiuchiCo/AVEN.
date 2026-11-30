@@ -1,4 +1,4 @@
-export type RemoteEvent = { id: string; etag: string; title: string; description: string | null; location: string | null; isAllDay: boolean; startsAt: Date; endsAt: Date | null; updatedAt: Date; cancelled: boolean };
+export type RemoteEvent = { id: string; etag: string; title: string; description: string | null; location: string | null; isAllDay: boolean; startsAt: Date; endsAt: Date | null; updatedAt: Date; cancelled: boolean; /** The calendar marks it private or confidential. */ private?: boolean };
 export type EventContent = { title: string; description: string | null; location: string | null; isAllDay: boolean; startsAt: Date; endsAt: Date | null };
 
 const DAY = 86_400_000;

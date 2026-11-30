@@ -1,6 +1,6 @@
 import { type HelpArticle, limit, list, p, section, steps, table, tip } from '../help-model.ts';
 
-const updated = '2026-11-29';
+const updated = '2026-11-30';
 
 export const teams: HelpArticle[] = [
   {
@@ -11,8 +11,8 @@ export const teams: HelpArticle[] = [
     related: ['permission-model', 'members-seats-and-guests', 'invitation-not-received'],
     sections: [
       section('Invite someone',
-        steps('Open **People** and choose **Invite someone**.', 'Enter their email address and choose a role: Administrator, Manager, Member or Guest.', 'Send. They get an email with a link (if email isn’t set up for your installation, copy the link shown and send it yourself).', 'They open the link, sign in or create an account **with that same email address**, and accept.'),
-        limit('Only owners and administrators can invite. Invitations expire after 7 days and work once, only for the address they were sent to. Inviting a non-guest counts towards your member limit while the invitation is pending.'),
+        steps('Open **People** and choose **Invite someone**.', 'Enter their email address and choose a role: Manager, Member or Guest (the owner can also invite an Administrator).', 'Send. They get an email with a link (if email isn’t set up for your installation, copy the link shown and send it yourself).', 'They open the link, sign in or create an account **with that same email address**, and accept.'),
+        limit('Only owners and administrators can invite, and only the owner can invite an Administrator. An invitation stops working if the person who sent it can no longer invite at that role. Invitations expire after 7 days and work once, only for the address they were sent to. Inviting a non-guest counts towards your member limit while the invitation is pending.'),
       ),
       section('Withdraw an invitation',
         p('Pending invitations are listed on **People**. Choose **Revoke** to cancel one; the link stops working at once.'),
@@ -43,8 +43,9 @@ export const teams: HelpArticle[] = [
           ['Create and edit tasks, documents, databases, files', '✓', '✓', '✓', '✓', '—'],
           ['Create projects, automations and share links*', '✓', '✓', '✓', '✓', '—'],
           ['Capture and triage Intake requests', '✓', '✓', '✓', '✓', '—'],
-          ['Invite people, change roles, remove members', '✓', '✓ (not admins)', '—', '—', '—'],
+          ['Invite people, change roles, remove members', '✓', '✓ (below administrator)', '—', '—', '—'],
           ['Connected apps, audit log, AI policy, role permissions', '✓', '✓', '—', '—', '—'],
+          ['Rename the workspace', '✓', '—', '—', '—', '—'],
           ['Change the plan and billing', '✓', '—', '—', '—', '—'],
           ['Transfer ownership, delete the workspace', '✓', '—', '—', '—', '—'],
         ]),
@@ -73,13 +74,14 @@ export const teams: HelpArticle[] = [
     sections: [
       section('Transfer ownership',
         steps('As the owner, open **People**.', 'Choose **Make owner** next to a member who is not a guest.', 'Confirm. They become the owner, with control of billing and deletion, and you become an administrator.'),
+        p('You can hand over your personal workspace too, so the people in it keep their work. It then becomes an ordinary shared workspace that the new owner controls, and you get a new, empty personal workspace the next time you open AVEN.'),
       ),
       section('Leave a workspace',
-        p('Choose **Leave workspace** on **People** or in settings. Your tasks there become unassigned, and you need a new invitation to come back. The owner can’t leave: transfer ownership first, or delete the workspace.'),
+        p('Open **People** and choose **Leave workspace** at the top of the page (it is not in Settings). Your tasks there become unassigned, and you need a new invitation to come back. The owner can’t leave: transfer ownership first, or delete the workspace.'),
       ),
       section('Delete a workspace',
         steps('As the owner, cancel any paid subscription first (Plan and usage → Manage billing).', 'Open **Settings → General → Delete workspace**.', 'Type the workspace’s exact name and confirm.'),
-        limit('Deleting a workspace permanently deletes all of its content and files for everyone, and can’t be undone. Download what you need first. Your personal workspace can’t be deleted.'),
+        limit('Deleting a workspace permanently deletes all of its content and files for everyone, and can’t be undone. Download what you need first. Your personal workspace can’t be deleted, but you can hand it over (see above) or delete your account.'),
       ),
     ],
   },
@@ -201,8 +203,8 @@ export const security: HelpArticle[] = [
         tip('To keep documents themselves, export them as PDF or Word. Tasks and database records export as CSV.'),
       ),
       section('Delete your account',
-        steps('Hand over or delete workspaces you own that have other members or a paid plan.', 'Open **Settings → General → Delete my account**.', 'Type your email address to confirm. Optionally also delete your sign-in account, so the same login can’t start a new account by accident.'),
-        list('Workspaces you own alone are deleted with all their content.', 'In shared workspaces, your content stays and is shown as from “Deleted user”; your tasks become unassigned.', 'Your AI conversations, calendar connections and notifications are removed.'),
+        steps('Hand over or delete workspaces you own that have other members or a paid plan: on **People**, choose **Make owner** for one of them (this works for your personal workspace too), and cancel any paid plan under **Plan and usage → Manage billing**. If deletion is refused, the message names each workspace and the step it still needs.', 'Open **Settings → General → Delete my account**.', 'Type your email address to confirm. Optionally also delete your sign-in account, so the same login can’t start a new account by accident.'),
+        list('Workspaces you own alone are deleted with all their content, including every stored file, its earlier versions and anything in the bin.', 'In shared workspaces, your content stays and is shown as from “Deleted user”; your tasks become unassigned.', 'Your AI conversations, calendar connections, the calendar events only you could see, and your notifications are removed.'),
         limit('Deleting your account can’t be undone.'),
       ),
     ],

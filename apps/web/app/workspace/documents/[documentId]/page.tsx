@@ -538,7 +538,7 @@ export default function DocumentEditorPage() {
     try { await request(`/workspaces/${workspace.id}/documents/${documentId}/comments/${comment.id}`, { method: 'DELETE' }); await reloadCollaboration(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not delete the comment.'); }
   }
-  const canDeleteComment = (comment: Comment) => comment.createdBy.id === user.id || workspace.role === 'ADMINISTRATOR';
+  const canDeleteComment = (comment: Comment) => comment.createdBy.id === user.id || workspace.role === 'OWNER' || workspace.role === 'ADMINISTRATOR';
   const [focusedComment, setFocusedComment] = useState<string | null>(null);
   useEffect(() => { if (focusedComment) window.requestAnimationFrame(() => window.document.getElementById(`comment-${focusedComment}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); }, [focusedComment, panelOpen]);
   const commentMarks = useMemo(() => comments.filter((comment) => !comment.parentId && !comment.resolvedAt && comment.blockId && comment.quote).map((comment) => ({ id: comment.id, blockId: comment.blockId!, quote: comment.quote! })), [comments]);

@@ -61,9 +61,12 @@ describe('workspace administration', { skip }, () => {
     assert.deepEqual([await role('mgr'), await role('own')], ['OWNER', 'ADMINISTRATOR']);
     assert.equal(await t.prisma.workspaceMember.count({ where: { workspaceId: W.id, role: 'OWNER' } }), 1);
     assert.equal((await t.call('own', 'POST', `${base()}/members/${ids.adm}/make-owner`)).status, 403, 'the former owner no longer can');
+    // A personal workspace can be handed over too, so its members keep their work: it becomes a shared workspace.
     await t.prisma.workspace.update({ where: { id: W.id }, data: { personalOwnerId: ids.mgr } });
-    assert.equal((await t.call('mgr', 'POST', `${base()}/members/${ids.mem}/make-owner`)).status, 400, 'personal workspaces cannot be transferred');
-    await t.prisma.workspace.update({ where: { id: W.id }, data: { personalOwnerId: null } });
+    assert.equal((await t.call('mgr', 'POST', `${base()}/members/${ids.mem}/make-owner`)).status, 201, 'a personal workspace can be handed over');
+    assert.equal((await t.prisma.workspace.findUnique({ where: { id: W.id } })).personalOwnerId, null, 'and becomes a shared workspace');
+    assert.deepEqual([await role('mem'), await role('mgr')], ['OWNER', 'ADMINISTRATOR']);
+    assert.equal((await t.call('mem', 'POST', `${base()}/members/${ids.mgr}/make-owner`)).status, 201);
   });
 
   test('deleting a workspace needs the owner, the exact name, and no paid subscription; then everything is gone', async () => {

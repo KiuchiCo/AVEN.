@@ -9,7 +9,7 @@ import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { viewerOf, visibleProjectWhere, visibleTaskWhere } from '../productivity/project-rules.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { cleanFileName, downloadHeaders, formatBytes, normalizeMimeType, reconcileMime, uniqueName } from './file-rules.js';
+import { cleanFileName, downloadHeaders, formatBytes, normalizeMimeType, reconcileMime, storageRetryDelayMs, uniqueName } from './file-rules.js';
 import type { StorageDriver } from './storage.js';
 import { extractTextWithOcr, titleFromFileName } from './text-extract.js';
 import { FILE_LIMITS, STORAGE, type FileLimits } from './tokens.js';
@@ -282,22 +282,63 @@ export class FilesService {
     return this.prisma.storedFile.update({ where: { id: file.id }, data: { deletedAt: null, name: uniqueName(file.name, taken.map((item) => item.name)) }, select: fileSelect });
   }
 
-  /** Permanently removes a file that is already in the recycle bin, including every stored version. */
-  /** Deletes every stored object of a workspace (files and their versions) ahead of the workspace being removed. Best effort per object. */
-  async removeAllObjects(workspaceId: string) {
-    const files = await this.prisma.storedFile.findMany({ where: { workspaceId }, select: { storageKey: true, versions: { select: { storageKey: true } } } });
-    for (const key of files.flatMap((file) => [file.storageKey, ...file.versions.map((version) => version.storageKey)])) await this.storage.delete(key).catch(() => undefined);
+  // ---- removing stored objects ------------------------------------------------------------------------------
+  // An object is queued for removal in the same transaction that deletes its record, and then removed. If storage is down or the server
+  // stops half way, the queue keeps the key and the sweep retries it, so no object is left behind with nothing pointing at it.
+
+  /** Queues every stored object (files, their versions, files in the bin) of these workspaces. Call it inside the transaction that deletes them. */
+  async queueWorkspaceObjects(tx: Prisma.TransactionClient, workspaceIds: string[]): Promise<string[]> {
+    if (!workspaceIds.length) return [];
+    const files = await tx.storedFile.findMany({ where: { workspaceId: { in: workspaceIds } }, select: { storageKey: true } });
+    const versions = await tx.fileVersion.findMany({ where: { workspaceId: { in: workspaceIds } }, select: { storageKey: true } });
+    return this.queueKeys(tx, [...files, ...versions].map((row) => row.storageKey));
   }
 
+  async queueKeys(tx: Prisma.TransactionClient, keys: string[]): Promise<string[]> {
+    const unique = [...new Set(keys)];
+    for (let i = 0; i < unique.length; i += 1000) await tx.storageDeletion.createMany({ data: unique.slice(i, i + 1000).map((storageKey) => ({ storageKey })), skipDuplicates: true });
+    return unique;
+  }
+
+  /**
+   * Removes queued objects that are due (or only these keys) and clears them from the queue. A failure stays queued with a growing delay
+   * (1, 4, 16 minutes… at most a day), so it is retried rather than lost. Safe on several servers at once: each row is claimed first.
+   */
+  async drainStorageDeletions(options: { keys?: string[]; limit?: number } = {}): Promise<{ removed: number; failed: number }> {
+    const now = new Date();
+    const due = await this.prisma.storageDeletion.findMany({ where: { nextAttemptAt: { lte: now }, ...(options.keys ? { storageKey: { in: options.keys } } : {}) }, orderBy: { nextAttemptAt: 'asc' }, take: options.limit ?? 500 });
+    let removed = 0; let failed = 0;
+    for (const row of due) {
+      const claimed = await this.prisma.storageDeletion.updateMany({ where: { id: row.id, nextAttemptAt: row.nextAttemptAt }, data: { nextAttemptAt: new Date(now.getTime() + 10 * 60_000) } });
+      if (claimed.count !== 1) continue;
+      // Never delete an object a live record still points at: such a queue entry is dropped untouched.
+      const inUse = await this.prisma.storedFile.count({ where: { storageKey: row.storageKey } }) + await this.prisma.fileVersion.count({ where: { storageKey: row.storageKey } });
+      if (inUse) { await this.prisma.storageDeletion.deleteMany({ where: { id: row.id } }); continue; }
+      try {
+        await this.storage.delete(row.storageKey);
+        await this.prisma.storageDeletion.deleteMany({ where: { id: row.id } });
+        removed += 1;
+      } catch (error) {
+        failed += 1; metrics.inc('storage_deletion_failures_total');
+        const attempts = row.attempts + 1;
+        await this.prisma.storageDeletion.updateMany({ where: { id: row.id }, data: { attempts, lastError: (error instanceof Error ? error.message : 'Storage did not remove the object.').slice(0, 300), nextAttemptAt: new Date(Date.now() + storageRetryDelayMs(attempts)) } });
+      }
+    }
+    return { removed, failed };
+  }
+
+  /** Permanently removes a file that is already in the recycle bin, including every stored version. */
   async purge(identity: AuthenticatedIdentity, workspaceId: string, fileId: string) {
     const userId = await this.member(identity, workspaceId, true);
     const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, deletedAt: { not: null } }, select: { id: true, name: true, storageKey: true, versions: { select: { storageKey: true } } } });
     if (!file) throw new NotFoundException('Only files in the recycle bin can be deleted permanently.');
-    await this.prisma.$transaction([
-      this.prisma.storedFile.delete({ where: { id: file.id } }),
-      this.prisma.workspaceActivity.create({ data: { workspaceId, actorId: userId, entityType: 'FILE', entityId: file.id, message: `permanently deleted “${file.name}”` } }),
-    ]);
-    for (const key of [file.storageKey, ...file.versions.map((version) => version.storageKey)]) await this.storage.delete(key).catch(() => undefined);
+    const keys = await this.prisma.$transaction(async (tx) => {
+      const queued = await this.queueKeys(tx, [file.storageKey, ...file.versions.map((version) => version.storageKey)]);
+      await tx.storedFile.delete({ where: { id: file.id } });
+      await tx.workspaceActivity.create({ data: { workspaceId, actorId: userId, entityType: 'FILE', entityId: file.id, message: `permanently deleted “${file.name}”` } });
+      return queued;
+    });
+    await this.drainStorageDeletions({ keys }).catch(() => undefined); // anything left is retried by the sweep
     return { id: file.id, purged: true };
   }
 

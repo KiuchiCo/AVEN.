@@ -89,6 +89,11 @@ test('the integration summary names what is on and what each missing one needs, 
   const on = integrationStatus(readApiEnvironment({ ...base, GOOGLE_AI_API_KEY: 'g-secret-value', TAVILY_API_KEY: 'tv-secret-value' }));
   assert.deepEqual(on.filter((item) => item.on).map((item) => item.name), ['AVEN Intelligence', 'Web search']);
   assert.ok(!JSON.stringify(on).includes('secret-value'));
+  // Search by meaning is listed too, by name only, and stays optional.
+  assert.match(off.find((item) => item.name === 'Search by meaning').needs, /^EMBEDDINGS_API_KEY/);
+  const meaning = integrationStatus(readApiEnvironment({ ...base, EMBEDDINGS_API_KEY: 'emb-secret-value' }));
+  assert.equal(meaning.find((item) => item.name === 'Search by meaning').on, true);
+  assert.ok(!JSON.stringify(meaning).includes('secret-value'));
 });
 
 test('Cloudflare R2 is configured through the S3 settings: region auto and the account endpoint', () => {

@@ -1,6 +1,6 @@
 import { type HelpArticle, limit, list, p, section, steps, table, tip } from '../help-model.ts';
 
-const updated = '2026-11-29';
+const updated = '2026-11-30';
 
 export const projectsTasks: HelpArticle[] = [
   {
@@ -14,7 +14,7 @@ export const projectsTasks: HelpArticle[] = [
         steps(
           'Open **Projects** and create a project.',
           'Enter a name and, if you like, a description, start date, due date and owner.',
-          'Optionally start from a starter plan (there are more than fifty) or from a project you saved as a template. Its tasks, milestones and dependencies are created with dates counted from today.',
+          'Optionally start from a template: one you saved from a project, or a starter plan: open the **Templates** tab, choose **+ New template**, pick one of the more than fifty starter plans and save it as a template, then create the project from that template. Its tasks, milestones and dependencies are created with dates counted from today.',
         ),
         limit('On Free you can have 5 projects and on Plus 25. Business workspaces can limit project creation to managers or administrators.'),
       ),
@@ -174,10 +174,10 @@ export const projectsTasks: HelpArticle[] = [
     related: ['tasks-and-projects', 'files', 'invitation-not-received'],
     sections: [
       section('Comments and mentions',
-        p('Comment on a task from its detail view. Type @ and a name to mention someone: they are notified in Inbox. Comments can be replied to, edited by their author, and linked to directly with **Copy link**.'),
+        p('Comment on a task from its detail view. Type @ and a name to mention someone: they are notified in Inbox. Task comments are one flat list in time order (replies and resolving are only on document comments). The author can edit or delete their own comment, and **Copy link** links straight to it.'),
       ),
       section('Following',
-        p('Follow a task to be told when it changes. Assignees and people who comment follow automatically.'),
+        p('Choose **Follow** on a task to be told about its comments and changes. Nobody follows a task automatically: being assigned a task or @mentioned notifies you once, but to hear about everything that happens on it afterwards, follow it.'),
       ),
       section('Attachments',
         p('Attach files to a task from the task or from Files. A file attached to several tasks is stored once. Deleting a task keeps its files in Files.'),
@@ -198,7 +198,7 @@ export const projectsTasks: HelpArticle[] = [
         p('Select several tasks in a list and change their status, priority, assignee or due date in one go. Each task is updated safely, so a task someone else just changed is reported rather than overwritten.'),
       ),
       section('Import from CSV',
-        steps('Open **My Tasks** (or a project’s Tasks tab) and choose to import.', 'Pick a CSV file with a header row and match its columns to task fields.', 'Review the preview and import.'),
+        steps('Open the project, go to its **Tasks** tab and choose to import (CSV import is not available from My Tasks).', 'Pick a CSV file with a header row and match its columns to task fields.', 'Review the preview and import.'),
       ),
       section('Export to CSV',
         p('Export the tasks you can see as a CSV file at any time, to open in a spreadsheet.'),

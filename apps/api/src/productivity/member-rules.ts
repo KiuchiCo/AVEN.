@@ -15,3 +15,10 @@ export function canManage(actor: Role, target: Role, newRole?: Role): boolean {
 
 /** Ownership goes to an existing, non-guest member other than the current owner. */
 export const canReceiveOwnership = (target: Role) => target !== 'OWNER' && target !== 'GUEST';
+
+/** Who may invite someone at a role: owners at any invited role, administrators only below administrator, nobody else. */
+export function canInviteAs(actor: Role, role: Role): boolean {
+  if (role === 'OWNER') return false;
+  if (actor === 'OWNER') return true;
+  return actor === 'ADMINISTRATOR' && rank[role] < rank.ADMINISTRATOR;
+}

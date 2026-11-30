@@ -8,7 +8,7 @@ import { BillingService } from '../billing/billing.service.js';
 import { EntitlementsService } from '../billing/entitlements.service.js';
 import { FilesService } from '../files/files.service.js';
 import { createInvitationToken, hashInvitationToken } from './invitation-token.js';
-import { canManage, canReceiveOwnership, type Role } from './member-rules.js';
+import { canInviteAs, canManage, canReceiveOwnership, type Role } from './member-rules.js';
 
 const roles = ['ADMINISTRATOR', 'MANAGER', 'MEMBER', 'GUEST'] as const;
 type InviteRole = (typeof roles)[number];
@@ -32,6 +32,8 @@ export class WorkspaceInvitationsService {
     const email = text(body.email, 'Email', 320).toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestException('Enter a valid email address.');
     const role = roleValue(body.role);
+    // The same rule as changing a role: only the owner can make someone an administrator, so an invitation can't be used to get round it.
+    if (!canInviteAs(actor.role as Role, role)) throw new ForbiddenException('Only the workspace owner can invite an administrator.');
     const user = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
     if (user && await this.prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId, userId: user.id } }, select: { id: true } })) {
       throw new ConflictException('This person is already a workspace member.');
@@ -115,13 +117,12 @@ export class WorkspaceInvitationsService {
     return { left: true };
   }
 
-  /** The owner hands the workspace to another member and becomes an administrator, so the workspace always has exactly one owner. */
+  /** The owner hands the workspace to another member and becomes an administrator, so the workspace always has exactly one owner. A personal workspace becomes a shared one. */
   async transferOwnership(identity: AuthenticatedIdentity, workspaceId: string, memberId: string) {
     const actor = await this.membership(identity, workspaceId);
     if (actor.role !== 'OWNER') throw new ForbiddenException('Only the workspace owner can transfer ownership.');
     if (memberId === actor.userId) throw new BadRequestException('You already own this workspace.');
     const workspace = await this.prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { personalOwnerId: true } });
-    if (workspace.personalOwnerId) throw new BadRequestException('A personal workspace can’t be transferred.');
     const target = await this.prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId, userId: memberId } }, select: { role: true, user: { select: { displayName: true } } } });
     if (!target) throw new NotFoundException('Workspace member not found.');
     if (!canReceiveOwnership(target.role as Role)) throw new BadRequestException('Guests can’t own a workspace. Change their role first.');
@@ -129,6 +130,8 @@ export class WorkspaceInvitationsService {
       const demoted = await transaction.workspaceMember.updateMany({ where: { workspaceId, userId: actor.userId, role: 'OWNER' }, data: { role: 'ADMINISTRATOR' } });
       if (demoted.count !== 1) throw new ConflictException('Ownership changed while you were transferring it. Refresh and try again.');
       await transaction.workspaceMember.update({ where: { workspaceId_userId: { workspaceId, userId: memberId } }, data: { role: 'OWNER' } });
+      // Handing over a personal workspace turns it into an ordinary shared workspace. The previous owner gets a new, empty personal workspace the next time they open AVEN.
+      if (workspace.personalOwnerId) await transaction.workspace.update({ where: { id: workspaceId }, data: { personalOwnerId: null } });
       await transaction.workspaceActivity.create({ data: { workspaceId, actorId: actor.userId, entityType: 'MEMBER', entityId: memberId, message: `made ${target.user.displayName} the workspace owner` } });
     });
     await this.billing.syncSeatsQuietly(workspaceId);
@@ -148,8 +151,13 @@ export class WorkspaceInvitationsService {
     if (typed !== workspace.name) throw new BadRequestException('Type the workspace’s exact name to confirm deleting it.');
     const subscription = await this.prisma.subscription.findUnique({ where: { workspaceId }, select: { status: true, providerSubscriptionId: true } });
     if (subscription?.providerSubscriptionId && ['ACTIVE', 'TRIALING', 'PAST_DUE'].includes(subscription.status)) throw new ConflictException('This workspace still has a paid subscription. Cancel it from Settings → Plan and usage (Manage billing) first, then delete the workspace.');
-    await this.files.removeAllObjects(workspaceId);
-    await this.prisma.workspace.delete({ where: { id: workspaceId } });
+    // The stored objects are queued in the same transaction as the delete, then removed; any that fail are retried by the storage sweep.
+    const keys = await this.prisma.$transaction(async (tx) => {
+      const queued = await this.files.queueWorkspaceObjects(tx, [workspaceId]);
+      await tx.workspace.delete({ where: { id: workspaceId } });
+      return queued;
+    });
+    await this.files.drainStorageDeletions({ keys }).catch(() => undefined);
     return { deleted: true };
   }
 
@@ -163,9 +171,12 @@ export class WorkspaceInvitationsService {
     const user = await this.prisma.user.findUnique({ where: { identityIssuer_identitySubject: { identityIssuer: identity.issuer, identitySubject: identity.subject } }, select: { id: true, email: true } });
     if (!user) throw new ForbiddenException('Sign in and finish account setup before accepting this invitation.');
     const tokenHash = hashInvitationToken(token);
-    const invite = await this.prisma.workspaceInvite.findUnique({ where: { tokenHash }, select: { id: true, workspaceId: true, email: true, role: true, status: true, expiresAt: true } });
+    const invite = await this.prisma.workspaceInvite.findUnique({ where: { tokenHash }, select: { id: true, workspaceId: true, email: true, role: true, status: true, expiresAt: true, createdById: true } });
     if (!invite || invite.status !== 'PENDING' || invite.expiresAt <= new Date()) throw new NotFoundException('This invitation is invalid, expired, or has already been used.');
     if (user.email.toLowerCase() !== invite.email.toLowerCase()) throw new ForbiddenException(`This invitation was sent to ${invite.email}. Sign in with that verified email address.`);
+    // The invitation is only as good as the person who sent it is now: if they have since lost the right to invite (or to invite at this role), it no longer works.
+    const inviter = await this.prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId: invite.workspaceId, userId: invite.createdById } }, select: { role: true } });
+    if (!inviter || !canInviteAs(inviter.role as Role, invite.role as Role)) throw new ForbiddenException('This invitation is no longer valid because the person who sent it can no longer invite at this role. Ask a workspace owner or administrator for a new one.');
     try {
       const join = async (transaction: Parameters<Parameters<typeof this.prisma.$transaction>[0]>[0]) => {
         await transaction.workspaceMember.create({ data: { workspaceId: invite.workspaceId, userId: user.id, role: invite.role } });

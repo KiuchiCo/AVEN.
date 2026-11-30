@@ -1,6 +1,6 @@
 import { type HelpArticle, limit, list, p, section, steps, table, tip } from '../help-model.ts';
 
-const updated = '2026-11-29';
+const updated = '2026-11-30';
 
 export const intelligence: HelpArticle[] = [
   {
@@ -245,6 +245,11 @@ export const automations: HelpArticle[] = [
           '**Tell another tool:** when a task is completed, send a webhook to your team’s chat service.',
         ),
         limit('A workflow can have up to 30 steps. The number of automations depends on your plan (3 on Free, 10 Plus, 50 Pro, 200 Business).'),
+      ),
+      section('Simple rules',
+        p('The **Simple rules** tab on **Automations** is the quickest kind of automation: one reaction to one status change. Choose **When a task changes status** to a status (optionally **Only when it moves from** another status), then one action: **Set task priority**, or **Add a workspace activity note** that everyone sees in Activity.'),
+        list('A rule is on as soon as you create it; pause or turn it back on from its row.', 'It runs only when someone changes a task’s status, not when a task is created or when the status stays the same.', 'Each run is listed in its run history.', 'Simple rules are available on every plan and don’t count towards the workflow limit.', 'Guests can see rules but not change them. On Business, role permissions for automations apply to simple rules too.'),
+        tip('Need more than one step, a condition, a schedule or a notification? Build a workflow instead.'),
       ),
     ],
   },

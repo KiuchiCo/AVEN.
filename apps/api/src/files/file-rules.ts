@@ -71,3 +71,8 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${Number((bytes / 1024 / 1024).toFixed(1))} MB`;
 }
+
+/** How long a failed removal from storage waits before it is tried again: 1, 4, 16, 64 minutes… at most a day. */
+export function storageRetryDelayMs(attempts: number): number {
+  return Math.min(24 * 60, 4 ** Math.max(0, attempts - 1)) * 60_000;
+}

@@ -1,6 +1,6 @@
-import { type HelpArticle, limit, list, p, section, steps, table } from '../help-model.ts';
+import { type HelpArticle, limit, list, p, section, steps, table, tip } from '../help-model.ts';
 
-const updated = '2026-11-29';
+const updated = '2026-11-30';
 
 export const documentsKnowledge: HelpArticle[] = [
   {
@@ -184,29 +184,47 @@ export const documentsKnowledge: HelpArticle[] = [
       ),
     ],
   },
+  {
+    slug: 'whiteboards', category: 'documents-knowledge', updated,
+    title: 'Whiteboards and working on one together',
+    summary: 'Sketch with notes, shapes and live cards, and what happens when two people edit the same board.',
+    keywords: ['whiteboard', 'board', 'canvas', 'sticky note', 'brainstorm', 'diagram', 'conflict', 'someone else changed'],
+    related: ['collaborating-on-documents', 'documents-and-sharing'],
+    sections: [
+      section('What you can put on a board',
+        p('Sticky notes, rectangles, ellipses, text, arrows and freehand drawing, plus cards for a real task, document or project that stay linked, so their status is always current. Start from a template or a blank canvas. Changes are saved automatically.'),
+      ),
+      section('Working on the same board as someone else',
+        p('Whiteboards are not edited live together the way documents are: each person sees the board as it was when they opened it, and their changes are saved as one copy. If someone else saved the board while you were editing, AVEN. stops instead of overwriting their work and asks you to choose: **Load their version** shows it (your unsaved changes are dropped), or **Keep mine** saves yours over theirs.'),
+        tip('For a board several people change at once, agree who edits when, or reopen it to see the latest version before you start.'),
+        limit('Guests can view boards but not change them.'),
+      ),
+    ],
+  },
 ];
 
 export const databases: HelpArticle[] = [
   {
     slug: 'create-a-database', category: 'databases', updated,
     title: 'Create a database and its properties',
-    summary: 'Set up a database, choose property types, and edit records as full pages.',
+    summary: 'Set up a database, choose property types, and fill in records.',
     keywords: ['database', 'create database', 'properties', 'columns', 'fields', 'property types', 'records', 'rows'],
     related: ['database-views', 'relations-formulas-rollups', 'database-import-export'],
     sections: [
       section('Create one',
-        steps('Open **Databases** and create a database, or add one inside a document with **/**.', 'Add properties for what you track.', 'Add records. Each record opens as a full page you can write in.'),
+        steps('Open **Databases** and create a database, or add one inside a document with **/**.', 'Add properties for what you track.', 'Add records and fill in their properties. A record holds property values only; for longer writing, link a record to a document or keep notes in a text property.'),
         limit('Free workspaces can have 3 databases and Plus 15; Pro and above are unlimited.'),
       ),
       section('Property types',
         table('Property types', ['Type', 'Holds'], [
           ['Text', 'Any text.'], ['Number', 'Numbers, sortable numerically.'], ['Checkbox', 'Yes or no.'], ['Date', 'A date.'],
-          ['Status', 'One of a set of statuses, used by board views.'], ['Relation', 'Links to records in another database.'],
+          ['Status', 'One of five fixed statuses: Planning, In progress, On track, At risk or Completed. Board views group by it.'], ['Relation', 'Links to records in another database.'],
           ['Formula', 'A value calculated from other properties.'], ['Rollup', 'A value gathered from related records.'],
         ]),
       ),
       section('Editing properties',
-        p('Rename, reorder and remove properties from the database itself. Formulas and rollups update when the properties they use change.'),
+        p('Add properties at any time. Formulas and rollups update when the properties they use change.'),
+        limit('Properties can’t be renamed, reordered or removed once they are added, and the status options can’t be changed. Plan your properties before importing a CSV, or create a new database and import into it.'),
         limit('There are no ready-made database templates yet: start from a blank database or import a CSV.'),
       ),
     ],
@@ -279,7 +297,7 @@ export const calendar: HelpArticle[] = [
         steps('Click a free time to add an event, or use the add button.', 'Give it a title, time, location and description, and optionally link it to a project or task.', 'On a computer or tablet, drag an event to another day or time, or stretch it to change its length. Undo appears straight away if you change your mind. On a phone, change the time inside the event.'),
       ),
       section('Repeating events',
-        p('Events can repeat daily, weekly or monthly. Change a single occurrence on its own or the whole series.'),
+        p('Events can repeat daily, weekly or monthly. A repeating event is edited as a whole series: changing it changes every occurrence, and a series can’t be dragged on the calendar. To change one date on its own, end the series and add a separate event for that day.'),
       ),
       section('Time zones and conflicts',
         p('Times are shown in your time zone and stay correct across daylight saving. If someone else changes an event while you are editing it, you are told instead of their change being overwritten.'),
@@ -297,7 +315,7 @@ export const calendar: HelpArticle[] = [
     related: ['calendar-sync-problems', 'using-the-calendar', 'integrations'],
     sections: [
       section('Who can connect',
-        p('Workspace owners and administrators connect calendars from **Settings → Connected apps**. Google Calendar and Microsoft Outlook appear there when the AVEN installation you use has them set up.'),
+        p('Workspace owners and administrators connect calendars from **Settings → Connected apps**. Google Calendar and Microsoft Outlook appear there when the AVEN installation you use has them set up. Both work the same way, in both directions.'),
       ),
       section('Connect',
         steps('Open **Settings → Connected apps**.', 'Choose Google Calendar or Outlook and sign in to that account.', 'Allow AVEN. access to your calendar events. You return to AVEN. and the first sync starts straight away.'),
@@ -305,9 +323,14 @@ export const calendar: HelpArticle[] = [
       section('What syncs, and in which direction',
         table('Sync behaviour', ['Direction', 'What happens'], [
           ['From Google or Outlook to AVEN.', 'Events from 30 days ago to 6 months ahead appear in AVEN. New events, edits and deletions keep coming in.'],
-          ['From AVEN. to Google', 'Only if you turn on **Also send events made in AVEN.** for that connection. AVEN. tells you how many existing events will be sent first. Repeating AVEN. events are not sent.'],
+          ['From AVEN. to Google or Outlook', 'Only if you turn on **Also send events made in AVEN.** for that connection. AVEN. tells you how many existing events will be sent first. Repeating AVEN. events and events private to someone are never sent.'],
         ]),
         p('Each AVEN. event and its copy are paired, so syncing never creates duplicates. If both sides change an event at the same time, the later change wins.'),
+      ),
+      section('Who sees imported events',
+        p('Events you import are **private to you**: nobody else in the workspace sees them, not even owners or administrators, and they stay out of search, AI answers and meeting preparation for everyone else. In the calendar they are marked “Only you can see this”.'),
+        steps('To show a work calendar to the team, open **Settings → Connected apps**.', 'On your connection, turn on **Share these events with everyone in this workspace**.', 'Turn it off again at any time; the events become private to you at once.'),
+        limit('Events your Google or Outlook calendar marks private or confidential stay private even when the calendar is shared. Only the person who connected a calendar can share it or let AVEN. write to it; another administrator can disconnect it. After disconnecting, imported events stay in AVEN. and stay private.'),
       ),
       section('How often',
         p('Calendars sync by themselves about every 5 minutes, and more often while the calendar page is open. **Sync now** on the connection card runs one immediately.'),
@@ -329,7 +352,8 @@ export const calendar: HelpArticle[] = [
         steps('Open an event in the calendar and choose **Prepare meeting**, or open **Meetings**.', 'AVEN. suggests agenda items from the linked project (tasks due or blocked, milestones, documents, decisions, open questions), each with the reason. Keep the ones that help.', 'Start the meeting record.'),
       ),
       section('Notes',
-        p('Type notes during the meeting, or paste notes or a transcript afterwards. AVEN. never records or joins a call.'),
+        p('Type notes during the meeting, or paste notes or a transcript afterwards. The Meetings page never records audio and never joins a call.'),
+        p('To record, add a **Meeting notes** block to a document and choose **Record audio**. Your browser asks for microphone permission first; only your own microphone is recorded (not the other people on a call), and the recording is saved to **Files** when you stop. Optionally, **Transcribe speech into the notes** uses your browser’s own speech service, which may send the audio to the browser’s provider; check the text before relying on it. Tell people before you record them.'),
       ),
       section('Turn notes into work',
         steps('Choose **Find** to pick out actions, decisions, questions and risks with simple patterns, or **Find with AI** to use AVEN Intelligence (uses AI credits and follows the workspace AI policy).', 'Review each proposal: edit its title, owner and due date (guessed values are marked), then create the task or decision, link it to an existing task, or dismiss it.', 'Similar existing tasks are suggested before anything is created.'),

@@ -1,6 +1,6 @@
 import { type HelpArticle, limit, list, p, section, steps, table, tip } from '../help-model.ts';
 
-const updated = '2026-11-29';
+const updated = '2026-11-30';
 
 export const gettingStarted: HelpArticle[] = [
   {
@@ -20,7 +20,7 @@ export const gettingStarted: HelpArticle[] = [
       ),
       section('Day 2: put your work in one place',
         steps(
-          'Create a project in **Projects** for something you are working on now. Starting from a starter plan gives you its tasks and milestones ready to adjust.',
+          'Create a project in **Projects** for something you are working on now. To start from one of the starter plans, save it as a template first in the **Templates** tab, then create the project from it.',
           'Add the tasks you already have. Give each a due date and an assignee; they appear in the project, in **My Tasks** and on the **Calendar**.',
           'Write the plan or brief in **Documents**, and attach it to the project.',
         ),
@@ -188,7 +188,7 @@ export const gettingStarted: HelpArticle[] = [
         steps(
           'Open **Projects** and choose to create a project.',
           'Give it a name, and optionally a description, start and due date and an owner.',
-          'Or start from one of the more than fifty starter plans: their tasks, milestones and dependencies are created with dates counted from today.',
+          'Or start from a starter plan: open the **Templates** tab, choose **+ New template**, pick one of the more than fifty starter plans and save it as a template, then create the project from that template. Its tasks, milestones and dependencies are created with dates counted from today.',
         ),
       ),
       section('Add tasks',

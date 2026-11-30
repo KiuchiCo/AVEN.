@@ -262,6 +262,7 @@ export function integrationStatus(env: ApiEnvironment): { name: string; on: bool
   return [
     { name: 'AVEN Intelligence', on: Boolean(env.aiApiKey), needs: env.aiProvider === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'GOOGLE_AI_API_KEY' },
     { name: 'Web search', on: Boolean(env.webSearch), needs: 'TAVILY_API_KEY' },
+    { name: 'Search by meaning', on: Boolean(env.embeddings), needs: 'EMBEDDINGS_API_KEY (and optionally EMBEDDINGS_BASE_URL, EMBEDDINGS_MODEL)' },
     { name: 'Email', on: Boolean(env.emailApiKey) && !emailSenderWarning(env.emailFrom) && emailSenderKind(env.emailFrom) !== 'invalid', needs: Boolean(env.emailApiKey) && emailSenderKind(env.emailFrom) === 'free_mail' ? 'a sender on a domain verified with Resend (EMAIL_FROM is a free mailbox such as Gmail)' : 'EMAIL_API_KEY and a valid EMAIL_FROM' },
     { name: 'Website contact form', on: Boolean(env.contactInbox && env.emailApiKey), needs: 'CONTACT_INBOX and working email (EMAIL_API_KEY, EMAIL_FROM)' },
     { name: 'Payments', on: Boolean(env.stripeSecretKey), needs: 'STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET' },

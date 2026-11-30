@@ -17,7 +17,7 @@ import { AttachmentsPanel } from '../../../files/attachments-panel';
 import { TaskRepeatPanel } from './task-repeat-panel';
 import { TaskSubtasksPanel } from './task-subtasks-panel';
 
-export function TaskDetailView({ task, currentUserId, members, projectTasks, busy, errorMessage, onUpdate, onAddSubtask, onToggleSubtask, onDuplicate, onDelete, onSaveDependencies }: { task: TaskSummary; currentUserId: string; members: WorkspaceMember[]; projectTasks: { id: string; title: string; status: string; project: { id: string; name: string } | null }[]; busy: boolean; errorMessage: string; onUpdate: (fields: Record<string, string | number | null>) => void; onAddSubtask: (title: string) => Promise<boolean>; onToggleSubtask: (subtaskId: string, completed: boolean) => void; onDuplicate: () => void; onDelete: () => void; onSaveDependencies: (ids: string[]) => void }) {
+export function TaskDetailView({ task, currentUserId, members, projectTasks, busy, errorMessage, onUpdate, onAddSubtask, onToggleSubtask, onDuplicate, onDelete, onSaveDependencies }: { task: TaskSummary; currentUserId: string; members: WorkspaceMember[]; projectTasks: { id: string; title: string; status: string; project: { id: string; name: string } | null }[]; busy: boolean; errorMessage: string; onUpdate: (fields: Record<string, string | number | null | string[]>) => void; onAddSubtask: (title: string) => Promise<boolean>; onToggleSubtask: (subtaskId: string, completed: boolean) => void; onDuplicate: () => void; onDelete: () => void; onSaveDependencies: (ids: string[]) => void }) {
   const t = useT();
   const [tab, setTab] = useState<TaskCollaborationTab>('discussion');
   // Two columns on wide screens: the work (description, subtasks, discussion) and the task's properties beside it.

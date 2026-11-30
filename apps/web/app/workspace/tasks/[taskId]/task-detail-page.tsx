@@ -52,7 +52,7 @@ export default function TaskDetailPage() {
     handledSync.current = taskSync.syncVersion;
     void reload().catch(() => undefined);
   }, [reload, taskSync.syncVersion]);
-  async function updateTask(fields: Record<string, string | number | null>): Promise<boolean> {
+  async function updateTask(fields: Record<string, string | string[] | number | null>): Promise<boolean> {
     if (!task) return false;
     setBusy(true); setErrorMessage('');
     try {

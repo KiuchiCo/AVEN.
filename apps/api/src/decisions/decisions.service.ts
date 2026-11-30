@@ -175,14 +175,14 @@ export class DecisionsService {
     if (!await resolve(type, targetId)) throw new NotFoundException(`That ${type.toLowerCase()} was not found in this workspace.`);
   }
 
-  /** Looks up a linked object's name and address, or null when it is gone, in another workspace, or in a team-only project the reader is outside. */
+  /** Looks up a linked object's name and address, or null when it is gone, in another workspace, in a team-only project the reader is outside, or a private calendar event. */
   private async resolver(workspaceId: string, hidden: ReadonlySet<string>) {
     return async (type: TargetType, targetId: string): Promise<Target | null> => {
       if (hidden.has(targetId)) return null;
       if (type === 'TASK') { const row = await this.prisma.task.findFirst({ where: { id: targetId, workspaceId }, select: { id: true, title: true, projectId: true } }); return row && !(row.projectId && hidden.has(row.projectId)) ? { type, id: row.id, title: row.title, href: `/workspace/tasks/${row.id}`, projectId: row.projectId } : null; }
       if (type === 'PROJECT') { const row = await this.prisma.project.findFirst({ where: { id: targetId, workspaceId }, select: { id: true, name: true } }); return row ? { type, id: row.id, title: row.name, href: `/workspace/projects/${row.id}`, projectId: row.id } : null; }
       if (type === 'DOCUMENT') { const row = await this.prisma.document.findFirst({ where: { id: targetId, workspaceId }, select: { id: true, title: true, projectId: true } }); return row && !(row.projectId && hidden.has(row.projectId)) ? { type, id: row.id, title: row.title, href: `/workspace/documents/${row.id}`, projectId: row.projectId } : null; }
-      if (type === 'EVENT') { const row = await this.prisma.calendarEvent.findFirst({ where: { id: targetId, workspaceId }, select: { id: true, title: true, projectId: true, startsAt: true } }); return row && !(row.projectId && hidden.has(row.projectId)) ? { type, id: row.id, title: row.title, href: `/workspace/calendar?date=${row.startsAt.toISOString().slice(0, 10)}`, projectId: row.projectId } : null; }
+      if (type === 'EVENT') { const row = await this.prisma.calendarEvent.findFirst({ where: { id: targetId, workspaceId, privateToId: null }, select: { id: true, title: true, projectId: true, startsAt: true } }); return row && !(row.projectId && hidden.has(row.projectId)) ? { type, id: row.id, title: row.title, href: `/workspace/calendar?date=${row.startsAt.toISOString().slice(0, 10)}`, projectId: row.projectId } : null; }
       if (type !== 'DECISION') return null; // other sources (a meeting record, a capture) are resolved by their own modules
       const row = await this.prisma.decision.findFirst({ where: { id: targetId, workspaceId }, select: { id: true, title: true } });
       return row ? { type, id: row.id, title: row.title, href: `/workspace/decisions/${row.id}`, projectId: null } : null;

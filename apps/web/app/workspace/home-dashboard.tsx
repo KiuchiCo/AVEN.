@@ -98,7 +98,7 @@ export function HomeDashboard() {
   const tiles = briefing ? [
     { icon: 'tasks' as const, label: t('home.tile.tasks'), value: briefing.summary.openTasks, caption: briefing.summary.overdueTasks ? t('home.cap.openOverdue', { n: briefing.summary.overdueTasks }) : t('home.cap.open'), href: '/workspace/tasks' },
     { icon: 'calendar' as const, label: t('home.tile.meetings'), value: todaysEvents.length, caption: t('home.cap.today'), href: '/workspace/calendar' },
-    { icon: 'flag' as const, label: t('home.tile.deadlines'), value: briefing.summary.dueThisWeek, caption: t('home.cap.thisWeek'), href: '/workspace/inbox' },
+    { icon: 'flag' as const, label: t('home.tile.deadlines'), value: briefing.summary.dueThisWeek, caption: t('home.cap.thisWeek'), href: '/workspace/tasks' }, // My Tasks opens grouped by due date: overdue, today, this week
     { icon: 'layers' as const, label: t('home.tile.projects'), value: briefing.summary.activeProjects, caption: t('home.cap.active'), href: '/workspace/projects' },
   ] : [];
 

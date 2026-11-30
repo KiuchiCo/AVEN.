@@ -58,7 +58,6 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
         <h1>{expired ? t('ws.expiredTitle') : t('ws.unavailableTitle')}</h1>
         <p>{expired ? t('ws.expired') : developing ? t('ws.unavailableDev') : t('ws.unavailable')}</p>
         {/* A full page load, not client navigation, so Clerk can refresh the session cookie first. */}
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="workspace-unavailable__retry" href="/workspace">{t('ws.retry')}</a>
       </main>
     );

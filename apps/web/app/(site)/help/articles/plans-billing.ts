@@ -1,6 +1,6 @@
 import { type HelpArticle, limit, list, p, section, steps, table, tip } from '../help-model.ts';
 
-const updated = '2026-11-29';
+const updated = '2026-11-30';
 
 export const plansBilling: HelpArticle[] = [
   {
@@ -126,7 +126,7 @@ export const plansBilling: HelpArticle[] = [
         ),
       ),
       section('Business seats',
-        p('On Business you pay per seat, and seats follow the number of people who are not guests. When someone joins or leaves, the seat count is updated with Stripe automatically; the owner can also update it from Plan and usage. Each seat adds 25 GB of storage and 5,000 AI credits a month.'),
+        p('On Business you pay per seat, and seats follow the number of people who are not guests. When someone joins, leaves, is removed or changes to or from Guest, the seat count is updated with Stripe automatically; there is nothing to update by hand. To see the seats and invoices, the owner opens **Plan and usage → Manage billing**. Each seat adds 25 GB of storage and 5,000 AI credits a month.'),
       ),
       section('When you reach the member limit',
         p('Inviting another non-guest member is refused with a message naming the limit. You can invite them as a Guest instead (read-only), remove someone, or upgrade.'),

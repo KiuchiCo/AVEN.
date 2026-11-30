@@ -63,6 +63,14 @@ export function IntelligenceWorkspace() {
     finally { setLoading(false); }
   }, [request, workspace.id]);
 
+  // Whether this installation has an AI model set up, for the privacy note. Unknown (null) while loading or if the check fails, and the note then claims neither.
+  const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    request(`/workspaces/${workspace.id}/ai/status`).then((state) => { if (live) setAiConfigured(Boolean((state as { configured?: unknown }).configured)); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [request, workspace.id]);
+
   useEffect(() => {
     let live = true;
     async function load() {
@@ -182,7 +190,7 @@ export function IntelligenceWorkspace() {
           {briefing.events.length ? <ul className="intelligence-event-list">{briefing.events.slice(0, 6).map((event) => <li key={event.id}><time>{new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(event.startsAt))}<strong>{new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(event.startsAt))}</strong></time><div><strong>{event.title}</strong>{event.taskTitle && <small>{t('in.linkedTask', { name: event.taskTitle })}</small>}</div></li>)}</ul> : <div className="intelligence-blank"><strong>{t('in.nothingWeek')}</strong><p>{t('in.eventsAppear')}</p></div>}
         </section><section className="intelligence-panel intelligence-panel--context" aria-labelledby="intelligence-context-title"><header><div><p className="workspace-eyebrow">{t('in.yourWs')}</p><h2 id="intelligence-context-title">{t('in.context')}</h2></div></header>
           <div className="intelligence-context-grid"><Link href="/workspace/projects"><strong>{briefing.summary.activeProjects}</strong><span>{t('nav.projects')}</span></Link><Link href="/workspace/documents"><strong>{briefing.summary.documents}</strong><span>{t('nav.documents')}</span></Link><Link href="/workspace/knowledge"><strong>{briefing.summary.knowledge}</strong><span>{t('in.knowledgeItems')}</span></Link><Link href="/workspace/databases"><strong>{briefing.summary.databases}</strong><span>{t('nav.databases')}</span></Link><Link href="/workspace/calendar"><strong>{briefing.summary.eventsThisWeek}</strong><span>{t('in.eventsWeek')}</span></Link></div>
-          <p className="intelligence-privacy-note">{t('in.privacy', { name: workspace.name })}</p>
+          <p className="intelligence-privacy-note">{t(aiConfigured === true ? 'in.privacyOn' : aiConfigured === false ? 'in.privacyOff' : 'in.privacy', { name: workspace.name })}</p>
         </section></div></>}
       {(tab === 'ASK' || tab === 'PLANNER') && <section className="intelligence-plan-panel" aria-labelledby="intelligence-plan-title">
         <div className="intelligence-plan-panel__intro"><span aria-hidden="true"><Icon name="target" size={20} /></span><div><p className="workspace-eyebrow">{t('in.planEyebrow')}</p><h2 id="intelligence-plan-title">{t('in.planTitle')}</h2><p>{t('in.planIntro')}</p></div></div>
