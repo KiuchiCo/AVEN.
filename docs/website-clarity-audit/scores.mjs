@@ -124,6 +124,62 @@ export const audits = {
       },
     },
   },
+  optimisation: {
+    id: 'WCA-2026-11-30-O',
+    date: '2026-11-30',
+    scores: {
+      Stacey: {
+        what: [15, 'The subtitle plus a hero demo about a group report she recognises; the brand headline still reads as "tidy my whole life" for a moment.'],
+        problems: [10, 'The problem line now starts with deadlines, notes, files and "what your group decided lost in a chat", which is her problem; "your AI chat knows none of it" still assumes an adult who uses AI chats.'],
+        functions: [12, 'The six everyday parts, plus Databases now explained as rows and columns with assignments as the example, automations as "a rule", messages as group chats; the Product menu is still long.'],
+        ai: [8, 'The hero and AI demo show it asking first about homework she recognises; AI credits are explained as "what the AI helper runs on" and only AI pauses when they run out, but there is still no quantity.'],
+        audience: [9, 'Students in the first line, a student example in the hero, the day story and the AI demo; "freelancers" is still an unknown word, though the day story shows Mayu designing menus for a café.'],
+        pricing: [7, 'Free, no card, never runs out; credits now say they are shared, refresh monthly and that only the AI pauses when used up; "whole workspace" still relies on step 2.'],
+        trust: [6, 'The four plain trust lines are understood; Clerk and Stripe are still just names.'],
+        next: [9, 'Start free and four plain steps.'],
+      },
+      Caitlyn: {
+        what: [18, 'Clear from the subtitle and the hero demo; the headline is still a slogan.'],
+        problems: [14, 'The day story is her week: three subjects, a group report and a side client, with the scattered-apps problem stated for students.'],
+        functions: [13, 'Meeting notes becoming tasks, the shared report plan and project progress show how the parts work together; deeper parts are plain on their pages.'],
+        ai: [9, 'Study Coach named on the Students card and the Intelligence page; credits shared and monthly, with the rule in the FAQ; no quantity in questions.'],
+        audience: [10, 'Students card with Study Coach, a student hero, and a student who freelances in the day story.'],
+        pricing: [9, 'Units on every card and credit rules beside the prices; still no "about this many questions".'],
+        trust: [8, 'Plain security page.'],
+        next: [9, 'Start free plus four steps.'],
+      },
+      Kinori: {
+        what: [18, 'Positioning clear in the first three lines; the largest type is still the brand line.'],
+        problems: [13, 'Clear.'],
+        functions: [13, 'Core six on the homepage, all 21 on /product; plain intros on the deeper pages keep the technical term after the plain one.'],
+        ai: [9, 'Clear; the counting rule, the six-call limit and the shared pool are now stated.'],
+        audience: [10, 'Stated once, and every homepage example now matches it.'],
+        pricing: [10, 'Units, per-plan fit, credit pooling on Business and the run-out behaviour are all stated.'],
+        trust: [9, 'Honest security page; hosting only on request.'],
+        next: [9, 'The day story no longer repeats the hero, and two repeated trust lines and a repeated lead are gone, but the homepage is still about 1,250 words.'],
+      },
+      Trevor: {
+        what: [17, 'One skim of the first screen gives what and who.'],
+        problems: [11, 'Inferred from the problem heading; detail skipped.'],
+        functions: [11, 'Core six skimmed; enough to decide.'],
+        ai: [7, 'Asks first; skimmed the credit facts.'],
+        audience: [9, 'In the kicker.'],
+        pricing: [10, 'On /pricing at 1440×900 every price and button is on the first screen, with its unit.'],
+        trust: [6, 'Knows the Security page exists; did not read it.'],
+        next: [10, 'Start free, no card, four steps.'],
+      },
+      Jaden: {
+        what: [18, 'Clear as a shared workspace; the student examples show group work, and the kicker and header still name small teams.'],
+        problems: [12, 'Clear for teams.'],
+        functions: [13, 'Team features gathered on /teams with links to detail.'],
+        ai: [9, 'Credit pooling now stated: one allowance for the workspace, and each Business seat adds to it.'],
+        audience: [10, 'Small teams named, with a dedicated page in the header.'],
+        pricing: [10, 'Plan by team size, per-person Business and pooled credits.'],
+        trust: [9, 'Honest /security; hosting region and backups still only on request.'],
+        next: [9, 'Start free or Talk to us, both on /teams.'],
+      },
+    },
+  },
 };
 
 export const total = (scores) => Object.values(scores).reduce((sum, [points]) => sum + points, 0);
@@ -146,15 +202,18 @@ if (process.argv[1]?.endsWith('scores.mjs')) {
     for (const [persona, score] of totals) console.log(`  ${persona.padEnd(8)} ${String(score).padStart(3)}  ${band(score)}`);
     console.log(`  average  ${(totals.reduce((sum, [, score]) => sum + score, 0) / totals.length).toFixed(1)}`);
   }
-  if (audits.post) {
-    console.log('\nchange');
-    for (const persona of Object.keys(audits.baseline.scores)) {
-      const before = total(audits.baseline.scores[persona]); const after = total(audits.post.scores[persona]);
+  // The change between each audit and the one before it, in the order they were added.
+  const stages = Object.keys(audits);
+  for (let i = 1; i < stages.length; i += 1) {
+    const [from, to] = [stages[i - 1], stages[i]];
+    console.log(`\nchange ${from} -> ${to}`);
+    for (const persona of Object.keys(audits[to].scores)) {
+      const before = total(audits[from].scores[persona]); const after = total(audits[to].scores[persona]);
       console.log(`  ${persona.padEnd(8)} ${before} -> ${after}  (${after - before >= 0 ? '+' : ''}${after - before})`);
     }
     for (const [key, label] of categories) {
-      const sum = (stage) => Object.values(audits[stage].scores).reduce((s, scores) => s + scores[key][0], 0) / 5;
-      console.log(`  ${label.padEnd(46)} ${sum('baseline').toFixed(1)} -> ${sum('post').toFixed(1)}`);
+      const average = (stage) => Object.values(audits[stage].scores).reduce((sum, scores) => sum + scores[key][0], 0) / Object.keys(audits[stage].scores).length;
+      console.log(`  ${label.padEnd(46)} ${average(from).toFixed(1)} -> ${average(to).toFixed(1)}`);
     }
   }
 }

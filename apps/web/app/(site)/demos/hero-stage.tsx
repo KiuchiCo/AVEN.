@@ -37,7 +37,7 @@ export function HeroStage() {
 
   return (
     <div className="site-stage" ref={stage} role="group" aria-label="Interactive preview of AVEN. Nothing here is saved.">
-      <div className="site-stage-frame"><Image src="/site/workspace/home.jpg" alt="The AVEN. home screen: today’s tasks, meetings and the assistant" width={1440} height={900} priority sizes="(min-width: 1080px) 56vw, 100vw" /></div>
+      <div className="site-stage-frame"><Image src="/site/workspace/home.jpg" alt="The AVEN. home screen: today’s tasks, classes and the assistant" width={1440} height={900} priority sizes="(min-width: 1080px) 56vw, 100vw" /></div>
 
       <svg className="site-stage-links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <path d="M 52 24 C 48 28, 47 32, 44 36" vectorEffect="non-scaling-stroke" />
@@ -48,11 +48,11 @@ export function HeroStage() {
         <div className="site-float site-aicard">
           <header><b aria-hidden="true" />AVEN Intelligence</header>
           {confirmed ? (
-            <p className="site-done" role="status">✓ Added “Prepare press kit” to Tasks and Thursday’s calendar.</p>
+            <p className="site-done" role="status">✓ Added “Write survey results” to Tasks and Thursday’s calendar.</p>
           ) : (
             <>
-              <p>The launch is in 3 weeks and the press kit has no task yet.</p>
-              <div className="site-propose"><small>Proposed change</small><strong>Create task “Prepare press kit”, due Thursday</strong></div>
+              <p>Your group report is due in 9 days, and the survey results section has no task yet.</p>
+              <div className="site-propose"><small>Proposed change</small><strong>Create task “Write survey results”, due Thursday</strong></div>
               <footer><button type="button" className="site-mini-btn" onClick={() => setConfirmed(true)}>Confirm</button><span className="site-demo-note">Asks before it acts</span></footer>
             </>
           )}
@@ -61,24 +61,24 @@ export function HeroStage() {
 
       <div className="site-layer site-l-task">
         <div className="site-float site-taskcard">
-          <header><span>Autumn product launch</span><span className="site-pill">High</span></header>
-          <button type="button" className="site-check" aria-pressed={done} onClick={() => setDone(!done)}><i aria-hidden="true" /><span>Finalise launch announcement</span></button>
-          {confirmed ? <button type="button" className="site-check" aria-pressed={false} disabled><i aria-hidden="true" /><span>Prepare press kit</span></button> : null}
+          <header><span>Marketing group report</span><span className="site-pill">High</span></header>
+          <button type="button" className="site-check" aria-pressed={done} onClick={() => setDone(!done)}><i aria-hidden="true" /><span>Finish the literature review</span></button>
+          {confirmed ? <button type="button" className="site-check" aria-pressed={false} disabled><i aria-hidden="true" /><span>Write survey results</span></button> : null}
         </div>
       </div>
 
       <div className="site-layer site-l-cal">
         <div className="site-float site-calcard">
           <small>This week</small>
-          <div className="site-event"><strong>Launch review</strong><span>Mon · 2:00 PM</span></div>
-          {confirmed ? <div className="site-event is-new"><strong>Prepare press kit</strong><span>Thu · due</span></div> : <div className="site-event"><strong>Design critique</strong><span>Tue · 2:00 PM</span></div>}
+          <div className="site-event"><strong>Group meeting</strong><span>Mon · 4:00 PM</span></div>
+          {confirmed ? <div className="site-event is-new"><strong>Write survey results</strong><span>Thu · due</span></div> : <div className="site-event"><strong>Statistics tutorial</strong><span>Tue · 11:00 AM</span></div>}
         </div>
       </div>
 
       <div className="site-layer site-l-progress">
         <div className="site-float site-progress" aria-live="polite">
           <div className="site-ring" style={{ ['--p' as string]: percent }}><b>{percent}%</b></div>
-          <div><strong>Launch progress</strong><small>{completed} of {total} tasks done</small></div>
+          <div><strong>Report progress</strong><small>{completed} of {total} tasks done</small></div>
         </div>
       </div>
     </div>

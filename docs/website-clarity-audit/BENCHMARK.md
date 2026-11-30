@@ -27,11 +27,12 @@ If a part ever has to change (for example a sixth persona), record a new benchma
 | Audit | Date | Site version | Stacey | Caitlyn | Kinori | Trevor | Jaden | Average |
 |---|---|---|---:|---:|---:|---:|---:|---:|
 | WCA-2026-11-30-B (baseline) | 2026-11-30 | dd0fa74 + working tree | 35 | 63 | 76 | 60 | 67 | 60.2 |
-| WCA-2026-11-30-P (post-remediation, **current benchmark**) | 2026-11-30 | 1e157c7 + uncommitted clarity changes | 68 | 86 | 89 | 80 | 88 | 82.2 |
+| WCA-2026-11-30-P (post-remediation) | 2026-11-30 | 1e157c7 + uncommitted clarity changes | 68 | 86 | 89 | 80 | 88 | 82.2 |
+| WCA-2026-11-30-O (optimisation, targeted re-audit, **current benchmark**) | 2026-11-30 | 1a4b58e + uncommitted optimisation changes (`08-OPTIMISATION-AUDIT.md`) | 76 | 90 | 91 | 81 | 90 | 85.6 |
 
-Category averages and per-persona category points live in `scores.mjs` (`audits.baseline`, `audits.post`). Add each new audit there as a new key, so `node docs/website-clarity-audit/scores.mjs` prints the full history.
+Category averages and per-persona category points live in `scores.mjs` (`audits.baseline`, `audits.post`, `audits.optimisation`). Add each new audit there as a new key, so `node docs/website-clarity-audit/scores.mjs` prints the full history.
 
-Technical baseline for the current benchmark:
+Technical baseline for the current benchmark (WCA-2026-11-30-O): see `08-OPTIMISATION-AUDIT.md` §8 and `07-TESTING-RESULTS.md`. For WCA-2026-11-30-P it was:
 - 129 public pages.
 - 0 axe violations (WCAG 2.2 A/AA rule set, reduced motion).
 - 0 sideways overflow at 1440 and 390 px.
@@ -55,6 +56,12 @@ The individual reflections live in NEXUS; the repository files in `reflections/`
 | Post-remediation | Trevor | AVEN Website Post-Remediation Reflection: Trevor | 264 |
 | Post-remediation | Jaden | AVEN Website Post-Remediation Reflection: Jaden | 265 |
 | Post-remediation index | all | AVEN Website Clarity Audit: Post-Remediation Persona Reflections | 266 |
+| Optimisation (O) | Stacey | AVEN Website 2026-11-30 Optimisation Reflection: Stacey | 287 |
+| Optimisation (O) | Caitlyn | AVEN Website 2026-11-30 Optimisation Reflection: Caitlyn | 288 |
+| Optimisation (O) | Kinori | AVEN Website 2026-11-30 Optimisation Reflection: Kinori | 289 |
+| Optimisation (O) | Trevor | AVEN Website 2026-11-30 Optimisation Reflection: Trevor | 290 |
+| Optimisation (O) | Jaden | AVEN Website 2026-11-30 Optimisation Reflection: Jaden | 291 |
+| Optimisation index | all | AVEN Website Clarity Audit: 2026-11-30 Optimisation Persona Reflections | 292 |
 
 Future audits use the title pattern `AVEN Website <Stage> Reflection: <Persona>` (for example `AVEN Website 2027-03 Regression Reflection: Trevor`), one entry per persona per stage, plus one index entry per stage.
 
@@ -64,6 +71,7 @@ NEXUS merges a new memory into an existing one when their content is very simila
 1. Always run `import_session_knowledge` with `dry_run: true` first.
 2. Write only when every item reports `create`. If an item reports `reinforce`, open that persona's content with something specific to the new stage, such as the stage's main finding or decision, and dry-run again.
 3. After writing, read every entry back with `get_memory` to check the title, the tags (`persona:<name>`, `stage:<stage>`, the audit id) and the full content.
+4. Index entries are the most likely to match an earlier index. In WCA-2026-11-30-O the first index draft matched the baseline index #257 at 0.92; opening it with that round's code findings and new ids made it `create`.
 
 ## What counts as a significant public-facing change
 
@@ -158,4 +166,4 @@ E2E_WEB_PROD=1 E2E_WEB_PORT=3200 E2E_NO_TEST_USER=1 node e2e/run.mjs website.spe
 
 ## Current open issues (start the next audit here)
 
-See `06-COMPARISON.md`, "Remaining issues". The single biggest one: the examples in the hero demo and the day story are all company work, while the first-screen audience line now says students and freelancers too.
+See `08-OPTIMISATION-AUDIT.md`, "Remaining issues". The biggest one is now an owner decision: hosting provider, region and backup policy, so `/security` can say more than "ask us". The company-only examples (the earlier top issue) were fixed in WCA-2026-11-30-O.

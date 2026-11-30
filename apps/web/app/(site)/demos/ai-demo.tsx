@@ -8,9 +8,9 @@ import { useEffect, useRef, useState } from 'react';
  */
 type Turn = { you: string; answer: string; points?: string[]; source?: string; proposal?: string };
 const script: Turn[] = [
-  { you: 'What is due this week?', answer: 'Four things in Autumn product launch need you this week:', points: ['Finalise launch announcement, today (high)', 'Review onboarding emails, tomorrow', 'Prepare press kit, Thursday (high)', 'Record product walkthrough, Saturday'], source: 'From My Tasks and the Autumn product launch project' },
-  { you: 'Summarise the launch plan', answer: 'Customers hear first, the press a week later. The public launch moved to the 17th so the press briefing can happen in person. Two of three pre-launch checks are open: press kit and support briefing.', source: 'From the document “Autumn launch plan”' },
-  { you: 'Plan my week', answer: 'Thursday is light. I can block focus time for the press kit there.', proposal: 'Create event “Press kit focus time”, Thursday 9:00–11:00' },
+  { you: 'What is due this week?', answer: 'Four things need you this week, across three projects:', points: ['Finish the literature review, today (high)', 'Send menu drafts to Harbour Café, tomorrow', 'Statistics problem set 4, Wednesday', 'Write survey results, Thursday (high)'], source: 'From My Tasks' },
+  { you: 'Summarise the report plan', answer: 'The group is surveying 40 students instead of interviewing 10. Leo writes the method, Priya the discussion, and you the literature review and results. Two of three checks before hand-in are open: referencing and the final read-through.', source: 'From the document “Report plan”' },
+  { you: 'Plan my week', answer: 'Friday morning is free. I can block study time for the statistics problem set there.', proposal: 'Create event “Statistics study time”, Friday 9:00–11:00' },
 ];
 
 export function AiDemo() {
@@ -39,7 +39,7 @@ export function AiDemo() {
                 <div className="site-ai-msg is-aven">
                   <p>{item.turn.answer}</p>
                   {item.turn.points ? <ul>{item.turn.points.map((point) => <li key={point}>{point}</li>)}</ul> : null}
-                  {item.turn.proposal ? (item.confirmed ? <p className="site-done" style={{ marginTop: 10 }}>✓ Added to Thursday’s calendar.</p> : (
+                  {item.turn.proposal ? (item.confirmed ? <p className="site-done" style={{ marginTop: 10 }}>✓ Added to Friday’s calendar.</p> : (
                     <div className="site-propose" style={{ marginTop: 10, border: '1px dashed var(--s-taupe)', borderRadius: 10, padding: '10px 12px', display: 'grid', gap: 8 }}>
                       <small style={{ color: 'var(--s-muted)' }}>Proposed change: nothing happens until you confirm</small><strong>{item.turn.proposal}</strong>
                       <span style={{ display: 'flex', gap: 8 }}><button type="button" className="site-mini-btn" onClick={() => setLog((items) => items.map((entry, j) => (j === i ? { ...entry, confirmed: true } : entry)))}>Confirm</button><button type="button" className="site-mini-btn is-quiet" onClick={() => setLog((items) => items.filter((_, j) => j !== i))}>Not now</button></span>

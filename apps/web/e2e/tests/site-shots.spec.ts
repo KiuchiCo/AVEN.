@@ -44,50 +44,51 @@ test('capture the website screenshots from the real app', async ({ page }) => {
   const listed = await call(page, 'GET', '/session/workspaces');
   const workspaces = (Array.isArray(listed) ? listed : (listed?.workspaces as { id: string }[] | undefined) ?? []) as { id: string }[];
   const w = workspaces[0].id;
-  await call(page, 'PATCH', `/session/workspaces/${w}`, { name: 'Northwind Studio' }).catch(() => null);
+  await call(page, 'PATCH', `/session/workspaces/${w}`, { name: 'Mayu’s workspace' }).catch(() => null);
   const me = idOf(await call(page, 'GET', '/session/me'));
 
-  const launch = idOf(await call(page, 'POST', `/workspaces/${w}/projects`, { name: 'Autumn product launch', description: 'Launch the new planning app to existing customers and the press.' }));
-  const site = idOf(await call(page, 'POST', `/workspaces/${w}/projects`, { name: 'Website refresh', description: 'New pricing pages and help articles.' }));
-  await call(page, 'POST', `/workspaces/${w}/projects`, { name: 'Hiring: design lead', description: 'Interview loop and offer.' });
-  for (const [title, days] of [['Beta ready for testers', 3], ['Press briefing', 10], ['Public launch', 17]] as const) await call(page, 'POST', `/workspaces/${w}/projects/${launch}/milestones`, { title, dueAt: at(days).slice(0, 10) }).catch(() => null);
+  // One example person, matching the homepage: a university student with a group report, two other subjects and a freelance client.
+  const report = idOf(await call(page, 'POST', `/workspaces/${w}/projects`, { name: 'Marketing group report', description: 'Group assignment with Leo and Priya: survey 40 students about how they plan their study.', status: 'IN_PROGRESS', startAt: at(-10), dueAt: at(9, 17) }));
+  const stats = idOf(await call(page, 'POST', `/workspaces/${w}/projects`, { name: 'Statistics', description: 'Weekly problem sets and the end-of-term exam.' }));
+  const psych = idOf(await call(page, 'POST', `/workspaces/${w}/projects`, { name: 'Psychology essay', description: '2,000 words on memory and sleep.' }));
+  const cafe = idOf(await call(page, 'POST', `/workspaces/${w}/projects`, { name: 'Harbour Café menu redesign', description: 'Freelance job: a new menu and a specials board.' }));
+  for (const [title, days] of [['Outline agreed', -3], ['Draft to the group', 5], ['Hand in', 9]] as const) await call(page, 'POST', `/workspaces/${w}/projects/${report}/milestones`, { title, dueAt: at(days).slice(0, 10) }).catch(() => null);
   const tasks: [string, string, string, string, number][] = [
-    ['Finalise launch announcement', launch, 'IN_PROGRESS', 'HIGH', 0], ['Review onboarding emails', launch, 'IN_REVIEW', 'MEDIUM', 1], ['Prepare press kit', launch, 'TODO', 'HIGH', 3],
-    ['Record product walkthrough', launch, 'TODO', 'MEDIUM', 5], ['Brief the support team', launch, 'TODO', 'LOW', 6], ['Collect beta feedback', launch, 'COMPLETED', 'MEDIUM', -2],
-    ['Draft new pricing page', site, 'IN_PROGRESS', 'MEDIUM', 2], ['Write five help articles', site, 'TODO', 'MEDIUM', 4], ['Choose hero photography', site, 'COMPLETED', 'LOW', -1],
-    ['Book venue for team offsite', '', 'TODO', 'URGENT', 1],
+    ['Finish the literature review', report, 'IN_PROGRESS', 'HIGH', 0], ['Write survey results', report, 'TODO', 'HIGH', 3], ['Check referencing', report, 'TODO', 'MEDIUM', 7],
+    ['Final read-through', report, 'TODO', 'MEDIUM', 8], ['Agree the survey questions', report, 'COMPLETED', 'MEDIUM', -4], ['Collect 40 survey responses', report, 'COMPLETED', 'HIGH', -1],
+    ['Statistics problem set 4', stats, 'TODO', 'MEDIUM', 2], ['Revise chapters 5 and 6', stats, 'TODO', 'LOW', 6], ['Plan the psychology essay', psych, 'TODO', 'MEDIUM', 4],
+    ['Send menu drafts to Harbour Café', cafe, 'IN_REVIEW', 'HIGH', 1], ['Invoice Harbour Café', cafe, 'TODO', 'MEDIUM', 5], ['Renew library books', '', 'TODO', 'LOW', 2],
   ];
   for (const [title, projectId, status, priority, days] of tasks) {
     await call(page, 'POST', `/workspaces/${w}/tasks`, { title, ...(projectId ? { projectId } : {}), status, priority, dueAt: at(days, 17), ...(me ? { assigneeId: me } : {}) });
   }
-  for (const [title, day, start, end] of [['Weekly planning', 0, 9, 10], ['Launch review', 0, 14, 15], ['Design critique', 1, 14, 15.5], ['Customer interview', 2, 11, 12], ['Team lunch', 3, 12, 13], ['Press rehearsal', 4, 15, 16.5], ['Offsite walk', 5, 10, 12]] as const) {
+  for (const [title, day, start, end] of [['Marketing lecture', 0, 9, 10], ['Group meeting', 0, 16, 17], ['Statistics tutorial', 1, 11, 12], ['Psychology lecture', 2, 10, 11], ['Call with Harbour Café', 3, 14, 14.5], ['Library study session', 4, 10, 12], ['Netball', 5, 10, 11]] as const) {
     await call(page, 'POST', `/workspaces/${w}/events`, { title, startsAt: weekday(day, Math.floor(start), (start % 1) * 60), endsAt: weekday(day, Math.floor(end), (end % 1) * 60) });
   }
   const blocks = [
-    { id: 'b', type: 'PARAGRAPH', text: 'We launch the new planning experience to existing customers first, then to the press a week later. This page is the single source of truth for dates and owners.' },
-    { id: 'c', type: 'CALLOUT', text: 'Decision: the public launch moves to the 17th so the press briefing can happen in person.' },
-    { id: 'd', type: 'HEADING_2', text: 'Goals' },
-    { id: 'e', type: 'BULLET', text: 'Every existing customer hears about the launch from us first' }, { id: 'f', type: 'BULLET', text: 'Two in-depth reviews in the week of launch' },
-    { id: 'g', type: 'HEADING_2', text: 'Before launch' },
-    { id: 'h', type: 'TODO', text: 'Beta feedback collected and triaged', checked: true }, { id: 'i', type: 'TODO', text: 'Press kit approved', checked: false }, { id: 'j', type: 'TODO', text: 'Support team briefed', checked: false },
-    { id: 'k', type: 'TABLE', text: '', rows: [['Moment', 'Owner', 'Date'], ['Customer email', 'Mayu', 'Week 1'], ['Press briefing', 'Sam', 'Week 2'], ['Public launch', 'Mayu', 'Week 3']] },
+    { id: 'b', type: 'PARAGRAPH', text: 'Our Marketing group report is due in nine days. This page is where we agree who writes what, and what is left before we hand it in.' },
+    { id: 'c', type: 'CALLOUT', text: 'Decision: we survey 40 students instead of interviewing 10, so we have numbers to chart.' },
+    { id: 'd', type: 'HEADING_2', text: 'Who writes what' },
+    { id: 'k', type: 'TABLE', text: '', rows: [['Section', 'Who', 'Draft by'], ['Literature review', 'Mayu', 'Today'], ['Method', 'Leo', 'Friday'], ['Survey results', 'Mayu', 'Thursday'], ['Discussion', 'Priya', 'Next Monday']] },
+    { id: 'g', type: 'HEADING_2', text: 'Before we hand in' },
+    { id: 'h', type: 'TODO', text: 'Survey responses collected', checked: true }, { id: 'i', type: 'TODO', text: 'Referencing checked', checked: false }, { id: 'j', type: 'TODO', text: 'Final read-through', checked: false },
   ];
-  const doc = idOf(await call(page, 'POST', `/workspaces/${w}/documents`, { title: 'Autumn launch plan', content: JSON.stringify({ format: 'aven-doc-v1', blocks }) }));
+  const doc = idOf(await call(page, 'POST', `/workspaces/${w}/documents`, { title: 'Report plan', content: JSON.stringify({ format: 'aven-doc-v1', blocks }) }));
 
-  await page.goto('/workspace'); await expect(page.getByText('Finalise launch announcement').first()).toBeVisible({ timeout: 30_000 }); await shot(page, 'home');
-  await page.goto('/workspace/tasks'); await expect(page.getByText('Prepare press kit').first()).toBeVisible({ timeout: 30_000 }); await shot(page, 'tasks');
-  await page.goto(`/workspace/projects/${launch}`); await expect(page.getByText('Autumn product launch').first()).toBeVisible({ timeout: 30_000 }); await shot(page, 'projects');
+  await page.goto('/workspace'); await expect(page.getByText('Finish the literature review').first()).toBeVisible({ timeout: 30_000 }); await shot(page, 'home');
+  await page.goto('/workspace/tasks'); await expect(page.getByText('Write survey results').first()).toBeVisible({ timeout: 30_000 }); await shot(page, 'tasks');
+  await page.goto(`/workspace/projects/${report}`); await expect(page.getByText('Marketing group report').first()).toBeVisible({ timeout: 30_000 }); await shot(page, 'projects');
   await page.goto('/workspace/calendar');
   await page.getByText('Week', { exact: true }).first().click();
-  await expect(page.getByText('Design critique').first()).toBeVisible({ timeout: 30_000 }); await shot(page, 'calendar');
-  await page.goto(`/workspace/documents/${doc}`); await expect(page.getByText('Goals').first()).toBeVisible({ timeout: 30_000 }); await shot(page, 'documents');
+  await expect(page.getByText('Statistics tutorial').first()).toBeVisible({ timeout: 30_000 }); await shot(page, 'calendar');
+  await page.goto(`/workspace/documents/${doc}`); await expect(page.getByText('Who writes what').first()).toBeVisible({ timeout: 30_000 }); await shot(page, 'documents');
 
   // A real question to the assistant; skipped (no file written) when no AI key is configured for the test API.
   await page.goto('/workspace/intelligence');
   const box = page.getByRole('textbox').last();
   if (await box.isVisible().catch(() => false)) {
-    await box.fill('What is due this week in the Autumn product launch?');
+    await box.fill('What is due this week?');
     await box.press('Enter');
-    if (await page.getByText(/press kit/i).first().waitFor({ timeout: 90_000 }).then(() => true).catch(() => false)) await shot(page, 'intelligence');
+    if (await page.getByText(/literature review/i).first().waitFor({ timeout: 90_000 }).then(() => true).catch(() => false)) await shot(page, 'intelligence');
   }
 });

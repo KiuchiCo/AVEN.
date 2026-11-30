@@ -15,16 +15,14 @@ export const metadata = { ...pageMeta('/', 'AVEN. Your entire world, organised.'
 // Plain words first; /security has the detail. Every line describes what the product does today.
 const trust = [
   ['Only the right people see your work', 'Everyone has a role, from owner to guest, and AVEN. checks it on its servers every time, not just by hiding buttons.'],
-  ['The AI asks first', 'AVEN Intelligence suggests changes and shows exactly what would change. Nothing happens until you say yes, and you can undo it.'],
   ['Your data is yours', 'Download a copy or delete your account at any time. Moving to a smaller plan never deletes anything.'],
-  ['Clients see only what you share', 'A client space shows just the milestones, documents and files you pick from one project.'],
   ['We never see your password or card', 'Sign-in is handled by Clerk and payments by Stripe, two specialist services, so AVEN. never stores either.'],
   ['Keeps working when the internet drops', 'Task changes, document writing and quick notes stay on your device and are sent when you are back online.'],
 ] as const;
 
 /** Who AVEN. is for, each with one thing they would actually do in it. */
 const audiences = [
-  { icon: 'calendar' as IconName, title: 'Students', body: 'Keep assignments, readings and deadlines in one place. Share a group project with up to two classmates on the Free plan, write the report together, and ask the assistant what is due this week.', href: '/features/projects', link: 'How projects work' },
+  { icon: 'calendar' as IconName, title: 'Students', body: 'Keep assignments and deadlines for every subject in one place. Share a group project with up to two classmates on the Free plan and write the report together. On Pro, a Study Coach helper suggests study sessions and writes practice questions.', href: '/features/projects', link: 'How projects work' },
   { icon: 'folder' as IconName, title: 'Freelancers and individuals', body: 'Run each client job as a project with its tasks, files and deadlines. A client space lets a client see only what you choose and send you requests.', href: '/features/client-spaces', link: 'How client spaces work' },
   { icon: 'users' as IconName, title: 'Small teams', body: 'Give everyone a role so people see and change only what they should. Plan, write and talk in one place. Business is priced per person, and guests are free.', href: '/teams', link: 'AVEN. for teams' },
 ];
@@ -83,7 +81,7 @@ export default async function HomePage() {
           <div className="site-section-head" data-reveal="left">
             <p className="site-kicker">The problem</p>
             <h2 className="site-statement">Your work is in more places than <em>you</em> are.</h2>
-            <p className="site-lead">A plan in one app, notes in another, files in a third, and the decision lost in a chat. You end up copying and searching between them, and your AI chat knows none of it.</p>
+            <p className="site-lead">Deadlines in one app, notes in another, files in a third, and what your group decided lost in a chat. You end up copying and searching between them, and your AI chat knows none of it.</p>
           </div>
           <Chaos />
         </div>
@@ -117,7 +115,6 @@ export default async function HomePage() {
           <div className="site-section-head" data-reveal>
             <p className="site-kicker">What’s inside</p>
             <h2 className="site-statement" id="core-title">The parts you’ll use <em>every day</em>.</h2>
-            <p className="site-lead">They share the same people and the same search, so a task, its document and its deadline stay connected.</p>
           </div>
           <ul className="site-core">{core.map((item) => <li key={item.slug}><Link className="site-core-link" href={`/features/${item.slug}`}><Icon name={item.icon} size={22} /><strong>{item.name}</strong><span>{item.body}</span></Link></li>)}</ul>
           <p className="site-actions"><Link className="site-arrow-link" href="/product#modules">See all 21 parts</Link></p>
@@ -128,7 +125,8 @@ export default async function HomePage() {
         <div className="site-wrap">
           <div className="site-section-head" data-reveal>
             <p className="site-kicker">A day in AVEN.</p>
-            <h2 className="site-statement">From the first coffee to <em>done</em>.</h2>
+            <h2 className="site-statement">From the first class to <em>done</em>.</h2>
+            <p className="site-lead">An example: Mayu studies marketing at university and designs menus for a local café on the side. Here is how one day fits together.</p>
           </div>
           <DayStory />
         </div>
@@ -139,7 +137,7 @@ export default async function HomePage() {
           <div className="site-section-head" data-reveal="left">
             <p className="site-kicker">AVEN Intelligence</p>
             <h2 className="site-statement">An assistant that knows your work, and <em>asks first</em>.</h2>
-            <p className="site-lead">It reads only what you can see, shows where an answer came from and says when a source may be out of date. Every change it suggests waits for your yes, and can be undone.</p>
+            <p className="site-lead">It reads only what you can see and shows where each answer came from. Every change it suggests waits for your yes, and can be undone.</p>
             <p className="site-actions"><Link className="site-arrow-link" href="/features/intelligence">How AVEN Intelligence works</Link><Link className="site-arrow-link" href="/features/ai-approvals">Approvals and undo</Link></p>
           </div>
           <AiDemo />
@@ -165,7 +163,7 @@ export default async function HomePage() {
           <div className="site-section-head" data-reveal>
             <p className="site-kicker">Pricing</p>
             <h2 className="site-statement">Start free. <em>Grow</em> when you need to.</h2>
-            <p className="site-lead">The Free plan never runs out. Plus and Pro are one price for the whole workspace; Business is priced per person. Australian dollars, monthly or yearly.</p>
+            <p className="site-lead">Plus and Pro are one price for the whole workspace; Business is priced per person. Australian dollars, monthly or yearly.</p>
           </div>
           <PlanCards plans={plans} signedIn={signedIn} />
           <p className="site-actions"><Link className="site-arrow-link" href="/pricing">Compare every plan</Link></p>

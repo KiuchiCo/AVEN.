@@ -87,9 +87,9 @@ export const features: Feature[] = [
   },
   {
     slug: 'meetings', name: 'Meetings', icon: 'clock', group: 'Plan your work',
-    line: 'Prepare with context, then turn reviewed outcomes into work.',
+    line: 'Get ready for a meeting, then turn your notes into tasks.',
     title: 'Turn conversations into progress.',
-    intro: 'Open a meeting from your calendar and AVEN. gathers what matters for it: open tasks, milestones, documents and decisions, each with the reason it was suggested. Afterwards, the actions and decisions in your notes become proposals you review one by one.',
+    intro: 'Before a meeting, open it from your calendar and AVEN. gathers what you need: open tasks, upcoming deadlines, documents and decisions, each with the reason it was picked. Afterwards, AVEN. finds the jobs and decisions in your notes and suggests each one as a task or a decision. You accept, change or skip them one by one.',
     capabilities: [
       { title: 'Prepare in a minute', body: 'Choose an event and get a suggested agenda from the linked project: what is due, what is blocked, recent changes, open decisions and questions. Keep what is useful.' },
       { title: 'Notes in one place', body: 'Type your notes during the meeting or paste them, or a transcript, afterwards. AVEN. never records or joins a call.' },
@@ -134,16 +134,16 @@ export const features: Feature[] = [
   },
   {
     slug: 'databases', name: 'Databases', icon: 'database', group: 'Write and store',
-    line: 'Structured information with views, relations and formulas.',
+    line: 'Tables for keeping track of things, like assignments or clients.',
     title: 'Structure for anything you keep track of.',
-    intro: 'Clients, content plans, inventories, reading lists: build a database with the fields you need and look at it the way that suits the moment.',
+    intro: 'A database is a table for keeping track of things, like your assignments, a reading list or your clients. Each row is one item. Each column is one detail about it, such as its due date, its status or who is doing it. Then look at the same items as a list, a board or a calendar.',
     capabilities: [
-      { title: 'Typed properties', body: 'Text, numbers, checkboxes, dates, statuses, relations to other databases, formulas and rollups.' },
-      { title: 'Seven views', body: 'Table, list, board, gallery, calendar, timeline and chart, each with its own filters and sorting, saved for later.' },
-      { title: 'Relations', body: 'Link records across databases and see how they connect on a relation map.' },
-      { title: 'Bring data in and out', body: 'Import and export CSV, and page through large databases without slowing down.' },
+      { title: 'A column for each detail', body: 'Each column holds one kind of detail: text, a number, a tick box, a date or a status. AVEN. calls these columns properties. Formulas work out a number for you, like a total from two other columns.' },
+      { title: 'Seven ways to look at it', body: 'Table, list, board, gallery, calendar, timeline and chart. Each view can show only some items, in the order you choose, and is saved for later.' },
+      { title: 'Link items together', body: 'Connect an item to items in another database, such as each assignment to its subject, or each job to its client. These links are called relations, and a map shows how everything connects. A rollup adds up linked items, like the hours spent on one subject.' },
+      { title: 'Bring data in and out', body: 'Bring in a spreadsheet saved as a CSV file, or save your database as one. Large databases stay quick.' },
     ],
-    details: ['Records open as full pages you can write in', 'Formulas and rollups computed from other properties', 'Databases can also live inside documents'],
+    details: ['Each item opens as a full page you can write in', 'Formulas and rollups update when the details they use change', 'Databases can also live inside documents'],
     related: ['documents', 'analytics', 'automations'],
   },
   {
@@ -178,9 +178,9 @@ export const features: Feature[] = [
   },
   {
     slug: 'knowledge', name: 'Knowledge Hub', icon: 'paper', group: 'Find and remember',
-    line: 'What your team knows, organised and easy to find.',
+    line: 'Guides, notes and answers you want to find again.',
     title: 'What you know, ready when you need it.',
-    intro: 'Collect guides, decisions and reference material in one Knowledge Hub, add files to it, and find any of it by asking in your own words.',
+    intro: 'Keep the things worth remembering in one place: how-to guides, study or team notes, and answers to questions people keep asking. Add files too. Then find any of it by asking in your own words.',
     capabilities: [
       { title: 'Knowledge from your files', body: 'Add Word, PowerPoint, Excel and PDF files and their text becomes searchable. Scanned PDFs are read too.' },
       { title: 'Search by meaning', body: 'Find the right page even when you do not remember the exact words. Available on plans with AI agents.' },
@@ -242,9 +242,9 @@ export const features: Feature[] = [
     title: 'An assistant that knows your work.',
     intro: 'Ask about your projects, plan your week or draft a document. AVEN Intelligence reads the workspace you can see, shows its sources, and asks before it changes anything.',
     capabilities: [
-      { title: 'Grounded in your workspace', body: 'It can search your workspace, list projects and tasks, read documents and prepare a briefing of your day, all within your own permissions.' },
+      { title: 'Knows your work', body: 'It can search your workspace, list your projects and tasks, read your documents and give you a summary of your day. It only sees what you are allowed to see.' },
       { title: 'Asks before it acts', body: 'When it proposes to create a task, an event or a document, or to update a task, you see exactly what will change and confirm it first.' },
-      { title: 'Specialist agents', body: 'Project Manager, Research Analyst, Writing Assistant and Study Coach, plus agents you define yourself. Available on plans with AI agents.' },
+      { title: 'Helpers for special jobs', body: 'Ready-made helpers, called agents: Project Manager, Research Analyst, Writing Assistant and Study Coach, which plans study sessions and writes practice questions. You can make your own too. On Pro, Business and Enterprise.' },
       { title: 'Research the web', body: 'When a question needs current information, it can search the web and cite what it found.' },
     ],
     details: ['Every workspace has a monthly allowance of AI credits, shown in settings', 'Conversations are kept so you can come back to them', 'Also available inside documents and as a step in automations (on plans with advanced automation)'],
@@ -268,9 +268,9 @@ export const features: Feature[] = [
   },
   {
     slug: 'messages', name: 'Messages', icon: 'chat', group: 'Work with others',
-    line: 'Channels and direct messages, live and in context.',
+    line: 'Chat with your team, in group chats or one to one.',
     title: 'Conversations next to the work.',
-    intro: 'Channels for teams and topics, direct messages for everything else, and threads that keep a discussion in one place.',
+    intro: 'Group chats for a team or a topic (called channels), private messages to one person or a few, and replies to a single message (called threads) that keep a discussion in one place.',
     capabilities: [
       { title: 'Channels and direct messages', body: 'Channels for teams and topics, plus one-to-one and group conversations, with unread counts that stay accurate.' },
       { title: 'Live', body: 'New messages, edits and reactions appear for everyone at once, without refreshing.' },
@@ -298,13 +298,13 @@ export const features: Feature[] = [
   },
   {
     slug: 'automations', name: 'Automations', icon: 'bolt', group: 'Work with others',
-    line: 'Workflows that handle the routine for you.',
+    line: 'Rules that do routine jobs for you.',
     title: 'Let the routine run itself.',
-    intro: 'Build workflows that start when a task is created or changes status, on a schedule, or with a click, then check conditions and take the next steps for you.',
+    intro: 'An automation is a rule: when something happens, AVEN. does the next job for you. For example, when a task is marked done, tell the person who created it. A rule (AVEN. calls it a workflow) can start when a task is created or changes, at a set time, or when you start it yourself.',
     capabilities: [
       { title: 'Triggers', body: 'When a task is created, when its status changes, every day, week or month at a set time, or when you run it yourself.' },
-      { title: 'Steps and conditions', body: 'Create or update tasks, notify the creator or assignee, wait, and branch on any task field.' },
-      { title: 'Webhooks and AI steps', body: 'Send an update to another service, or ask AVEN Intelligence to draft or summarise as part of the workflow. On plans with advanced automation.' },
+      { title: 'Steps and conditions', body: 'Create or update tasks, tell the creator or the person assigned, wait, or do different things depending on a detail of the task, such as its priority.' },
+      { title: 'Other apps and AI steps', body: 'Send an update to another service (a webhook), or ask AVEN Intelligence to draft or summarise as part of the workflow. On Pro, Business and Enterprise.' },
       { title: 'See what happened', body: 'Every run is recorded with its outcome, and a failed step says why it failed.' },
     ],
     details: ['Workflows cannot call internal network addresses', 'The number of workflows follows your plan'],
@@ -325,9 +325,9 @@ export const features: Feature[] = [
   },
   {
     slug: 'workspaces', name: 'Workspaces & Roles', icon: 'users', group: 'Work with others',
-    line: 'Members, roles, permissions and administration.',
+    line: 'Who is in your space, and what each person can do.',
     title: 'A workspace for every team.',
-    intro: 'Invite people, give them the right role, and keep each workspace separate. Switch between workspaces in a click.',
+    intro: 'A workspace is a private space for you, your class or your team. Invite people, give each one a role that decides what they can see and change, and keep each workspace separate. Switch between workspaces in a click.',
     capabilities: [
       { title: 'Five roles', body: 'Owner, Administrator, Manager, Member and Guest, each allowed only what their role permits. Every check happens on the server, not just in the interface.' },
       { title: 'Safe invitations', body: 'An invitation only works for the email address it was sent to, once that address has been verified.' },

@@ -177,10 +177,10 @@ test.describe('the interactive demos (nothing is saved)', () => {
     const stage = page.getByRole('group', { name: /Interactive preview/ });
     await expect(stage.getByText('2 of 6 tasks done')).toBeVisible();
     await stage.getByRole('button', { name: 'Confirm' }).click();
-    await expect(stage.getByRole('status')).toContainText('Added “Prepare press kit”');
+    await expect(stage.getByRole('status')).toContainText('Added “Write survey results”');
     await expect(stage.getByText('2 of 7 tasks done')).toBeVisible();
-    await stage.getByRole('button', { name: 'Finalise launch announcement' }).click();
-    await expect(stage.getByRole('button', { name: 'Finalise launch announcement' })).toHaveAttribute('aria-pressed', 'true');
+    await stage.getByRole('button', { name: 'Finish the literature review' }).click();
+    await expect(stage.getByRole('button', { name: 'Finish the literature review' })).toHaveAttribute('aria-pressed', 'true');
     await expect(stage.getByText('3 of 7 tasks done')).toBeVisible();
   });
 
@@ -210,7 +210,7 @@ test.describe('the interactive demos (nothing is saved)', () => {
     await page.getByRole('button', { name: 'Plan my week' }).click();
     await expect(page.getByText('Proposed change: nothing happens until you confirm')).toBeVisible();
     await page.locator('.site-ai').getByRole('button', { name: 'Confirm' }).click();
-    await expect(page.getByText('Added to Thursday’s calendar')).toBeVisible();
+    await expect(page.getByText('Added to Friday’s calendar')).toBeVisible();
   });
 
   test('a workflow runs step by step', async ({ page }) => {
@@ -334,6 +334,10 @@ test.describe('website clarity essentials', () => {
     await expect(page).toHaveURL(/#how$/);
     await expect(page.locator('#how li')).toHaveCount(4);
     await expect(page.getByRole('heading', { name: 'Made for students, freelancers and small teams.' })).toBeVisible();
+    // The examples match the audience: a group assignment in the hero, a student who also freelances in the day story.
+    await expect(page.getByRole('group', { name: /Interactive preview/ })).toContainText('Marketing group report');
+    await expect(page.locator('.site-audiences li', { hasText: 'Students' })).toContainText('Study Coach');
+    await expect(page.getByText('An example: Mayu studies marketing')).toBeVisible();
   });
 
   test('every plan says what its price covers, and AI credits are explained next to the prices', async ({ page }) => {
@@ -342,7 +346,19 @@ test.describe('website clarity essentials', () => {
     await expect(plans).toHaveCount(4);
     for (const [name, unit] of [['Plus', 'whole workspace'], ['Pro', 'whole workspace'], ['Business', 'per person']]) await expect(plans.filter({ has: page.getByRole('heading', { name, exact: true }) })).toContainText(unit);
     await expect(page.getByRole('heading', { name: 'What are AI credits?' })).toBeVisible();
-    await expect(page.locator('.site-pricing-facts')).not.toContainText('per workspace');
+    await expect(page.locator('.site-pricing-hero .site-pricing-facts')).not.toContainText('per workspace');
+    await expect(page.locator('[aria-labelledby="ai-credits"]')).toContainText('everyone in the workspace uses the same allowance');
+    await expect(page.locator('[aria-labelledby="ai-credits"]')).toContainText('only the AI features pause');
+  });
+
+  test('on a 1440 × 900 screen, every plan’s price and button are visible without scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/pricing');
+    for (const selector of ['.site-pb-price', '.site-pb-plan a']) {
+      const boxes = await page.locator(selector).evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().bottom));
+      expect(boxes.length).toBe(4);
+      for (const bottom of boxes) expect(bottom).toBeLessThanOrEqual(900);
+    }
   });
 
   test('the teams and security pages answer roles, outside people, plan size and what is not claimed', async ({ page }) => {

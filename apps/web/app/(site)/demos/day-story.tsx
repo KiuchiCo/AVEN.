@@ -3,13 +3,16 @@
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 
-/** "A day in AVEN.": as each moment of the day scrolls past, the real screen beside it changes. On phones the screens sit inline instead. */
+/**
+ * "A day in AVEN.": one example person's day, as a run of problem, action and outcome. As each moment scrolls past, the real screen beside it
+ * changes; on phones the screens sit inline instead. The screenshots come from the same example workspace (e2e/tests/site-shots.spec.ts).
+ */
 const moments = [
-  { time: '08:30', title: 'Your day, at a glance', body: 'Home gathers what is due, today’s meetings and the projects that need you, with the assistant ready to brief you.', shot: '/site/workspace/home.jpg', alt: 'AVEN. Home with today’s tasks and meetings' },
-  { time: '10:00', title: 'Plan the work', body: 'My Tasks groups everything by when it is due. Quick filters, priorities and projects keep a long list calm.', shot: '/site/workspace/tasks.jpg', alt: 'My Tasks grouped by due date' },
-  { time: '13:00', title: 'Move the meeting', body: 'The design critique moves. Drag it to Thursday: the workspace calendar updates, and so do connected Google or Outlook calendars. Undo is one click away.', shot: '/site/workspace/calendar.jpg', alt: 'The calendar week view with the week’s events' },
-  { time: '15:00', title: 'Write it down once', body: 'The launch plan lives in a document the whole team edits together, with decisions, checklists and a table of owners.', shot: '/site/workspace/documents.jpg', alt: 'The launch plan document in the AVEN. editor' },
-  { time: '17:30', title: 'See where it stands', body: 'The project shows real progress from real tasks, what needs attention next, and the milestones ahead.', shot: '/site/workspace/projects.jpg', alt: 'The Autumn product launch project overview' },
+  { time: '08:30', title: 'Three subjects, one list', body: 'Three subjects and a café client used to mean three apps. Home shows what is due today and this week across all of them, so Mayu knows where to start.', shot: '/site/workspace/home.jpg', alt: 'AVEN. Home with today’s tasks, classes and projects' },
+  { time: '10:00', title: 'Meeting notes become tasks', body: 'Mayu pastes the group meeting’s notes into AVEN. It spots the jobs, like “Leo to draft the method by Friday”, and suggests each one as a task. She checks them, accepts, and each lands in that person’s list.', shot: '/site/workspace/tasks.jpg', alt: 'My Tasks grouped by due date' },
+  { time: '13:00', title: 'The client call moves', body: 'The café asks to move Wednesday’s call. Mayu drags it to Thursday; the AVEN. calendar updates, and so does a connected Google or Outlook calendar. Undo is one click away.', shot: '/site/workspace/calendar.jpg', alt: 'The calendar week view with classes, a group meeting and a client call' },
+  { time: '15:00', title: 'Write the report together', body: 'The group writes its plan in one shared document: who writes which section, what they decided and what is left. Nobody has to ask which version is the latest.', shot: '/site/workspace/documents.jpg', alt: 'The group report plan in the AVEN. editor' },
+  { time: '17:30', title: 'Check before you submit', body: 'The project shows how much of the report is done, what is still open and the hand-in date, so the group sees in a minute whether it is on track.', shot: '/site/workspace/projects.jpg', alt: 'The Marketing group report project with progress and milestones' },
 ];
 
 export function DayStory() {

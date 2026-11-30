@@ -1,5 +1,7 @@
 # Post-remediation audit and comparison (WCA-2026-11-30-P)
 
+> Superseded as the current benchmark by WCA-2026-11-30-O. The misconception statuses and remaining issues after that round are in `08-OPTIMISATION-AUDIT.md` §6 and §7. This document is kept unchanged as the record of WCA-2026-11-30-P.
+
 ## Post-remediation methodology
 
 - **Site tested:** commit 1e157c7 plus the uncommitted clarity changes listed in `05-IMPLEMENTATION-REPORT.md`, served locally. Nothing was deployed.

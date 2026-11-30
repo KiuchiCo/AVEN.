@@ -1,13 +1,15 @@
 /* Pricing page: an editorial hero, then the plans as one board with a Monthly / Yearly switch. Scoped under .site, light only. */
-.site-pricing-hero { padding: clamp(32px, 5vw, 72px) 0 clamp(16px, 2vw, 28px); }
+.site-pricing-hero { padding: clamp(28px, 4vw, 52px) 0 clamp(8px, 1vw, 12px); }
 .site-pricing-hero-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px clamp(32px, 5vw, 80px); align-items: end; margin-top: 18px; }
 .site-pricing-title { font-family: var(--s-display); font-weight: 500; font-size: clamp(2.4rem, 1rem + 3.6vw, 4.6rem); line-height: 1; letter-spacing: -0.03em; color: var(--s-ink); max-width: 15ch; } /* sized so the plans start on the first screen */
 .site-pricing-title em { font-style: italic; font-weight: 400; color: var(--s-bronze-ink); }
 .site-pricing-hero-grid > div { display: grid; gap: 20px; }
+.site-pricing-hero-grid .site-lead { max-width: 56ch; }
 .site-pricing-facts { display: grid; gap: 8px; padding-top: 18px; border-top: 1px solid var(--s-border); }
 .site-pricing-facts li { display: flex; gap: 10px; align-items: baseline; color: var(--s-charcoal); }
 .site-pricing-facts li::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--s-bronze); translate: 0 -2px; }
-.site-pricing-board-section { padding-top: clamp(20px, 3vw, 40px); }
+.site-pricing-board-section { padding-top: clamp(12px, 1.5vw, 16px); }
+.site-pricing-board-section .site-pb { gap: clamp(18px, 1.6vw, 22px); }
 
 /* the switch */
 .site-pb { display: grid; gap: clamp(24px, 3vw, 40px); }
@@ -55,6 +57,9 @@
 }
 @media (max-width: 900px) { .site-pricing-hero-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) {
+  .site-pricing-hero-grid { gap: 14px; margin-top: 12px; }
+  .site-pricing-hero-grid > div { gap: 12px; }
+  .site-pricing-facts { gap: 6px; padding-top: 12px; }
   .site-pb-switch { justify-self: stretch; }
   .site-pb-switch button { flex: 1; justify-content: center; gap: 6px; padding: 0 8px; }
   .site-pb-switch button span { padding: 3px 7px; }
