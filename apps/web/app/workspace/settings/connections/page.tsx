@@ -1,5 +1,7 @@
 'use client';
 
+import { ApiKeysCard } from './api-keys-card';
+
 import { useAuth } from '../../use-token';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
@@ -89,6 +91,7 @@ function Connections() {
       <p className="workspace-settings-note">{t('cn.autoSync')}</p>
       <p className="workspace-settings-note">{t('cn.foot')}</p>
     </>}
+    <ApiKeysCard />
   </section>;
 }
 

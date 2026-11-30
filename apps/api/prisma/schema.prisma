@@ -148,6 +148,7 @@ model User {
   messageReactions      ChannelMessageReaction[]
   channelReads          ChannelRead[]        @relation("ChannelReader")
   calendarConnections   CalendarConnection[] @relation("CalendarConnector")
+  apiKeysCreated        ApiKey[]             @relation("ApiKeyCreator")
   privateEvents         CalendarEvent[]      @relation("PrivateEventOwner")
   favourites            Favourite[]          @relation("FavouriteOwner")
   documentSharesCreated DocumentShare[]      @relation("DocumentShareCreator")
@@ -212,6 +213,7 @@ model Workspace {
   favourites          Favourite[]
   documentShares      DocumentShare[]
   calendarConnections CalendarConnection[]
+  apiKeys             ApiKey[]
   billingInvoices     BillingInvoice[]
   syncedBlocks        SyncedBlock[]
   decisions           Decision[]
@@ -910,6 +912,25 @@ model StorageDeletion {
 
   @@index([nextAttemptAt])
   @@map("storage_deletions")
+}
+
+/// A key for AVEN's read-only public API. Only a SHA-256 hash of the key is stored; the key itself is shown once, when it is made.
+/// It reads as the person who made it, and stops working when it is revoked or they are no longer an owner or administrator.
+model ApiKey {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  createdById String    @db.Uuid
+  name        String    @db.VarChar(80)
+  prefix      String    @db.VarChar(16)
+  keyHash     String    @unique @db.VarChar(64)
+  lastUsedAt  DateTime? @db.Timestamptz(3)
+  revokedAt   DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy   User      @relation("ApiKeyCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("api_keys")
 }
 
 /// Links a file to exactly one task, document, or project (enforced by a CHECK constraint in the migration).

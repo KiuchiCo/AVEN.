@@ -6,6 +6,7 @@ import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { computeRollup, parseBulkIds, rollupFunctions, type RollupFunction } from './database-records.js';
 import { parseBaseUpdatedAt, recordConflict } from './document-concurrency.js';
+import { DEFAULT_STATUSES, parseStatusOptions, planStatusChange } from './database-status.js';
 
 @Injectable()
 export class DatabasesService {
@@ -206,11 +207,38 @@ export class DatabasesService {
       }
       rollup = { rollupRelationId, rollupFunction, ...(rollupPropertyId ? { rollupPropertyId } : {}) };
     }
-    const nextProperties = [...properties, { id, name, type, ...(relatedDatabaseId ? { relatedDatabaseId } : {}), ...(formula ? { formula } : {}), ...(rollup ?? {}) }];
+    const options = type === 'status' && body.options !== undefined ? parseStatusOptions(body.options) : undefined;
+    const nextProperties = [...properties, { id, name, type, ...(relatedDatabaseId ? { relatedDatabaseId } : {}), ...(formula ? { formula } : {}), ...(rollup ?? {}), ...(options ? { options } : {}) }];
     if (type === 'formula') validateFormulaSet(nextProperties);
     return this.prisma.workspaceDatabase.update({
       where: { id: database.id },
       data: { properties: nextProperties as Prisma.InputJsonValue },
+    });
+  }
+
+  /**
+   * Changes a status property's list: rename, reorder, add and remove statuses. Renamed statuses take their records with them; a status
+   * that records still use can only be removed by naming where those records go (see planStatusChange), so nothing is lost silently.
+   */
+  async updateStatusOptions(identity: AuthenticatedIdentity, workspaceId: string, databaseId: string, propertyId: string, input: unknown) {
+    const actorId = await this.requireMembership(identity, workspaceId, true);
+    const body = objectInput(input);
+    return this.prisma.$transaction(async (transaction) => {
+      const database = await transaction.workspaceDatabase.findFirst({ where: { id: databaseId, workspaceId }, select: { id: true, name: true, properties: true } });
+      if (!database) throw new NotFoundException('Database not found in this workspace.');
+      const properties = propertyList(database.properties);
+      const property = properties.find((candidate) => candidate.id === propertyId);
+      if (!property || property.type !== 'status') throw new NotFoundException('Status property not found in this database.');
+      const previous = property.options ?? [...DEFAULT_STATUSES];
+      const counts = await transaction.$queryRaw<Array<{ value: string; count: bigint }>>`SELECT "values"->>${propertyId} AS value, count(*) AS count FROM database_records WHERE "databaseId" = ${database.id}::uuid AND "values" ? ${propertyId} GROUP BY 1`;
+      const plan = planStatusChange(previous, { options: body.options, renames: body.renames, replacements: body.replacements }, new Map(counts.filter((row) => row.value !== null).map((row) => [row.value, Number(row.count)])));
+      for (const [from, to] of plan.moves) {
+        await transaction.$executeRaw`UPDATE database_records SET "values" = jsonb_set("values", ARRAY[${propertyId}]::text[], to_jsonb(${to}::text)), "updatedAt" = now() WHERE "databaseId" = ${database.id}::uuid AND "values"->>${propertyId} = ${from}`;
+      }
+      const nextProperties = properties.map((candidate) => (candidate.id === propertyId ? { ...candidate, options: plan.options } : candidate));
+      const updated = await transaction.workspaceDatabase.update({ where: { id: database.id }, data: { properties: nextProperties as Prisma.InputJsonValue } });
+      await transaction.workspaceActivity.create({ data: { workspaceId, actorId, entityType: 'DATABASE', entityId: database.id, message: `changed the statuses of “${property.name}” in “${database.name}”` } });
+      return updated;
     });
   }
 
@@ -461,12 +489,13 @@ function recordValues(propertiesValue: unknown, value: unknown): Record<string, 
     if (!property) throw new BadRequestException('Record values can only use properties defined in this database.');
     if (property.type === 'formula' || property.type === 'rollup') throw new BadRequestException(`${property.name} is calculated automatically and cannot be edited.`);
     if (item !== null && !matchesType(item, property.type)) throw new BadRequestException(`${property.name} has an invalid value.`);
+    if (property.type === 'status' && property.options && typeof item === 'string' && item !== '' && !property.options.includes(item)) throw new BadRequestException(`“${item}” isn’t one of the statuses of ${property.name}.`);
     if (typeof item === 'string' && item.length > 2000) throw new BadRequestException('Text values must be 2,000 characters or fewer.');
   }
   return values as Record<string, string | number | boolean | null>;
 }
 
-type DatabaseProperty = { id: string; name: string; type: string; relatedDatabaseId?: string; formula?: string; rollupRelationId?: string; rollupPropertyId?: string; rollupFunction?: RollupFunction };
+type DatabaseProperty = { id: string; name: string; type: string; options?: string[]; relatedDatabaseId?: string; formula?: string; rollupRelationId?: string; rollupPropertyId?: string; rollupFunction?: RollupFunction };
 
 function propertyList(value: unknown): DatabaseProperty[] {
   if (!Array.isArray(value)) throw new BadRequestException('This database has an invalid property definition.');
@@ -479,6 +508,7 @@ function propertyList(value: unknown): DatabaseProperty[] {
       id: entry.id,
       name: entry.name,
       type: entry.type,
+      ...('options' in entry && Array.isArray(entry.options) && entry.options.every((option: unknown) => typeof option === 'string') ? { options: entry.options as string[] } : {}),
       ...('relatedDatabaseId' in entry && typeof entry.relatedDatabaseId === 'string' ? { relatedDatabaseId: entry.relatedDatabaseId } : {}),
       ...('formula' in entry && typeof entry.formula === 'string' ? { formula: entry.formula } : {}),
       ...('rollupRelationId' in entry && typeof entry.rollupRelationId === 'string' ? { rollupRelationId: entry.rollupRelationId } : {}),

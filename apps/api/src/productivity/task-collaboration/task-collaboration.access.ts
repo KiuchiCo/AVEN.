@@ -15,7 +15,7 @@ export class TaskCollaborationAccess {
     // a task in a team-only project is invisible (404) to people outside that team, for reading and for every change made through its comments, checklist and followers
     const task = await this.prisma.task.findFirst({ where: { id: taskId, workspaceId, ...visibleTaskWhere({ userId, role: member.role }) }, select: { id: true, title: true } });
     if (!task) throw new NotFoundException('Task not found in this workspace.');
-    return { userId, task };
+    return { userId, role: member.role, task };
   }
 
 }

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { RateLimitGuard } from '../common/rate-limit.guard.js';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { CurrentIdentity } from '../auth/current-identity.decorator.js';
@@ -112,6 +112,18 @@ export class DatabasesController {
     @Body() body: unknown,
   ) {
     return this.databases.addProperty(identity, workspaceId, databaseId, body);
+  }
+
+  @Patch(':databaseId/properties/:propertyId/statuses')
+  updateStatuses(
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Param('workspaceId', new ParseUUIDPipe()) workspaceId: string,
+    @Param('databaseId', new ParseUUIDPipe()) databaseId: string,
+    @Param('propertyId') propertyId: string,
+    @Body() body: unknown,
+  ) {
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(propertyId)) throw new BadRequestException('Property id is invalid.');
+    return this.databases.updateStatusOptions(identity, workspaceId, databaseId, propertyId, body);
   }
 
   @Post(':databaseId/views')

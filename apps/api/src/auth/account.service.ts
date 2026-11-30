@@ -88,6 +88,7 @@ export class AccountService {
       if (aloneIds.length) await transaction.workspace.deleteMany({ where: { id: { in: aloneIds } } });
       // Events imported from their own calendars that only they could see go with them.
       await transaction.calendarEvent.deleteMany({ where: { privateToId: user.id } });
+      await transaction.apiKey.deleteMany({ where: { createdById: user.id } });
       await transaction.workspaceMember.deleteMany({ where: { userId: user.id } });
       await transaction.task.updateMany({ where: { assigneeId: user.id }, data: { assigneeId: null } });
       await transaction.pushSubscription.deleteMany({ where: { userId: user.id } });

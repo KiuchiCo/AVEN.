@@ -11,6 +11,7 @@ import { FavouriteStar } from '../favourites';
 import { attachArrows, clampSize, normalizeBox, toWorld, zoomAt, type View } from './board-geometry';
 import { colorNames, defaults, palette, uid, type BoardDetail, type BoardElement, type Color, type EntityType, type Tool } from './board-types';
 import { connectionError, apiFetch } from '../connection-error';
+import { useLiveRevision } from '../use-live-revision';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 const tools: Tool[] = ['select', 'sticky', 'rect', 'ellipse', 'text', 'arrow', 'pen', 'card'];
@@ -46,8 +47,12 @@ export function BoardEditor({ boardId }: { boardId: string }) {
   /** Undone states, newest last; any new change clears it, as in every editor. */
   const future = useRef<BoardElement[][]>([]);
   const gesture = useRef<Gesture | null>(null);
-  const latest = useRef({ elements, updatedAt });
-  useEffect(() => { latest.current = { elements, updatedAt }; });
+  const latest = useRef({ elements, updatedAt, dirty: false });
+  useEffect(() => { latest.current = { elements, updatedAt, dirty }; });
+  /** True while this tab's own save is on its way, so its own change is never mistaken for someone else's. */
+  const saving = useRef(false);
+  const known = useRef<string | null>(null);
+  useEffect(() => { known.current = updatedAt || null; }, [updatedAt]);
   const svg = useRef<SVGSVGElement>(null);
   /** Set when the keyboard opened the text editor, so closing it puts focus back on that item's list entry. */
   const returnFocus = useRef<string | null>(null);
@@ -76,6 +81,7 @@ export function BoardEditor({ boardId }: { boardId: string }) {
     const timer = setTimeout(async () => {
       const sent = latest.current;
       setStatus(t('wbe.saving'));
+      saving.current = true;
       try {
         const { response, json } = await call('', 'PATCH', { elements: sent.elements, baseUpdatedAt: sent.updatedAt });
         if (response.status === 409) { setConflict(json.current as BoardDetail); setStatus(''); return; }
@@ -84,9 +90,27 @@ export function BoardEditor({ boardId }: { boardId: string }) {
         if (latest.current.elements === sent.elements) setDirty(false);
         setStatus(t('wbe.saved'));
       } catch { setStatus(t('wbe.saveFailed')); }
+      finally { saving.current = false; }
     }, 1200);
     return () => clearTimeout(timer);
   }, [dirty, elements, updatedAt, readOnly, conflict, call, t]);
+
+  // Near-live: every few seconds an open board checks whether someone else saved. With no unsaved changes here their version is shown at
+  // once; with unsaved changes the usual choice (load theirs or keep mine) appears straight away instead of at the next save.
+  useLiveRevision(known, async () => {
+    if (saving.current) return known.current ?? '';
+    const { response, json } = await call('/revision');
+    return response.ok && typeof json?.revision === 'string' ? json.revision : known.current ?? '';
+  }, async () => {
+    if (saving.current || !loaded) return;
+    const { response, json } = await call('');
+    if (!response.ok || saving.current) return;
+    const board = json as BoardDetail;
+    if (board.updatedAt === latest.current.updatedAt) return;
+    if (latest.current.dirty) { setConflict(board); return; }
+    setElements(attachArrows(board.content.elements)); setUpdatedAt(board.updatedAt); history.current = []; future.current = [];
+    setStatus(t('wbe.updatedElsewhere'));
+  }, { intervalMs: 4_000, minGapMs: 2_000 });
 
   const commit = useCallback((next: BoardElement[], remember = true) => {
     if (remember) { history.current = [...history.current.slice(-49), latest.current.elements]; future.current = []; }

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const token = process.env.E2E_TOKEN_ACTIVE!;
-const viewports = [[1920, 1080], [1600, 900], [1440, 900], [1366, 768], [1280, 800], [1024, 768], [768, 1024], [430, 932], [390, 844], [375, 812]] as const;
+const viewports = [[1920, 1080], [1600, 900], [1440, 900], [1366, 768], [1280, 800], [1024, 768], [768, 1024], [430, 932], [390, 844], [375, 812], [320, 568]] as const;
 const pages: [string, string][] = [['sign-in', '/sign-in'], ['a shared document', `/shared/${token}`], ['a link that no longer works', '/shared/not-a-real-link'], ['the offline page', '/offline.html']];
 
 for (const [width, height] of viewports) {

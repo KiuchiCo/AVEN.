@@ -687,6 +687,14 @@ Practise a restore into a scratch database before you need one. A backup you hav
 - Run migrations with a database role that may change the schema, and run the API with a role that may only read and write rows (SELECT, INSERT, UPDATE, DELETE on the tables and USAGE on sequences). The repository does not create these roles for you.
 - scripts/backup.sh writes files readable only by their owner. Set BACKUP_GPG_RECIPIENT to encrypt them for a GPG key; unencrypted backups contain every workspace's content. Pass the database password through the environment of a protected service, as a connection string on a command line is visible to other users of the machine.
 
+6c. Public API (read-only)
+--------------------------
+
+Owners and administrators create keys under Settings → Connected apps → API keys (stored as SHA-256 hashes; shown once). A key reads only its
+workspace, through the same visibility rules as the person who made it, and is refused (401) once revoked or once that person is no longer an
+owner or administrator. Endpoints: GET /api/v1/public/workspace, /projects, /tasks (?projectId=, ?limit=1..100, ?cursor=). 120 requests a minute
+per key. Code: apps/api/src/productivity/public-api.ts; tests: apps/api/test/integration/phase11-permissions.test.mjs. There is no write access yet.
+
 7. Payments
 -----------
 
@@ -695,7 +703,9 @@ Create three monthly prices in Stripe (A$9.99, A$19.99, A$29.99 per seat) and se
 8. Calendar sync (Google Calendar and Outlook)
 ----------------------------------------------
 
-Owners and administrators can connect a calendar under Settings → Connected apps. AVEN imports events from the last 30 days to the next 6 months into the workspace calendar, and re-checks every five minutes (or on Sync now). Events from a connected calendar are visible to everyone in the workspace.
+Owners and administrators can connect a calendar under Settings → Connected apps. AVEN imports events from the last 30 days to the next 6 months into the workspace calendar, visible only to the person who connected it unless they turn on “Share these events with everyone in this workspace” (events the provider marks private or confidential always stay private), and re-checks every five minutes (or on Sync now). Events from a connected calendar are visible to everyone in the workspace.
+
+A calendar syncs only while the person who connected it is still an owner or administrator of the workspace (checked on every sync, including "Sync now" and the sends triggered by event edits). When someone leaves or is removed, their connections, stored tokens, private events and API keys in that workspace are deleted. Another owner or administrator can still disconnect any calendar; that is recorded in Activity and the audit log.
 
 Set up Google: in Google Cloud Console create a project, enable the *Google Calendar API*, configure the OAuth consent screen, and create an *OAuth client ID* of type *Web application*. Add <API_PUBLIC_URL>/api/v1/integrations/calendar/callback as an authorised redirect URI. Put the client ID and secret in GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. AVEN asks for calendar.events access and the account's email address.
 

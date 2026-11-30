@@ -41,7 +41,7 @@ test.describe('signing in and out', () => {
 });
 
 const screens = ['/workspace', '/workspace/tasks', '/workspace/projects', '/workspace/documents', '/workspace/databases', '/workspace/calendar', '/workspace/messages', '/workspace/files', '/workspace/inbox', '/workspace/knowledge', '/workspace/whiteboards', '/workspace/automations', '/workspace/intelligence', '/workspace/analytics', '/workspace/settings', '/workspace/settings/connections', '/workspace/members'];
-for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]] as const) {
+for (const [width, height] of [[1440, 900], [768, 1024], [390, 844], [320, 568]] as const) {
   test.describe(`every screen at ${width} × ${height}`, () => {
     test.use({ viewport: { width, height } });
     for (const path of screens) {

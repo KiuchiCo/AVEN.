@@ -174,7 +174,7 @@ export const projectsTasks: HelpArticle[] = [
     related: ['tasks-and-projects', 'files', 'invitation-not-received'],
     sections: [
       section('Comments and mentions',
-        p('Comment on a task from its detail view. Type @ and a name to mention someone: they are notified in Inbox. Task comments are one flat list in time order (replies and resolving are only on document comments). The author can edit or delete their own comment, and **Copy link** links straight to it.'),
+        p('Comment on a task from its detail view. Type @ and a name to mention someone: they are notified in Inbox. Task comments are one flat list in time order (replies and resolving are only on document comments). Only the author can edit a comment. The author, the workspace owner and administrators can delete one; other members and guests can’t delete someone else’s. **Copy link** links straight to it.'),
       ),
       section('Following',
         p('Choose **Follow** on a task to be told about its comments and changes. Nobody follows a task automatically: being assigned a task or @mentioned notifies you once, but to hear about everything that happens on it afterwards, follow it.'),

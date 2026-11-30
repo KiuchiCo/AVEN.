@@ -28,14 +28,15 @@ import { DashboardService } from './dashboard.service.js';
 import { DocumentEvents } from './document-events.js';
 import { TextSessions } from './text-sessions.js';
 import { FilesModule } from '../files/files.module.js';
+import { ApiKeyGuard, ApiKeysController, PublicApiController, PublicApiService } from './public-api.js';
 import { WorkspaceAdminController } from './workspace-admin.controller.js';
 import { TaskCollaborationModule } from './task-collaboration/task-collaboration.module.js';
 import { TaskOverviewService } from './task-overview.service.js';
 
 @Module({
   imports: [TaskCollaborationModule, EmailModule, FilesModule, CalendarSyncModule],
-  controllers: [WorkspaceAdminController, ProjectsController, TasksController, DocumentsController, CalendarController, DatabasesController, MilestonesController, SearchController, MembersController, ActivityController, IntelligenceController, InvitationsController, KnowledgeController, AutomationsController, DashboardController],
-  providers: [TaskOverviewService, DocumentLibraryService, DocumentEvents, TextSessions, ProductivityService, DatabasesService, IntelligenceService, WorkspaceInvitationsService, KnowledgeService, AutomationsService, DashboardService, WorkflowTriggersService, ClerkAuthGuard],
+  controllers: [PublicApiController, ApiKeysController, WorkspaceAdminController, ProjectsController, TasksController, DocumentsController, CalendarController, DatabasesController, MilestonesController, SearchController, MembersController, ActivityController, IntelligenceController, InvitationsController, KnowledgeController, AutomationsController, DashboardController],
+  providers: [PublicApiService, ApiKeyGuard, TaskOverviewService, DocumentLibraryService, DocumentEvents, TextSessions, ProductivityService, DatabasesService, IntelligenceService, WorkspaceInvitationsService, KnowledgeService, AutomationsService, DashboardService, WorkflowTriggersService, ClerkAuthGuard],
   exports: [ProductivityService, IntelligenceService, WorkflowTriggersService],
 })
 export class ProductivityModule {}

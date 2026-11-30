@@ -358,6 +358,7 @@ export const integrations: Integration[] = [
   { name: 'Google Calendar', kind: 'Calendar', body: 'Two-way sync of events, private to you unless you share them. Connect your Google account in Settings → Connected apps; disconnecting removes AVEN.’s access.', status: 'Available' },
   { name: 'Microsoft Outlook', kind: 'Calendar', body: 'Two-way sync with your Outlook or Microsoft 365 calendar, connected the same way.', status: 'Available' },
   { name: 'iCal', kind: 'Calendar', body: 'Export your AVEN. calendar as an .ics file for any calendar app.', status: 'Built in' },
+  { name: 'Public API', kind: 'Developers', body: 'Read a workspace’s projects and tasks from your own scripts with an API key that owners and administrators create (read-only for now).', status: 'Built in' },
   { name: 'Webhooks', kind: 'Automations', body: 'On Pro, Business and Enterprise, automation steps can send a message to any public web address when something happens in AVEN. (outgoing only).', status: 'Built in' },
   { name: 'Web search', kind: 'Intelligence', body: 'AVEN Intelligence can search the web for current information and cite its sources.', status: 'Built in' },
   { name: 'CSV', kind: 'Data', body: 'Import and export tasks and database records as CSV, for spreadsheets and other tools.', status: 'Built in' },

@@ -146,9 +146,13 @@ export class CalendarSyncService {
 
   /** Disconnecting stops syncing and forgets the tokens. Events already imported stay in AVEN; they just stop updating. */
   async disconnect(identity: AuthenticatedIdentity, workspaceId: string, connectionId: string) {
-    await this.manager(identity, workspaceId); await this.owned(workspaceId, connectionId);
-    const connection = await this.prisma.calendarConnection.findUnique({ where: { id: connectionId }, select: { provider: true, refreshTokenEnc: true } });
-    await this.prisma.calendarConnection.delete({ where: { id: connectionId } });
+    const userId = await this.manager(identity, workspaceId); await this.owned(workspaceId, connectionId);
+    const connection = await this.prisma.calendarConnection.findUnique({ where: { id: connectionId }, select: { provider: true, refreshTokenEnc: true, accountEmail: true, connectedById: true, connectedBy: { select: { displayName: true } } } });
+    // Kept for owners and administrators as an emergency control (a compromised or departed account); recorded so the person and the audit log see who did it.
+    await this.prisma.$transaction([
+      this.prisma.calendarConnection.delete({ where: { id: connectionId } }),
+      this.prisma.workspaceActivity.create({ data: { workspaceId, actorId: userId, entityType: 'CALENDAR', entityId: connectionId, message: connection && connection.connectedById !== userId ? `disconnected ${connection.connectedBy.displayName}'s calendar ${connection.accountEmail}` : `disconnected their calendar ${connection?.accountEmail ?? ''}`.trim() } }),
+    ]);
     // Ask the provider to drop the grant too (Google supports it). Done after the delete so a slow provider can't keep a connection alive.
     const provider = connection && this.byKey.get(connection.provider);
     if (provider?.revoke && connection) { try { await provider.revoke(decryptToken(this.key(), connection.refreshTokenEnc)); } catch { /* best effort */ } }
@@ -241,6 +245,14 @@ export class CalendarSyncService {
     try {
       const connection = await this.prisma.calendarConnection.findUnique({ where: { id: connectionId } });
       if (!connection) return summary;
+      // Every sync path (schedule, "Sync now", a push after someone edits an event) runs only while the person who connected the calendar is
+      // still an owner or administrator here; otherwise workspace events could keep flowing into the calendar of someone who has left.
+      const connector = await this.prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId: connection.workspaceId, userId: connection.connectedById } }, select: { role: true } });
+      if (!connector || !['OWNER', 'ADMINISTRATOR'].includes(connector.role)) {
+        await this.prisma.calendarConnection.update({ where: { id: connectionId }, data: { status: 'NEEDS_ATTENTION', lastError: 'The person who connected this calendar is no longer an owner or administrator here, so it no longer syncs.' } });
+        summary.problems.push('The person who connected this calendar is no longer an owner or administrator here, so it no longer syncs.');
+        return summary;
+      }
       const provider = this.byKey.get(connection.provider);
       if (!provider) { summary.problems.push(`${connection.provider === 'GOOGLE' ? 'Google' : 'Outlook'} is no longer set up on this server.`); return summary; }
       let token: string;

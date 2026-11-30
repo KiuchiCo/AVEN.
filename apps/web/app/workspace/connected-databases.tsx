@@ -1,5 +1,6 @@
 'use client';
 
+import { StatusEditor, type StatusChange } from './database-status-editor';
 import { useAuth } from './use-token';
 import { FavouriteStar } from './favourites';
 import { useSearchParams } from 'next/navigation';
@@ -12,7 +13,7 @@ import { Icon } from './home-icons';
 import { aggregateCap, RecordPager, type PagingState } from './database-pager';
 import { connectionError, apiFetch } from './connection-error';
 
-type Property = { id: string; name: string; type: string; relatedDatabaseId?: string; formula?: string; rollupRelationId?: string; rollupPropertyId?: string; rollupFunction?: string };
+type Property = { id: string; name: string; type: string; options?: string[]; relatedDatabaseId?: string; formula?: string; rollupRelationId?: string; rollupPropertyId?: string; rollupFunction?: string };
 const isComputed = (property: Property) => property.type === 'formula' || property.type === 'rollup';
 const rollupFunctionLabels = [['count', 'db.rf.count'], ['sum', 'db.rf.sum'], ['average', 'db.rf.average'], ['min', 'db.rf.min'], ['max', 'db.rf.max']] as const;
 type RecordValues = Record<string, string | number | boolean | null | string[]>;
@@ -23,6 +24,8 @@ type WorkspaceDatabase = { id: string; name: string; description: string | null;
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 const statuses = ['Planning', 'In progress', 'On track', 'At risk', 'Completed'];
+/** A status property's own list, or the default five until someone edits it. */
+const statusesOf = (property?: Property) => property?.options ?? statuses;
 const propertyTypes = [
   { value: 'text', label: 'db.pt.text' as Key },
   { value: 'number', label: 'db.pt.number' as Key },
@@ -210,8 +213,8 @@ export function DatabasesWorkspace() {
   const chartValuePropertyId = numericProperties.some((property) => property.id === chartPropertyId) ? chartPropertyId : '';
   // The server already searched and sorted across every record: what is loaded is what to show.
   const visibleRecords = selected?.records ?? [];
-  const boardGroups = statusProperties.length ? [...new Set([...statuses, ...visibleRecords.map((record) => String(record.values[boardPropertyId] ?? 'No status'))])] : [];
-  const chartGroups = statusProperties.length ? [...new Set([...statuses, ...visibleRecords.map((record) => String(record.values[boardPropertyId] ?? 'No status'))])] : [];
+  const boardGroups = statusProperties.length ? [...new Set([...statusesOf(statusProperties.find((property) => property.id === boardPropertyId)), ...visibleRecords.map((record) => String(record.values[boardPropertyId] ?? 'No status'))])] : [];
+  const chartGroups = statusProperties.length ? [...new Set([...statusesOf(statusProperties.find((property) => property.id === boardPropertyId)), ...visibleRecords.map((record) => String(record.values[boardPropertyId] ?? 'No status'))])] : [];
   const chartValues = chartGroups.map((group) => {
     const items = visibleRecords.filter((record) => String(record.values[boardPropertyId] ?? 'No status') === group);
     const value = chartValuePropertyId ? items.reduce((sum, record) => sum + (typeof record.values[chartValuePropertyId] === 'number' ? record.values[chartValuePropertyId] as number : 0), 0) : items.length;
@@ -383,6 +386,16 @@ export function DatabasesWorkspace() {
       formElement.reset();
       await reload();
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not add the record.'); }
+    finally { setBusy(false); }
+  }
+
+  async function saveStatuses(propertyId: string, change: StatusChange) {
+    if (!selected) return;
+    setBusy(true); setError('');
+    try {
+      await request(`/workspaces/${workspace.id}/databases/${selected.id}/properties/${encodeURIComponent(propertyId)}/statuses`, { method: 'PATCH', body: JSON.stringify(change) });
+      await reload();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not change the statuses.'); throw reason; }
     finally { setBusy(false); }
   }
 
@@ -593,6 +606,7 @@ export function DatabasesWorkspace() {
               </>)}
               <button type="submit" disabled={busy}>{busy ? t('db.adding') : <><Icon name="plus" size={16} />{t('db.addProperty')}</>}</button>
             </form>
+            {statusProperties.map((property) => <StatusEditor key={property.id} name={property.name} options={statusesOf(property)} busy={busy} onSave={(change) => saveStatuses(property.id, change)} />)}
             <div className="database-settings__danger"><p>{t('db.deleteHint')}</p><button type="button" className="rd-btn rd-btn--soft database-delete" disabled={busy} onClick={() => void deleteDatabase()}><Icon name="trash" size={16} />{t('db.deleteDb')}</button></div>
             </details>
             <div className="database-view-controls" aria-label={t('db.viewControls')}>
@@ -722,7 +736,7 @@ export function DatabasesWorkspace() {
               {activeSelection.length > 0 && <div className="database-bulk-bar" role="region" aria-label={t('db.bulkAria')}>
                 <strong>{t('db.selected', { n: activeSelection.length })}</strong>
                 <label>{t('db.set')}<select value={bulkProperty?.id ?? ''} onChange={(event) => { setBulkPropertyId(event.target.value); setBulkValue(''); }}>{bulkProperties.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}</select></label>
-                {bulkProperty?.type === 'status' ? <select aria-label={t('db.newValue')} value={bulkValue} onChange={(event) => setBulkValue(event.target.value)}><option value="">{t('db.chooseStatus')}</option>{statuses.map((status) => <option key={status}>{status}</option>)}</select>
+                {bulkProperty?.type === 'status' ? <select aria-label={t('db.newValue')} value={bulkValue} onChange={(event) => setBulkValue(event.target.value)}><option value="">{t('db.chooseStatus')}</option>{statusesOf(bulkProperty).map((status) => <option key={status}>{status}</option>)}</select>
                   : bulkProperty?.type === 'checkbox' ? <select aria-label={t('db.newValue')} value={bulkValue} onChange={(event) => setBulkValue(event.target.value)}><option value="">{t('db.choose')}</option><option value="true">{t('db.yes')}</option><option value="false">{t('db.no')}</option></select>
                   : <input aria-label={t('db.newValue')} type={bulkProperty?.type === 'number' ? 'number' : bulkProperty?.type === 'date' ? 'date' : 'text'} value={bulkValue} maxLength={bulkProperty?.type === 'text' ? 2000 : undefined} onChange={(event) => setBulkValue(event.target.value)} />}
                 <button type="button" disabled={busy || !bulkProperty || bulkValue === ''} onClick={() => void bulkApply(false)}>{t('db.apply')}</button>
@@ -730,12 +744,12 @@ export function DatabasesWorkspace() {
                 <button type="button" className="database-bulk-delete" disabled={busy} onClick={() => void bulkDelete()}>{t('db.deleteSelected')}</button>
                 <button type="button" onClick={() => setSelectedIds([])}>{t('db.clearSelection')}</button>
               </div>}
-              <div className="database-table-scroll"><table className="database-table"><thead><tr><th><input type="checkbox" aria-label={t('db.selectAll')} checked={visibleRecords.length > 0 && visibleRecords.every((record) => selectedIds.includes(record.id))} onChange={(event) => setSelectedIds(event.target.checked ? visibleRecords.map((record) => record.id) : [])} /></th>{selected.properties.map((property) => <th key={property.id}>{property.name}</th>)}<th>{t('db.updated')}</th><th><span className="sr-only">{t('db.actions')}</span></th></tr></thead>
+              <div className="database-table-scroll" role="region" aria-label={selected?.name ?? t('db.recordsAria')} tabIndex={0}><table className="database-table"><thead><tr><th><input type="checkbox" aria-label={t('db.selectAll')} checked={visibleRecords.length > 0 && visibleRecords.every((record) => selectedIds.includes(record.id))} onChange={(event) => setSelectedIds(event.target.checked ? visibleRecords.map((record) => record.id) : [])} /></th>{selected.properties.map((property) => <th key={property.id}>{property.name}</th>)}<th>{t('db.updated')}</th><th><span className="sr-only">{t('db.actions')}</span></th></tr></thead>
               <tbody>
                 {visibleRecords.map((record) => <tr key={record.id}>
                   <td className="database-select"><input type="checkbox" aria-label={t('db.selectRecord')} checked={selectedIds.includes(record.id)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, record.id] : current.filter((id) => id !== record.id))} /></td>
                   {editingId === record.id ? <>
-                    {selected.properties.map((property) => <td key={property.id}>{isComputed(property) ? <span className="database-formula-value">{property.type === 'rollup' ? 'Σ' : 'ƒ'} {propertyValueLabel(property, record.values[property.id])}</span> : property.type === 'relation' ? <select aria-label={property.name} multiple size={3} value={Array.isArray(draft[property.id]) ? draft[property.id] as string[] : []} onChange={(event) => setDraft((current) => ({ ...current, [property.id]: Array.from(event.target.selectedOptions, (option) => option.value) }))}>{(databases.find((database) => database.id === property.relatedDatabaseId)?.records ?? []).map((target) => <option key={target.id} value={target.id}>{String(target.values.name ?? 'Untitled record')}</option>)}</select> : property.type === 'status' ? <select aria-label={property.name} value={String(draft[property.id] ?? '')} onChange={(event) => setDraft((current) => ({ ...current, [property.id]: event.target.value || null }))}><option value="">{t('db.chooseStatus')}</option>{statuses.map((status) => <option key={status}>{status}</option>)}</select> : property.type === 'checkbox' ? <input aria-label={property.name} type="checkbox" checked={Boolean(draft[property.id])} onChange={(event) => setDraft((current) => ({ ...current, [property.id]: event.target.checked }))} /> : <input aria-label={property.name} type={property.type === 'number' ? 'number' : property.type === 'date' ? 'date' : 'text'} value={draft[property.id] == null ? '' : String(draft[property.id])} maxLength={property.type === 'text' ? 2000 : undefined} onChange={(event) => setDraft((current) => ({ ...current, [property.id]: event.target.value === '' ? null : property.type === 'number' ? Number(event.target.value) : event.target.value }))} />}</td>)}
+                    {selected.properties.map((property) => <td key={property.id}>{isComputed(property) ? <span className="database-formula-value">{property.type === 'rollup' ? 'Σ' : 'ƒ'} {propertyValueLabel(property, record.values[property.id])}</span> : property.type === 'relation' ? <select aria-label={property.name} multiple size={3} value={Array.isArray(draft[property.id]) ? draft[property.id] as string[] : []} onChange={(event) => setDraft((current) => ({ ...current, [property.id]: Array.from(event.target.selectedOptions, (option) => option.value) }))}>{(databases.find((database) => database.id === property.relatedDatabaseId)?.records ?? []).map((target) => <option key={target.id} value={target.id}>{String(target.values.name ?? 'Untitled record')}</option>)}</select> : property.type === 'status' ? <select aria-label={property.name} value={String(draft[property.id] ?? '')} onChange={(event) => setDraft((current) => ({ ...current, [property.id]: event.target.value || null }))}><option value="">{t('db.chooseStatus')}</option>{statusesOf(property).map((status) => <option key={status}>{status}</option>)}</select> : property.type === 'checkbox' ? <input aria-label={property.name} type="checkbox" checked={Boolean(draft[property.id])} onChange={(event) => setDraft((current) => ({ ...current, [property.id]: event.target.checked }))} /> : <input aria-label={property.name} type={property.type === 'number' ? 'number' : property.type === 'date' ? 'date' : 'text'} value={draft[property.id] == null ? '' : String(draft[property.id])} maxLength={property.type === 'text' ? 2000 : undefined} onChange={(event) => setDraft((current) => ({ ...current, [property.id]: event.target.value === '' ? null : property.type === 'number' ? Number(event.target.value) : event.target.value }))} />}</td>)}
                     <td>{t('db.editing')}</td><td><form className="database-row-actions" onSubmit={saveRecord}><button type="submit" disabled={busy}>{t('db.save')}</button><button type="button" onClick={() => setEditingId('')}>{t('db.cancel')}</button></form></td>
                   </> : <>
                     {selected.properties.map((property) => <td key={property.id}>{property.type === 'status' ? <span className="database-status">{String(record.values[property.id] ?? '—')}</span> : property.type === 'checkbox' ? (record.values[property.id] ? t('db.yes') : t('db.no')) : propertyValueLabel(property, record.values[property.id])}</td>)}
@@ -746,7 +760,7 @@ export function DatabasesWorkspace() {
                 {selected.recordTotal > 0 && !paging.loading && !visibleRecords.length && <tr><td colSpan={selected.properties.length + 3} className="database-table-empty">{t('db.noMatch')}</td></tr>}
               </tbody></table></div></>}
             <form className="database-add-record" onSubmit={createRecord}>
-              {selected.properties.filter((property) => !isComputed(property)).map((property) => <label key={property.id}>{property.name}{property.type === 'relation' ? <>{(() => { const related = databases.find((database) => database.id === property.relatedDatabaseId); return related && related.recordTotal > related.records.length ? <small>{t('db.relationPartial', { n: related.records.length, total: related.recordTotal })}</small> : null; })()}<select name={property.id} multiple size={3}>{(databases.find((database) => database.id === property.relatedDatabaseId)?.records ?? []).map((target) => <option key={target.id} value={target.id}>{String(target.values.name ?? 'Untitled record')}</option>)}</select></> : property.type === 'status' ? <select name={property.id} defaultValue={property.id === 'status' ? 'Planning' : ''}><option value="">{t('db.chooseStatus')}</option>{statuses.map((status) => <option key={status}>{status}</option>)}</select> : property.type === 'checkbox' ? <input name={property.id} type="checkbox" /> : <input name={property.id} type={property.type === 'number' ? 'number' : property.type === 'date' ? 'date' : 'text'} maxLength={property.type === 'text' ? 2000 : undefined} placeholder={property.id === 'name' ? t('db.recordNamePh') : undefined} required={property.id === 'name'} />}</label>)}
+              {selected.properties.filter((property) => !isComputed(property)).map((property) => <label key={property.id}>{property.name}{property.type === 'relation' ? <>{(() => { const related = databases.find((database) => database.id === property.relatedDatabaseId); return related && related.recordTotal > related.records.length ? <small>{t('db.relationPartial', { n: related.records.length, total: related.recordTotal })}</small> : null; })()}<select name={property.id} multiple size={3}>{(databases.find((database) => database.id === property.relatedDatabaseId)?.records ?? []).map((target) => <option key={target.id} value={target.id}>{String(target.values.name ?? 'Untitled record')}</option>)}</select></> : property.type === 'status' ? <select name={property.id} defaultValue={property.id === 'status' ? statusesOf(property)[0] : ''}><option value="">{t('db.chooseStatus')}</option>{statusesOf(property).map((status) => <option key={status}>{status}</option>)}</select> : property.type === 'checkbox' ? <input name={property.id} type="checkbox" /> : <input name={property.id} type={property.type === 'number' ? 'number' : property.type === 'date' ? 'date' : 'text'} maxLength={property.type === 'text' ? 2000 : undefined} placeholder={property.id === 'name' ? t('db.recordNamePh') : undefined} required={property.id === 'name'} />}</label>)}
               <button type="submit" disabled={busy}>{busy ? t('db.adding') : t('db.addRecord')}</button>
             </form>
           </>}

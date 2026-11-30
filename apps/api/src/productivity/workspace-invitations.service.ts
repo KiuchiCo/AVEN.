@@ -96,6 +96,7 @@ export class WorkspaceInvitationsService {
       const removed = await transaction.workspaceMember.deleteMany({ where: { workspaceId, userId: memberId, role: { not: 'OWNER' } } });
       if (removed.count !== 1) throw new NotFoundException('Workspace member not found.');
       await transaction.task.updateMany({ where: { workspaceId, assigneeId: memberId }, data: { assigneeId: null } });
+      await leaveCalendars(transaction, workspaceId, memberId);
       await transaction.workspaceActivity.create({ data: { workspaceId, actorId: actor.userId, entityType: 'MEMBER', entityId: memberId, message: `removed ${target.user.displayName} from the workspace` } });
     });
     await this.billing.syncSeatsQuietly(workspaceId);
@@ -111,6 +112,7 @@ export class WorkspaceInvitationsService {
       const removed = await transaction.workspaceMember.deleteMany({ where: { workspaceId, userId: actor.userId, role: { not: 'OWNER' } } });
       if (removed.count !== 1) throw new NotFoundException('Workspace not found.');
       await transaction.task.updateMany({ where: { workspaceId, assigneeId: actor.userId }, data: { assigneeId: null } });
+      await leaveCalendars(transaction, workspaceId, actor.userId);
       await transaction.workspaceActivity.create({ data: { workspaceId, actorId: actor.userId, entityType: 'MEMBER', entityId: actor.userId, message: `${user.displayName} left the workspace` } });
     });
     await this.billing.syncSeatsQuietly(workspaceId);
@@ -216,4 +218,11 @@ function text(value: unknown, label: string, max: number) {
 function roleValue(value: unknown): InviteRole {
   if (typeof value !== 'string' || !roles.includes(value as InviteRole)) throw new BadRequestException('Invited role is invalid. Choose Administrator, Manager, Member, or Guest.');
   return value as InviteRole;
+}
+
+/** Someone who leaves (or is removed) takes their calendar with them: their connections here stop and their stored tokens are deleted, and the events only they could see are removed. */
+async function leaveCalendars(transaction: { calendarConnection: { deleteMany: (args: { where: { workspaceId: string; connectedById: string } }) => Promise<unknown> }; calendarEvent: { deleteMany: (args: { where: { workspaceId: string; privateToId: string } }) => Promise<unknown> }; apiKey: { deleteMany: (args: { where: { workspaceId: string; createdById: string } }) => Promise<unknown> } }, workspaceId: string, userId: string) {
+  await transaction.calendarConnection.deleteMany({ where: { workspaceId, connectedById: userId } });
+  await transaction.calendarEvent.deleteMany({ where: { workspaceId, privateToId: userId } });
+  await transaction.apiKey.deleteMany({ where: { workspaceId, createdById: userId } }); // their API keys would stop working anyway; deleting them leaves nothing behind
 }

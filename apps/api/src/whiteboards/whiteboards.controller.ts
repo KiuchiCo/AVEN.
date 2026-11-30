@@ -16,6 +16,7 @@ export class WhiteboardsController {
 
   @Get() list(@CurrentIdentity() who: Who, @workspace() ws: string) { return this.boards.list(who, ws); }
   @Post() create(@CurrentIdentity() who: Who, @workspace() ws: string, @Body() input: unknown) { return this.boards.create(who, ws, input); }
+  @Get(':whiteboardId/revision') revision(@CurrentIdentity() who: Who, @workspace() ws: string, @board() id: string) { return this.boards.revision(who, ws, id); }
   @Get(':whiteboardId') get(@CurrentIdentity() who: Who, @workspace() ws: string, @board() id: string) { return this.boards.get(who, ws, id); }
   @Patch(':whiteboardId') update(@CurrentIdentity() who: Who, @workspace() ws: string, @board() id: string, @Body() input: unknown) { return this.boards.update(who, ws, id, input); }
   @Delete(':whiteboardId') remove(@CurrentIdentity() who: Who, @workspace() ws: string, @board() id: string) { return this.boards.remove(who, ws, id); }

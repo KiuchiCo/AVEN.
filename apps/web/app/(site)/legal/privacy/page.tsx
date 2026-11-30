@@ -40,7 +40,7 @@ export default function PrivacyPage() {
       <p>AVEN. uses only what it needs to work. There are no advertising or third-party analytics cookies.</p>
       <ul>
         <li>Sign-in cookies set by Clerk, which keep you signed in.</li>
-        <li><code>aven-lang</code>, which remembers your language, and <code>aven-workspace-id</code>, which remembers the workspace you last opened.</li>
+        <li><code>aven-lang</code>, which remembers your language, <code>aven-tz</code>, which remembers the time zone you chose, and <code>aven-workspace-id</code>, which remembers the workspace you last opened.</li>
         <li>Browser storage for your appearance preference, and for work saved while offline until it can be sent.</li>
       </ul>
 

@@ -26,6 +26,14 @@ export class WhiteboardsService {
     return board;
   }
 
+  /** When the board was last saved: a cheap check an open board makes every few seconds to pick up other people's saves. */
+  async revision(identity: AuthenticatedIdentity, workspaceId: string, id: string) {
+    await requireWorkspaceMember(this.prisma, identity, workspaceId);
+    const board = await this.prisma.whiteboard.findFirst({ where: { id, workspaceId }, select: { updatedAt: true } });
+    if (!board) throw new NotFoundException('Whiteboard not found in this workspace.');
+    return { revision: board.updatedAt.toISOString() };
+  }
+
   /** Cards may only point at things in this workspace, so a board can't be used to probe other workspaces. */
   private async assertEntities(workspaceId: string, elements: Element[]) {
     const wanted = (type: 'TASK' | 'DOCUMENT' | 'PROJECT') => [...new Set(elements.filter((element) => element.entity?.type === type).map((element) => element.entity!.id))];

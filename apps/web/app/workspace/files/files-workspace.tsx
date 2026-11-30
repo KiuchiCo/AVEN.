@@ -144,7 +144,7 @@ export function FilesWorkspace() {
       <section className="files-listing"><header><h2>{view === 'bin' ? t('file.listTitleBin') : debounced.length >= 2 ? t('file.listTitleSearch') : (listing.path[listing.path.length - 1]?.name ?? t('file.allFiles'))}</h2>
         <div className="files-listing__tools"><ViewSwitcher value={layout} onChange={chooseLayout} />
           <select className="rd-select" aria-label={t('file.colName')} value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}><option value="MODIFIED">{t('file.sort', { v: t('file.sort.modified') })}</option><option value="NAME">{t('file.sort', { v: t('file.sort.name') })}</option><option value="SIZE">{t('file.sort', { v: t('file.sort.size') })}</option></select></div></header>
-      <div className={`files-table-wrap files-table-wrap--${layout.toLowerCase()}`}><table className="files-table">
+      <div className={`files-table-wrap files-table-wrap--${layout.toLowerCase()}`} role="region" aria-label={t('nav.files')} tabIndex={0}><table className="files-table">
       <thead><tr><th>{t('file.colName')}</th><th>{t('file.colSize')}</th><th>{view === 'bin' ? t('file.colDeleted') : t('file.colModified')}</th><th>{t('file.colBy')}</th><th><span className="visually-hidden">{t('file.colActions')}</span></th></tr></thead>
       <tbody>
         {listing.folders.map((folder) => <tr key={folder.id}>

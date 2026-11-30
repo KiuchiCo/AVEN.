@@ -7,7 +7,7 @@ const pages = ['/', '/product', '/features/tasks', '/features/projects', '/featu
   '/features/decisions', '/features/meetings', '/features/project-radar', '/features/capture', '/features/ai-approvals', '/features/offline', '/features/knowledge-confidence', '/features/client-spaces', '/integrations', '/pricing', '/teams', '/security', '/enterprise', '/about', '/contact', '/faq', '/help', '/help/getting-started', '/help/topics/plans-billing', '/help/plans-and-billing', '/help/permission-model', '/help/what-ai-can-access', '/legal/privacy', '/legal/terms'];
 
 test.describe('every website page', () => {
-  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  for (const [width, height] of [[1440, 900], [390, 844], [320, 568]] as const) {
     test(`loads with one heading, a title and description, no WCAG 2.2 AA violations and no sideways scroll at ${width} px`, async ({ page }) => {
       test.setTimeout(480_000); // 35 pages, each checked for accessibility
       await page.setViewportSize({ width, height });

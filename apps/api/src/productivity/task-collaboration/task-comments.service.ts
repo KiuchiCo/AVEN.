@@ -44,10 +44,11 @@ export class TaskCommentsService {
   }
 
   async remove(identity: AuthenticatedIdentity, workspaceId: string, taskId: string, commentId: string) {
-    const { userId, task } = await this.access.require(identity, workspaceId, taskId, true);
+    const { userId, role, task } = await this.access.require(identity, workspaceId, taskId, true);
     const comment = await this.prisma.taskComment.findFirst({ where: { id: commentId, taskId, workspaceId }, select: { id: true, authorId: true, body: true, mentionedUserIds: true } });
     if (!comment) throw new NotFoundException('Comment not found on this task.');
-    if (comment.authorId !== userId) throw new ForbiddenException('Only the person who wrote a comment can delete it.');
+    // The same rule as document comments: the author, or the workspace's owner or an administrator (moderation). Editing stays author-only.
+    if (comment.authorId !== userId && role !== 'OWNER' && role !== 'ADMINISTRATOR') throw new ForbiddenException('Only the person who wrote a comment, or the workspace owner or an administrator, can delete it.');
     await this.prisma.taskComment.delete({ where: { id: commentId } });
     await this.notifications.notify({ workspaceId, taskId, actorId: userId, entityType: 'TASK_COMMENT', message: `deleted comment from task “${task.title.slice(0, 84)}”: “${comment.body.replace(/\s+/g, ' ').slice(0, 80)}”`, mentionedUserIds: comment.mentionedUserIds });
     return { id: commentId, deleted: true };

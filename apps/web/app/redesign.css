@@ -1320,3 +1320,20 @@ button:hover > .block-icon, button.is-active > .block-icon, button[aria-selected
 .shared-doc__paper { display: inline-flex; align-items: center; gap: 8px; color: var(--aven-muted, #77766e); font: 600 13px var(--aven-interface-font, inherit); }
 .shared-doc__paper select { min-height: 36px; padding: 0 32px 0 12px; border: 1px solid var(--aven-border); border-radius: 999px; background: var(--aven-paper, #fff) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%236b6a63' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 12px center / 12px; color: var(--aven-charcoal); font: 600 13px var(--aven-interface-font, inherit); appearance: none; cursor: pointer; }
 .shared-doc__paper select:focus-visible { outline: none; border-color: #a48766; box-shadow: 0 0 0 3px rgb(164 135 102 / 20%); }
+
+/* Status editor (Databases → settings): one row per status, with the same field and button styling as the property form above it. */
+.database-status-editor { display: grid; gap: 10px; margin: 4px 0 14px; padding: 14px; border: 1px solid var(--m-border); border-radius: var(--ds-radius-md); background: var(--m-card-solid); }
+.database-status-editor ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.database-status-editor li, .database-status-editor__add, .database-status-editor__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.database-status-editor li input { flex: 1 1 160px; min-width: 0; }
+.database-status-editor li s { flex: 1 1 120px; color: var(--m-muted); }
+.database-status-editor li label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.database-status-editor__add input { flex: 1 1 160px; min-width: 0; }
+.database-status-editor__actions { justify-content: flex-end; }
+.database-status-editor .database-rollup-hint { flex: none; font-size: 12px; }
+
+/* API keys (Settings → Connected apps) */
+.api-key-name { display: grid; gap: 6px; flex: 1 1 220px; min-width: 0; font-size: 13px; }
+.api-key-list { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.api-key-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--m-border); }
+.api-key-list li span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
