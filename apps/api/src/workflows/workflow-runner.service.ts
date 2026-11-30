@@ -11,7 +11,7 @@ import { aiPolicyFor } from '../approvals/approvals.service.js';
 import { ProductivityService } from '../productivity/productivity.service.js';
 import { workflowContext } from './workflow-context.js';
 import { sendWebhook, WebhookError } from './webhook.js';
-import { checkWebhookUrl, evaluateCondition, nextPath, nextScheduledRun, render, retryDelay, stepAt, type Path, type Step, type Trigger, type Vars } from './workflow-rules.js';
+import { triggerVars, checkWebhookUrl, evaluateCondition, nextPath, nextScheduledRun, render, retryDelay, stepAt, type Path, type Step, type Trigger, type Vars } from './workflow-rules.js';
 
 const TICK_MS = 15_000;
 const CLAIM_BATCH = 5;
@@ -175,7 +175,7 @@ export class WorkflowRunner implements OnModuleInit, OnModuleDestroy {
     const task = trigger.taskId ? await this.prisma.task.findFirst({ where: { id: trigger.taskId, workspaceId: run.workspaceId } }) : null;
     return {
       task: task ? { title: task.title, description: task.description ?? '', status: task.status, priority: task.priority, labels: task.labels, assigneeId: task.assigneeId, projectId: task.projectId, dueAt: task.dueAt?.toISOString() ?? null } : null,
-      trigger: { type: trigger.type }, steps: outputs, workflow: { name: workflowName }, now: new Date(),
+      trigger: triggerVars(trigger), steps: outputs, workflow: { name: workflowName }, now: new Date(),
     };
   }
 

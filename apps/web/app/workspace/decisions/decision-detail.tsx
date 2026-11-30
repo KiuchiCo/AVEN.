@@ -9,7 +9,8 @@ import { ago } from '../relative-time';
 import { PageHeader, Panel, Pill } from '../ui';
 import { useWorkspaceApi } from '../use-api';
 import { DecisionForm, draftOf, payloadOf, WorkPicker, emptyDraft } from './decision-form';
-import { statusTone, type Decision } from './decision-types';
+import { lifecycle, statusTone, type Decision } from './decision-types';
+import { DecisionRecord } from './decision-record';
 
 const fieldLabels: Record<string, Key> = { title: 'dc.f.title', details: 'dc.f.details', rationale: 'dc.f.rationale', status: 'dc.f.status', kind: 'dc.f.kind', ownerId: 'dc.f.owner', decidedBy: 'dc.f.decidedBy', decidedOn: 'dc.f.decidedOn', reviewOn: 'dc.f.reviewOn' };
 
@@ -42,8 +43,7 @@ export function DecisionDetail({ decisionId }: { decisionId: string }) {
       <PageHeader eyebrow={<><Pill tone={statusTone[decision.status]}>{t(`dc.st.${decision.status}` as Key)}</Pill> {t(`dc.kind.${decision.kind}` as Key)}</>} title={decision.title} description={decision.details || undefined}>
         {editable ? <>
           <button type="button" className="rd-btn rd-btn--soft" onClick={() => setEditing(true)}>{t('dc.edit')}</button>
-          {decision.status === 'ACTIVE' ? <button type="button" className="rd-btn rd-btn--soft" disabled={busy} onClick={() => void act(`/decisions/${decision.id}`, 'PATCH', { status: 'RETIRED' })}>{t('dc.retire')}</button>
-            : <button type="button" className="rd-btn rd-btn--soft" disabled={busy} onClick={() => void act(`/decisions/${decision.id}`, 'PATCH', { status: 'ACTIVE' })}>{t('dc.activate')}</button>}
+          {lifecycle[decision.status].map((next) => <button key={next} type="button" className="rd-btn rd-btn--soft" disabled={busy} onClick={() => void act(`/decisions/${decision.id}`, 'PATCH', { status: next })}>{t(`sy.dc.move.${next}` as Key)}</button>)}
           <button type="button" className="rd-btn rd-btn--dark" onClick={() => setSuperseding(true)}>{t('dc.supersede')}</button>
         </> : null}
       </PageHeader>
@@ -53,6 +53,7 @@ export function DecisionDetail({ decisionId }: { decisionId: string }) {
 
       <div className="dc-grid">
         <div className="dc-main">
+          <DecisionRecord decision={decision} editable={editable} busy={busy} onSave={(body) => void act(`/decisions/${decision.id}`, 'PATCH', body)} />
           {decision.impacts.length ? (
             <Panel title={t('dc.impact')} subtitle={t('dc.impactHelp')} className="dc-impact">
               <ul className="dc-impacts">

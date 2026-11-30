@@ -7,6 +7,7 @@ import { useT } from '../../i18n';
 import { useWorkspaceSession } from '../workspace-shell';
 import { TaskLabels } from '../task-labels';
 import { AssistantChat } from './assistant-chat';
+import { HubNav } from './hub';
 import { PageHeader, PillTabs } from '../ui';
 import { Icon } from '../home-icons';
 import { connectionError, apiFetch } from '../connection-error';
@@ -142,6 +143,7 @@ export function IntelligenceWorkspace() {
 
   return <div className="workspace-section-page intelligence-page">
     <header className="intelligence-hero">
+      <HubNav />
       <PageHeader eyebrow={t('act.eyebrow', { name: workspace.name })} title={t('in.title')} description={t('in.heroDesc')} />
       <span className="intelligence-hero__date">{today}</span>
     </header>

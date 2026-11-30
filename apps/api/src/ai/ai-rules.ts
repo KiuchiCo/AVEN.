@@ -56,6 +56,8 @@ export const readTools: LlmTool[] = [
   { name: 'list_projects', description: 'List projects with status, due date and task progress.', input_schema: { type: 'object', properties: { status: { type: 'string', enum: ['active', 'all'] } } } },
   { name: 'get_document', description: 'Read the text of one document by id (ids come from search_workspace).', input_schema: { type: 'object', properties: { documentId: { type: 'string', pattern: uuidPattern } }, required: ['documentId'] } },
   { name: 'get_briefing', description: 'Get the weekly briefing: counts of open and overdue tasks, deadlines, upcoming calendar events for the next 7 days, and focus tasks.', input_schema: { type: 'object', properties: {} } },
+  { name: 'get_context', description: 'Get the stored relationships of one workspace item (its project, dependencies, linked decisions, documents, meetings, people…) from the Context Graph. Use an id returned by another tool.', input_schema: { type: 'object', properties: { type: { type: 'string', enum: ['PROJECT', 'TASK', 'MILESTONE', 'DOCUMENT', 'DECISION', 'MEETING', 'KNOWLEDGE', 'PERSON', 'EVENT', 'RECORD', 'DATABASE'] }, id: { type: 'string', pattern: uuidPattern } }, required: ['type', 'id'] } },
+  { name: 'recall_memory', description: 'Look up what this workspace and this person asked AVEN to remember (approved facts, preferences, processes, terms) that relate to a topic.', input_schema: { type: 'object', properties: { query: { type: 'string', minLength: 2, maxLength: 200 } }, required: ['query'] } },
 ];
 
 export const writeTools: LlmTool[] = [
@@ -98,6 +100,12 @@ export function checkToolInput(name: string, input: Record<string, unknown>): Ch
     case 'list_projects': return input.status !== undefined && !['active', 'all'].includes(input.status as string) ? fail('status must be active or all.') : { ok: true, value: { status: input.status ?? 'active' } };
     case 'get_document': { const id = optionalId('documentId'); return !id.ok ? id : id.value ? { ok: true, value: { documentId: id.value } } : fail('documentId is required.'); }
     case 'get_briefing': return { ok: true, value: {} };
+    case 'get_context': {
+      if (!['PROJECT', 'TASK', 'MILESTONE', 'DOCUMENT', 'DECISION', 'MEETING', 'KNOWLEDGE', 'PERSON', 'EVENT', 'RECORD', 'DATABASE'].includes(input.type as string)) return fail('type must be one of the listed item types.');
+      const id = optionalId('id'); if (!id.ok) return id; if (!id.value) return fail('id is required.');
+      return { ok: true, value: { type: input.type, id: id.value } };
+    }
+    case 'recall_memory': { const query = text('query', 2, 200); return query ? { ok: true, value: { query } } : fail('query must be 2–200 characters.'); }
     case 'create_task': {
       const title = text('title', 1, 200); if (!title) return fail('title must be 1–200 characters.');
       const projectId = optionalId('projectId'); if (!projectId.ok) return projectId;

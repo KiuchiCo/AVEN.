@@ -11,6 +11,7 @@ export class ApprovalsController {
   @Get('ai-policy') getPolicy(@CurrentIdentity() who: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) ws: string) { return this.approvals.getPolicy(who, ws); }
   @Put('ai-policy') setPolicy(@CurrentIdentity() who: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) ws: string, @Body() body: unknown) { return this.approvals.setPolicy(who, ws, body); }
   @Get('approvals') list(@CurrentIdentity() who: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) ws: string, @Query('status') status?: string) { return this.approvals.list(who, ws, { status }); }
+  @Post('approvals/:actionId/decide') decide(@CurrentIdentity() who: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) ws: string, @Param('actionId', new ParseUUIDPipe()) id: string, @Body() body: unknown) { return this.approvals.decide(who, ws, id, body); }
   @Post('approvals/:actionId/defer') defer(@CurrentIdentity() who: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) ws: string, @Param('actionId', new ParseUUIDPipe()) id: string) { return this.approvals.defer(who, ws, id); }
   @Post('approvals/:actionId/undo') undo(@CurrentIdentity() who: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) ws: string, @Param('actionId', new ParseUUIDPipe()) id: string) { return this.approvals.undo(who, ws, id); }
 }

@@ -155,6 +155,19 @@ model User {
   decisionsCreated      Decision[]           @relation("DecisionCreator")
   decisionsOwned        Decision[]           @relation("DecisionOwner")
   decisionRevisions     DecisionRevision[]   @relation("DecisionRevisionActor")
+  memories              MemoryItem[]         @relation("PersonalMemory")
+  pulsePreferences      PulsePreference[]
+  workPreferences       WorkPreference[]
+  schedulePlans         SchedulePlan[]
+  agentRuns             AgentRun[]
+  focusSessions         FocusSession[]
+  commandRuns           CommandRun[]
+  learningCards         LearningCardState[]
+  dashboards            Dashboard[]          @relation("PersonalDashboards")
+  dashboardHomes        DashboardHome[]
+  pulseFeedback         PulseFeedback[]
+  pulseDigests          PulseDigest[]
+  learningReviews       LearningReview[]
 
   @@unique([identityIssuer, identitySubject])
   @@map("users")
@@ -221,6 +234,23 @@ model Workspace {
   clientSpaces        ClientSpace[]
   aiPolicy            WorkspaceAiPolicy?
   actionRecords       ActionRecord[]
+  graphLinks          GraphLink[]
+  memories            MemoryItem[]
+  systemEvents        SystemEvent[]
+  pulseFeedback       PulseFeedback[]
+  pulseDigests        PulseDigest[]
+  riskSnapshots       ProjectRiskSnapshot[]
+  taskEstimates       TaskEstimate[]
+  agentTeams          AgentTeam[]
+  automationSuggestions AutomationSuggestion[]
+  documentSuggestions DocumentSuggestion[]
+  scenarios           Scenario[]
+  learningPacks       LearningPack[]
+  dashboards          Dashboard[]
+  integrationLogs     IntegrationLog[]
+  retention           WorkspaceRetention?
+  marketplaceListings MarketplaceListing[]
+  marketplaceInstalls MarketplaceInstall[]
 
   @@index([createdById])
   @@map("workspaces")
@@ -287,6 +317,9 @@ model Project {
   knowledgeVersions KnowledgeVersion[] @relation("KnowledgeVersionProject")
   calendarEvents    CalendarEvent[]
   milestones        ProjectMilestone[]
+  memories          MemoryItem[]
+  riskSnapshots     ProjectRiskSnapshot[]
+  scenarios         Scenario[]
 
   fileAttachments FileAttachment[]
 
@@ -336,6 +369,8 @@ model Task {
   comments            TaskComment[]
   checklistItems      TaskChecklistItem[]
   followers           TaskFollower[]
+  estimate            TaskEstimate?
+  focusSessions       FocusSession[]
 
   fileAttachments FileAttachment[]
 
@@ -540,6 +575,7 @@ model Document {
 
   fileAttachments FileAttachment[]
   shares          DocumentShare[]
+  suggestions     DocumentSuggestion[]
 
   @@index([workspaceId, updatedAt])
   @@index([projectId])
@@ -987,6 +1023,8 @@ model AiUsage {
   inputTokens    Int
   outputTokens   Int
   credits        Int
+  /// What the credits were spent on: chat, writing, agent-team, command, document, learning, workflow.
+  purpose        String          @default("chat") @db.VarChar(24)
   createdAt      DateTime        @default(now()) @db.Timestamptz(3)
   workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1028,6 +1066,13 @@ model Workflow {
   steps       Json          @db.JsonB
   /// Next time a scheduled workflow is due; null for other triggers.
   nextRunAt   DateTime?     @db.Timestamptz(3)
+  /// Saved version number; every change keeps the previous one in WorkflowVersion.
+  version     Int           @default(1)
+  /// For the incoming-webhook trigger: a hash of the secret in its address (the secret itself is shown once and never stored).
+  webhookTokenHash String?  @unique @db.VarChar(64)
+  /// The template it was made from, if any.
+  templateKey String?       @db.VarChar(40)
+  versions    WorkflowVersion[]
   createdAt   DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
   workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -1462,11 +1507,18 @@ enum DecisionKind {
   COMMITMENT
 }
 
+/// Lifecycle: DRAFT → UNDER_REVIEW → APPROVED → ACTIVE, then SUPERSEDED, REVERSED or ARCHIVED (see decision-rules.ts for the allowed moves).
+/// PROPOSED and RETIRED are kept for decisions recorded before the lifecycle existed; they read as under review and archived.
 enum DecisionStatus {
   PROPOSED
   ACTIVE
   SUPERSEDED
   RETIRED
+  DRAFT
+  UNDER_REVIEW
+  APPROVED
+  REVERSED
+  ARCHIVED
 }
 
 /// What a link means: the decision decides the target, depends on it, is implemented by it, supersedes it, or the target is evidence for it.
@@ -1511,6 +1563,16 @@ model Decision {
   sourceId       String?            @db.Uuid
   sourceLabel    String?            @db.VarChar(200)
   supersededById String?            @db.Uuid
+  /// The options considered: [{ title, pros, cons, chosen }] (see decision-rules.ts). Empty for decisions recorded without them.
+  options        Json               @default("[]") @db.JsonB
+  /// Known risks: [{ text, likelihood, mitigation }].
+  risks          Json               @default("[]") @db.JsonB
+  /// What actually happened, recorded at or after the review date, and how it compared with what was expected.
+  outcome        String?
+  outcomeStatus  String?            @db.VarChar(16)
+  outcomeAt      DateTime?          @db.Timestamptz(3)
+  approvedById   String?            @db.Uuid
+  approvedAt     DateTime?          @db.Timestamptz(3)
   createdById    String             @db.Uuid
   createdAt      DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime           @updatedAt @db.Timestamptz(3)
@@ -1663,6 +1725,12 @@ model WorkspaceAiPolicy {
   allowProposals    Boolean   @default(true)
   allowWebhookSteps Boolean   @default(true)
   allowAiSteps      Boolean   @default(true)
+  /// AVEN Intelligence may read and propose workspace memory (Memory). Personal memory a person adds by hand is never affected.
+  allowMemory       Boolean   @default(true)
+  /// The most credits one agent-team run, command or document analysis may spend. Each step is checked against it.
+  maxCreditsPerRun  Int       @default(40)
+  /// Optional cap per person per month, inside the workspace allowance. Null means no personal cap.
+  memberMonthlyCredits Int?
   updatedById       String?   @db.Uuid
   updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
   workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -1752,4 +1820,681 @@ model ClientSpaceMember {
   @@index([spaceId])
   @@index([userId])
   @@map("client_space_members")
+}
+
+/// A typed link a person added between two workspace objects (Context Graph). Links that other records already imply (a task's project,
+/// a decision's links, a file attachment…) are read from those records, never copied here. Removing a link keeps the row, so the
+/// relationship history stays visible. One live link per pair and relation (partial unique index graph_links_live_key in the migration).
+model GraphLink {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  fromType    String    @db.VarChar(16)
+  fromId      String    @db.Uuid
+  toType      String    @db.VarChar(16)
+  toId        String    @db.Uuid
+  relation    String    @db.VarChar(24)
+  note        String?   @db.VarChar(240)
+  /// PERSON when linked by hand, SUGGESTION when someone accepted a missing-link suggestion.
+  origin      String    @default("PERSON") @db.VarChar(16)
+  createdById String    @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  removedAt   DateTime? @db.Timestamptz(3)
+  removedById String?   @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, fromType, fromId])
+  @@index([workspaceId, toType, toId])
+  @@map("graph_links")
+}
+
+/// One remembered fact, preference, process or term (Memory). PERSONAL memory belongs to one person and is deleted with them; PROJECT memory
+/// follows the project's visibility; AGENT memory is read only by that agent. Automatic detection only ever creates CANDIDATE rows, and
+/// never for text that looks sensitive. Sensitive memory exists only when a person consented (consentAt).
+model MemoryItem {
+  id           String          @id @default(uuid()) @db.Uuid
+  workspaceId  String          @db.Uuid
+  scope        String          @db.VarChar(12)
+  ownerId      String?         @db.Uuid
+  projectId    String?         @db.Uuid
+  agentKey     String?         @db.VarChar(64)
+  kind         String          @db.VarChar(16)
+  /// What it is about, normalised (lowercase, single spaces): two ACTIVE memories with the same subject and different content are a conflict.
+  subject      String          @db.VarChar(120)
+  content      String          @db.VarChar(2000)
+  /// CANDIDATE, ACTIVE, REJECTED or ARCHIVED. Expired is not stored: it is ACTIVE with expiresAt in the past.
+  status       String          @db.VarChar(12)
+  sensitive    Boolean         @default(false)
+  consentAt    DateTime?       @db.Timestamptz(3)
+  sourceType   String          @db.VarChar(24)
+  sourceId     String?         @db.Uuid
+  sourceLabel  String?         @db.VarChar(200)
+  /// Why it was proposed (the detection rule), shown on review.
+  reason       String?         @db.VarChar(300)
+  /// sha-256 of scope, owner, project, agent and normalised content: the same memory is never stored twice.
+  fingerprint  String          @db.VarChar(64)
+  version      Int             @default(1)
+  expiresAt    DateTime?       @db.Timestamptz(3)
+  lastUsedAt   DateTime?       @db.Timestamptz(3)
+  useCount     Int             @default(0)
+  createdById  String?         @db.Uuid
+  reviewedById String?         @db.Uuid
+  reviewedAt   DateTime?       @db.Timestamptz(3)
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @db.Timestamptz(3)
+  workspace    Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner        User?           @relation("PersonalMemory", fields: [ownerId], references: [id], onDelete: Cascade)
+  project      Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions     MemoryVersion[]
+
+  @@unique([workspaceId, fingerprint])
+  @@index([workspaceId, status, scope])
+  @@index([workspaceId, subject])
+  @@index([ownerId])
+  @@index([projectId])
+  @@map("memory_items")
+}
+
+/// Every saved state of a memory, so a correction can be seen and reverted.
+model MemoryVersion {
+  id          String     @id @default(uuid()) @db.Uuid
+  memoryId    String     @db.Uuid
+  version     Int
+  subject     String     @db.VarChar(120)
+  content     String     @db.VarChar(2000)
+  status      String     @db.VarChar(12)
+  changedById String?    @db.Uuid
+  note        String?    @db.VarChar(200)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  memory      MemoryItem @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  @@unique([memoryId, version])
+  @@map("memory_versions")
+}
+
+/// Something that happened, recorded once so every system can react to it (workflow triggers, Pulse, the graph's history).
+/// Holds ids and a few changed values, never document text or credentials. Pruned after 90 days.
+model SystemEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  type        String    @db.VarChar(40)
+  entityType  String    @db.VarChar(16)
+  entityId    String    @db.Uuid
+  actorId     String?   @db.Uuid
+  data        Json      @default("{}") @db.JsonB
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, entityType, entityId, createdAt])
+  @@index([createdAt])
+  @@map("system_events")
+}
+
+/// How one person wants their Pulse: how often, which kinds of insight, and the default view.
+model PulsePreference {
+  workspaceId String   @db.Uuid
+  userId      String   @db.Uuid
+  /// DAILY, WEEKLY or OFF. OFF stops the Home summary and digests; the Pulse page still works when opened.
+  frequency   String   @default("DAILY") @db.VarChar(8)
+  /// Categories to show (see pulse-rules.ts). Empty means all.
+  categories  String[] @default([])
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@map("pulse_preferences")
+}
+
+/// A person's response to one Pulse insight. Dismissed or done: back only if its evidence changes. Snoozed: back after `until`.
+/// `rating` (HELPFUL or NOT_HELPFUL) is feedback only and never hides anything.
+model PulseFeedback {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  userId      String    @db.Uuid
+  insightKey  String    @db.VarChar(160)
+  state       String?   @db.VarChar(12)
+  rating      String?   @db.VarChar(12)
+  evidence    String    @db.VarChar(64)
+  until       DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId, insightKey])
+  @@map("pulse_feedback")
+}
+
+/// The briefing a person saw on a given day for a scope, kept for the history and trend (one per day per scope, the latest wins).
+model PulseDigest {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  userId      String    @db.Uuid
+  scope       String    @db.VarChar(12)
+  scopeId     String    @default("") @db.VarChar(36)
+  period      String    @db.VarChar(8)
+  day         DateTime  @db.Date
+  total       Int
+  high        Int
+  /// [{ key, category, priority, title }] — titles only, never document text.
+  insights    Json      @db.JsonB
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId, scope, scopeId, period, day])
+  @@index([workspaceId, userId, day])
+  @@map("pulse_digests")
+}
+
+/// A project's risk score on a day (see radar-rules.ts riskScore), so the trend can be shown. Recalculated whenever the radar runs; one per day.
+model ProjectRiskSnapshot {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  day         DateTime  @db.Date
+  score       Int
+  level       String    @db.VarChar(8)
+  /// The points each factor added: { factor: points }.
+  factors     Json      @db.JsonB
+  /// The completion forecast at the time: { p50, p85, perWeek, open } or null when there was too little history.
+  forecast    Json?     @db.JsonB
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, day])
+  @@index([workspaceId, day])
+  @@map("project_risk_snapshots")
+}
+
+/// How long a person expects a task to take. Only ever entered by a person: AVEN never invents an estimate.
+model TaskEstimate {
+  taskId      String    @id @db.Uuid
+  workspaceId String    @db.Uuid
+  minutes     Int
+  setById     String    @db.Uuid
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  task        Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("task_estimates")
+}
+
+/// When a person works, for planning and capacity. Without a row, planning uses the defaults below and says so.
+model WorkPreference {
+  workspaceId        String   @db.Uuid
+  userId             String   @db.Uuid
+  timeZone           String   @default("UTC") @db.VarChar(64)
+  dayStart           String   @default("09:00") @db.VarChar(5)
+  dayEnd             String   @default("17:00") @db.VarChar(5)
+  /// 0 = Sunday … 6 = Saturday.
+  workDays           Int[]    @default([1, 2, 3, 4, 5])
+  focusBlockMinutes  Int      @default(90)
+  /// Keep focus events already on the calendar free: plans never schedule over them.
+  protectFocus       Boolean  @default(true)
+  /// The duration used for a task that has no estimate. A person's own setting, always shown as assumed.
+  defaultTaskMinutes Int      @default(60)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@map("work_preferences")
+}
+
+/// A proposed schedule. Accepting it creates focus events on the person's calendar (each one undoable); it never moves or replaces existing events.
+model SchedulePlan {
+  id           String    @id @default(uuid()) @db.Uuid
+  workspaceId  String    @db.Uuid
+  userId       String    @db.Uuid
+  name         String    @db.VarChar(80)
+  strategy     String    @db.VarChar(16)
+  horizonStart DateTime  @db.Timestamptz(3)
+  horizonEnd   DateTime  @db.Timestamptz(3)
+  /// DRAFT, ACCEPTED, REJECTED or SUPERSEDED.
+  status       String    @default("DRAFT") @db.VarChar(12)
+  /// [{ id, taskId, title, startsAt, endsAt, locked, assumed }]
+  blocks       Json      @db.JsonB
+  /// [{ taskId, title, reason }]
+  unscheduled  Json      @default("[]") @db.JsonB
+  stats        Json      @default("{}") @db.JsonB
+  acceptedAt   DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, userId, createdAt])
+  @@map("schedule_plans")
+}
+
+/// One run of AVEN Intelligence work that Mission Control shows: an agent team, a command, a chat answer, a document or learning analysis.
+/// States: QUEUED, PLANNING, WORKING, WAITING_APPROVAL, WAITING_INPUT, PAUSED, COMPLETED, FAILED, CANCELLED. Every run has a credit budget,
+/// a step limit and a deadline; the runner stops it at whichever comes first.
+model AgentRun {
+  id              String         @id @default(uuid()) @db.Uuid
+  workspaceId     String         @db.Uuid
+  userId          String         @db.Uuid
+  kind            String         @db.VarChar(12)
+  title           String         @db.VarChar(200)
+  agentKey        String?        @db.VarChar(64)
+  teamId          String?        @db.Uuid
+  status          String         @default("QUEUED") @db.VarChar(16)
+  request         String         @default("") @db.VarChar(4000)
+  /// The plan: [{ index, role, agentKey, instruction, status }].
+  plan            Json           @default("[]") @db.JsonB
+  result          String?
+  error           String?        @db.VarChar(500)
+  creditBudget    Int
+  creditsUsed     Int            @default(0)
+  maxSteps        Int
+  stepsUsed       Int            @default(0)
+  maxRetries      Int            @default(1)
+  retries         Int            @default(0)
+  timeoutSeconds  Int
+  deadlineAt      DateTime?      @db.Timestamptz(3)
+  cancelRequested Boolean        @default(false)
+  pausedAt        DateTime?      @db.Timestamptz(3)
+  lockedAt        DateTime?      @db.Timestamptz(3)
+  /// Conversations the run's agents used, so their credits and proposals can be traced.
+  conversationIds String[]       @default([])
+  startedAt       DateTime?      @db.Timestamptz(3)
+  finishedAt      DateTime?      @db.Timestamptz(3)
+  createdAt       DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @db.Timestamptz(3)
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  steps           AgentRunStep[]
+
+  @@index([workspaceId, createdAt])
+  @@index([status, updatedAt])
+  @@map("agent_runs")
+}
+
+/// The log of one run: what each role did, its status, a short summary and the credits it used.
+model AgentRunStep {
+  id             String    @id @default(uuid()) @db.Uuid
+  runId          String    @db.Uuid
+  index          Int
+  role           String    @db.VarChar(40)
+  agentKey       String?   @db.VarChar(64)
+  kind           String    @db.VarChar(12)
+  status         String    @db.VarChar(12)
+  summary        String    @default("") @db.VarChar(2000)
+  output         String?
+  credits        Int       @default(0)
+  conversationId String?   @db.Uuid
+  startedAt      DateTime  @default(now()) @db.Timestamptz(3)
+  finishedAt     DateTime? @db.Timestamptz(3)
+  run            AgentRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, index])
+  @@map("agent_run_steps")
+}
+
+/// A configurable team of agents: a planner splits the request, specialists do the parts with their own tools, a synthesiser writes the answer.
+/// Limits are enforced by the runner; writes are only ever proposals for the requester to approve.
+model AgentTeam {
+  id             String    @id @default(uuid()) @db.Uuid
+  workspaceId    String    @db.Uuid
+  createdById    String    @db.Uuid
+  name           String    @db.VarChar(80)
+  description    String    @default("") @db.VarChar(400)
+  /// [{ key, label, agentKey, kind: PLANNER | SPECIALIST | SYNTHESISER }]
+  roles          Json      @db.JsonB
+  maxSteps       Int       @default(6)
+  timeoutSeconds Int       @default(300)
+  creditBudget   Int       @default(30)
+  maxRetries     Int       @default(1)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name])
+  @@map("agent_teams")
+}
+
+/// A focus session on a task: planned length, what actually happened, notes and outcome. One open session per person at a time
+/// (partial unique index focus_sessions_one_open in the migration). AVEN does not block apps or sites.
+model FocusSession {
+  id             String    @id @default(uuid()) @db.Uuid
+  workspaceId    String    @db.Uuid
+  userId         String    @db.Uuid
+  taskId         String?   @db.Uuid
+  startedAt      DateTime  @default(now()) @db.Timestamptz(3)
+  plannedMinutes Int
+  endedAt        DateTime? @db.Timestamptz(3)
+  /// Actual minutes, measured from start to end (pauses are not tracked).
+  minutes        Int?
+  notes          String    @default("") @db.VarChar(5000)
+  /// DONE, PROGRESS, BLOCKED or STOPPED.
+  outcome        String?   @db.VarChar(12)
+  interruptions  Int       @default(0)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task           Task?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, userId, startedAt])
+  @@index([taskId])
+  @@map("focus_sessions")
+}
+
+/// Every saved state of a workflow, so changes can be compared and an earlier version restored.
+model WorkflowVersion {
+  id          String   @id @default(uuid()) @db.Uuid
+  workflowId  String   @db.Uuid
+  version     Int
+  name        String   @db.VarChar(120)
+  trigger     Json     @db.JsonB
+  steps       Json     @db.JsonB
+  createdById String   @db.Uuid
+  note        String?  @db.VarChar(200)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  workflow    Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, version])
+  @@map("workflow_versions")
+}
+
+/// A recurring pattern AVEN noticed in the workspace's own history, with a workflow that would automate it. Never switched on by itself:
+/// accepting creates the workflow turned off, for a person to review and enable.
+model AutomationSuggestion {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  kind        String    @db.VarChar(32)
+  title       String    @db.VarChar(200)
+  reason      String    @db.VarChar(500)
+  evidence    Json      @db.JsonB
+  proposal    Json      @db.JsonB
+  fingerprint String    @db.VarChar(64)
+  status      String    @default("OPEN") @db.VarChar(12)
+  decidedById String?   @db.Uuid
+  workflowId  String?   @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, fingerprint])
+  @@index([workspaceId, status])
+  @@map("automation_suggestions")
+}
+
+/// A Universal Command: what was typed, how it was understood, the plan shown, and what ran after the person confirmed.
+model CommandRun {
+  id         String    @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  userId     String    @db.Uuid
+  text       String    @db.VarChar(500)
+  intent     String    @db.VarChar(32)
+  entities   Json      @default("[]") @db.JsonB
+  plan       Json      @default("[]") @db.JsonB
+  /// PREVIEWED, EXECUTED, PARTIAL, CANCELLED or FAILED.
+  status     String    @default("PREVIEWED") @db.VarChar(12)
+  log        Json      @default("[]") @db.JsonB
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  executedAt DateTime? @db.Timestamptz(3)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, userId, createdAt])
+  @@map("command_runs")
+}
+
+/// A suggested edit to one block of a document. Nothing changes until a person applies it; applying first saves a version, and is refused
+/// if the document changed after the suggestion was made (it becomes STALE instead).
+model DocumentSuggestion {
+  id            String    @id @default(uuid()) @db.Uuid
+  workspaceId   String    @db.Uuid
+  documentId    String    @db.Uuid
+  blockId       String    @db.VarChar(64)
+  kind          String    @db.VarChar(24)
+  original      String
+  replacement   String
+  reason        String    @db.VarChar(500)
+  /// RULE (a documented check) or AI (AVEN Intelligence, labelled).
+  origin        String    @db.VarChar(8)
+  /// OPEN, APPLIED, REJECTED or STALE.
+  status        String    @default("OPEN") @db.VarChar(8)
+  baseUpdatedAt DateTime  @db.Timestamptz(3)
+  createdById   String    @db.Uuid
+  decidedById   String?   @db.Uuid
+  decidedAt     DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  document      Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId, status])
+  @@map("document_suggestions")
+}
+
+/// A what-if for a project, kept apart from the real data: proposed changes, the recalculated result, and whether it was applied.
+model Scenario {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  createdById String    @db.Uuid
+  name        String    @db.VarChar(120)
+  /// [{ type, taskId?, milestoneId?, ... }] (see scenario-rules.ts).
+  changes     Json      @default("[]") @db.JsonB
+  /// DRAFT, APPLIED or DISCARDED.
+  status      String    @default("DRAFT") @db.VarChar(10)
+  /// { taskId: updatedAt } of every task the changes touch, read when the scenario was last simulated; applying is refused if any moved.
+  baseline    Json      @default("{}") @db.JsonB
+  appliedAt   DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, projectId, updatedAt])
+  @@map("scenarios")
+}
+
+/// A study pack made from workspace sources the creator could read: objectives, a summary and items (flashcards and quiz questions), each
+/// citing where it came from. PERSONAL packs are visible to their creator only.
+model LearningPack {
+  id          String         @id @default(uuid()) @db.Uuid
+  workspaceId String         @db.Uuid
+  createdById String         @db.Uuid
+  title       String         @db.VarChar(200)
+  visibility  String         @default("PERSONAL") @db.VarChar(10)
+  /// [{ type, id, title }]
+  sources     Json           @db.JsonB
+  /// [{ id, text }]
+  objectives  Json           @default("[]") @db.JsonB
+  summary     String         @default("")
+  origin      String         @default("RULE") @db.VarChar(8)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @db.Timestamptz(3)
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  items       LearningItem[]
+
+  @@index([workspaceId, createdById])
+  @@map("learning_packs")
+}
+
+model LearningItem {
+  id          String              @id @default(uuid()) @db.Uuid
+  packId      String              @db.Uuid
+  /// FLASHCARD or QUIZ.
+  kind        String              @db.VarChar(10)
+  prompt      String              @db.VarChar(1000)
+  answer      String              @db.VarChar(2000)
+  choices     String[]            @default([])
+  objectiveId String?             @db.VarChar(40)
+  /// { type, id, title, quote }
+  citation    Json                @db.JsonB
+  createdAt   DateTime            @default(now()) @db.Timestamptz(3)
+  pack        LearningPack        @relation(fields: [packId], references: [id], onDelete: Cascade)
+  states      LearningCardState[]
+  reviews     LearningReview[]
+
+  @@index([packId])
+  @@map("learning_items")
+}
+
+/// One person's spaced-repetition state for one item (SM-2: easiness, interval, repetitions), and when it is next due.
+model LearningCardState {
+  itemId         String       @db.Uuid
+  userId         String       @db.Uuid
+  workspaceId    String       @db.Uuid
+  packId         String       @db.Uuid
+  easiness       Float        @default(2.5)
+  interval       Int          @default(0)
+  repetitions    Int          @default(0)
+  lapses         Int          @default(0)
+  dueAt          DateTime     @default(now()) @db.Timestamptz(3)
+  lastReviewedAt DateTime?    @db.Timestamptz(3)
+  lastGrade      Int?
+  item           LearningItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, userId])
+  @@index([workspaceId, userId, dueAt])
+  @@map("learning_card_states")
+}
+
+/// The evidence mastery is measured from: every answer, graded, in study or exam mode.
+model LearningReview {
+  id          String       @id @default(uuid()) @db.Uuid
+  itemId      String       @db.Uuid
+  userId      String       @db.Uuid
+  workspaceId String       @db.Uuid
+  grade       Int
+  correct     Boolean
+  mode        String       @db.VarChar(6)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  item        LearningItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, itemId, createdAt])
+  @@map("learning_reviews")
+}
+
+/// A Command Dashboard: a layout of widgets that read from AVEN's systems. PERSONAL dashboards belong to one person; WORKSPACE dashboards
+/// are shared with every member and changed only by owners, administrators and managers. Widgets show only data the viewer can see.
+model Dashboard {
+  id          String          @id @default(uuid()) @db.Uuid
+  workspaceId String          @db.Uuid
+  ownerId     String?         @db.Uuid
+  scope       String          @db.VarChar(10)
+  name        String          @db.VarChar(80)
+  /// The preset it started from (student, freelancer, …), used by Reset.
+  preset      String?         @db.VarChar(24)
+  /// [{ id, widget, x, y, w, h, pinned, hidden }] (see dashboard-rules.ts).
+  layout      Json            @db.JsonB
+  createdById String          @db.Uuid
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @db.Timestamptz(3)
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner       User?           @relation("PersonalDashboards", fields: [ownerId], references: [id], onDelete: Cascade)
+  homes       DashboardHome[]
+
+  @@index([workspaceId, ownerId])
+  @@map("dashboards")
+}
+
+/// Which dashboard a person uses as their Home in a workspace. No row: the standard Home.
+model DashboardHome {
+  workspaceId String    @db.Uuid
+  userId      String    @db.Uuid
+  dashboardId String    @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@map("dashboard_homes")
+}
+
+/// What happened with a connected service: syncs, failures, reconnects and incoming webhooks. Holds counts and messages, never tokens or content.
+model IntegrationLog {
+  id           String    @id @default(uuid()) @db.Uuid
+  workspaceId  String    @db.Uuid
+  provider     String    @db.VarChar(24)
+  connectionId String?   @db.Uuid
+  kind         String    @db.VarChar(12)
+  status       String    @db.VarChar(8)
+  message      String    @db.VarChar(300)
+  details      Json      @default("{}") @db.JsonB
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([connectionId, createdAt])
+  @@map("integration_logs")
+}
+
+/// How long the intelligence systems keep their own records here. Only these records are covered; everything else is kept until deleted.
+model WorkspaceRetention {
+  workspaceId        String    @id @db.Uuid
+  systemEventsDays   Int       @default(90)
+  agentRunsDays      Int       @default(180)
+  commandRunsDays    Int       @default(90)
+  pulseDigestsDays   Int       @default(90)
+  integrationLogDays Int       @default(90)
+  updatedById        String?   @db.Uuid
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("workspace_retention")
+}
+
+/// Something a workspace shared in the Marketplace: a project template, workflow recipe, agent, agent team, dashboard or a pack of them.
+/// WORKSPACE listings are visible to that workspace only and publish at once; PUBLIC listings wait for a moderator. Listings are free:
+/// there is no price field and no payment path.
+model MarketplaceListing {
+  id                 String               @id @default(uuid()) @db.Uuid
+  kind               String               @db.VarChar(12)
+  name               String               @db.VarChar(120)
+  summary            String               @db.VarChar(300)
+  description        String               @default("")
+  creatorWorkspaceId String               @db.Uuid
+  creatorUserId      String               @db.Uuid
+  creatorName        String               @db.VarChar(120)
+  visibility         String               @db.VarChar(10)
+  /// DRAFT, SUBMITTED, PUBLISHED, REJECTED or WITHDRAWN.
+  status             String               @db.VarChar(10)
+  moderationNote     String?              @db.VarChar(500)
+  moderatedById      String?              @db.Uuid
+  moderatedAt        DateTime?            @db.Timestamptz(3)
+  version            Int                  @default(1)
+  /// { features: [...] } the installing workspace's plan must include.
+  requirements       Json                 @default("{}") @db.JsonB
+  payload            Json                 @db.JsonB
+  installs           Int                  @default(0)
+  createdAt          DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime             @updatedAt @db.Timestamptz(3)
+  creatorWorkspace   Workspace            @relation(fields: [creatorWorkspaceId], references: [id], onDelete: Cascade)
+  versions           MarketplaceVersion[]
+
+  @@index([status, visibility, updatedAt])
+  @@index([creatorWorkspaceId])
+  @@map("marketplace_listings")
+}
+
+model MarketplaceVersion {
+  id        String             @id @default(uuid()) @db.Uuid
+  listingId String             @db.Uuid
+  version   Int
+  payload   Json               @db.JsonB
+  changelog String             @default("") @db.VarChar(500)
+  createdAt DateTime           @default(now()) @db.Timestamptz(3)
+  listing   MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, version])
+  @@map("marketplace_versions")
+}
+
+/// What a workspace installed, which version, and what it created (so it can be found and removed like anything else).
+model MarketplaceInstall {
+  id            String    @id @default(uuid()) @db.Uuid
+  workspaceId   String    @db.Uuid
+  listingKey    String    @db.VarChar(80)
+  version       Int
+  kind          String    @db.VarChar(12)
+  installedById String    @db.Uuid
+  created       Json      @default("[]") @db.JsonB
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@map("marketplace_installs")
 }

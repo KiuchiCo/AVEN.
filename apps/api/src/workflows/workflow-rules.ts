@@ -14,7 +14,21 @@ export type Trigger =
   | { type: 'task_status_changed'; toStatus: (typeof statuses)[number]; fromStatus?: (typeof statuses)[number] }
   | { type: 'task_created' }
   | { type: 'manual' }
-  | { type: 'schedule'; frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY'; time: string; timeZone: string; weekday?: number; dayOfMonth?: number };
+  | { type: 'schedule'; frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY'; time: string; timeZone: string; weekday?: number; dayOfMonth?: number }
+  | { type: 'project_status_changed'; toStatus?: (typeof projectStatuses)[number] }
+  | { type: 'project_created' }
+  | { type: 'event_created' }
+  | { type: 'record_created'; databaseId?: string }
+  | { type: 'approval_decided'; outcome?: 'APPLIED' | 'REJECTED' | 'FAILED' }
+  | { type: 'webhook' }
+  | { type: 'pulse_insight'; category?: string }
+  | { type: 'integration_failed' };
+
+const projectStatuses = ['PLANNING', 'IN_PROGRESS', 'ON_HOLD', 'COMPLETED', 'ARCHIVED'] as const;
+/** Triggers that start a run about one task; only these give steps a task to read or change. */
+export const taskTriggers = ['task_status_changed', 'task_created', 'manual'] as const;
+/** The system event (see SystemEventsService) behind each event trigger. */
+export const eventTriggers: Record<string, string> = { 'project.status_changed': 'project_status_changed', 'project.created': 'project_created', 'event.created': 'event_created', 'record.created': 'record_created', 'approval.decided': 'approval_decided', 'webhook.received': 'webhook', 'pulse.insight': 'pulse_insight', 'integration.failed': 'integration_failed' };
 
 export type Step =
   | { id: string; type: 'branch'; condition: Condition; then: Step[]; else: Step[] }
@@ -56,8 +70,44 @@ function parseTrigger(value: unknown): Trigger {
       if (t.frequency === 'MONTHLY') { if (!Number.isInteger(t.dayOfMonth) || (t.dayOfMonth as number) < 1 || (t.dayOfMonth as number) > 28) return bad('Choose a day of the month from 1 to 28.'); out.dayOfMonth = t.dayOfMonth as number; }
       return out;
     }
+    case 'project_status_changed': {
+      if (t.toStatus !== undefined && t.toStatus !== '' && !projectStatuses.includes(t.toStatus as never)) return bad('Choose a project status.');
+      return { type: 'project_status_changed', ...(t.toStatus ? { toStatus: t.toStatus as never } : {}) };
+    }
+    case 'record_created': {
+      if (t.databaseId !== undefined && t.databaseId !== '' && !(typeof t.databaseId === 'string' && uuid.test(t.databaseId))) return bad('Choose a database.');
+      return { type: 'record_created', ...(t.databaseId ? { databaseId: t.databaseId as string } : {}) };
+    }
+    case 'approval_decided': {
+      if (t.outcome !== undefined && t.outcome !== '' && !['APPLIED', 'REJECTED', 'FAILED'].includes(t.outcome as string)) return bad('Choose approved, rejected or failed.');
+      return { type: 'approval_decided', ...(t.outcome ? { outcome: t.outcome as 'APPLIED' } : {}) };
+    }
+    case 'pulse_insight': {
+      if (t.category !== undefined && t.category !== '' && !(typeof t.category === 'string' && /^[A-Z_]{3,20}$/.test(t.category))) return bad('Choose a Pulse category.');
+      return { type: 'pulse_insight', ...(t.category ? { category: t.category as string } : {}) };
+    }
+    case 'project_created': case 'event_created': case 'webhook': case 'integration_failed': return { type: t.type };
     default: return bad('Choose what starts this workflow.');
   }
+}
+
+/** Does a recorded system event start this trigger? Filters (a status, a database, an outcome, a category) must match when set. */
+export function eventMatches(trigger: Trigger, eventType: string, data: Record<string, unknown>): boolean {
+  if (eventTriggers[eventType] !== trigger.type) return false;
+  if (trigger.type === 'project_status_changed' && trigger.toStatus) return data.toStatus === trigger.toStatus;
+  if (trigger.type === 'record_created' && trigger.databaseId) return data.databaseId === trigger.databaseId;
+  if (trigger.type === 'approval_decided' && trigger.outcome) return data.status === trigger.outcome;
+  if (trigger.type === 'pulse_insight' && trigger.category) return data.category === trigger.category;
+  return true;
+}
+
+/** What a run's trigger offers to conditions and {{templates}}: its type and its flat text or number values (never nested objects). */
+export function triggerVars(trigger: Record<string, unknown>): Vars['trigger'] {
+  const out: Vars['trigger'] = { type: String(trigger.type ?? '') };
+  for (const [key, value] of Object.entries(trigger)) if (/^[a-zA-Z][a-zA-Z0-9]{0,31}$/.test(key) && (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')) out[key] = String(value).slice(0, 500);
+  const payload = trigger.payload && typeof trigger.payload === 'object' && !Array.isArray(trigger.payload) ? trigger.payload as Record<string, unknown> : {};
+  for (const [key, value] of Object.entries(payload)) if (/^[a-zA-Z][a-zA-Z0-9]{0,31}$/.test(key) && (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')) out[key] = String(value).slice(0, 500);
+  return out;
 }
 
 /** Is a webhook address acceptable on its face? The address it resolves to is checked again when it is called. */
@@ -82,7 +132,7 @@ function parseCondition(value: unknown, ctx: Ctx, allIds: Set<string>): Conditio
   const c = value as Record<string, unknown>;
   const field = typeof c.field === 'string' ? c.field : '';
   const stepOutput = /^steps\.([a-z][a-z0-9_-]{0,31})\.output$/.exec(field);
-  if (stepOutput ? !allIds.has(stepOutput[1]) : !(taskFields as readonly string[]).includes(field) && field !== 'trigger.type') return bad('Choose a field to check.');
+  if (stepOutput ? !allIds.has(stepOutput[1]) : !(taskFields as readonly string[]).includes(field) && !/^trigger\.[a-zA-Z][a-zA-Z0-9]{0,31}$/.test(field)) return bad('Choose a field to check.');
   if (field.startsWith('task.') && !ctx.hasTask) return bad('This trigger has no task, so conditions can’t check task fields.');
   if (!operators.includes(c.operator as never)) return bad('Choose how to compare.');
   const needsValue = !['is_empty', 'is_not_empty'].includes(c.operator as string);
@@ -167,7 +217,7 @@ export function parseWorkflow(body: unknown, options: { allowPrivateWebhooks?: b
   if (description.length > limits.description) return bad(`Description can be up to ${limits.description} characters.`);
   if (input.enabled !== undefined && typeof input.enabled !== 'boolean') return bad('Enabled must be true or false.');
   const trigger = parseTrigger(input.trigger);
-  const ctx: Ctx = { count: 0, ids: new Set(), hasTask: trigger.type !== 'schedule', allowPrivate: options.allowPrivateWebhooks === true };
+  const ctx: Ctx = { count: 0, ids: new Set(), hasTask: (taskTriggers as readonly string[]).includes(trigger.type), allowPrivate: options.allowPrivateWebhooks === true };
   const steps = parseSteps(input.steps, ctx, collectIds(input.steps), 0);
   if (!steps.length) return bad('Add at least one step.');
   return { name, description, trigger, steps, ...(input.enabled !== undefined ? { enabled: input.enabled as boolean } : {}) };
@@ -198,7 +248,7 @@ export function nextPath(steps: Step[], path: Path, arm?: 'then' | 'else'): Path
 
 // ---- conditions and templates ---------------------------------------------------------------------------------
 
-export type Vars = { task: { title: string; description: string; status: string; priority: string; labels: string[]; assigneeId: string | null; projectId: string | null; dueAt: string | null } | null; trigger: { type: string }; steps: Record<string, { output: string }>; workflow: { name: string }; now: Date };
+export type Vars = { task: { title: string; description: string; status: string; priority: string; labels: string[]; assigneeId: string | null; projectId: string | null; dueAt: string | null } | null; trigger: { type: string; [key: string]: string }; steps: Record<string, { output: string }>; workflow: { name: string }; now: Date };
 type Value = string | number | string[] | null;
 
 export function lookup(vars: Vars, field: string): Value {
@@ -217,7 +267,11 @@ export function lookup(vars: Vars, field: string): Value {
     case 'trigger.type': return vars.trigger.type;
     case 'workflow.name': return vars.workflow.name;
     case 'now.date': return vars.now.toISOString().slice(0, 10);
-    default: { const match = /^steps\.([a-z][a-z0-9_-]{0,31})\.output$/.exec(field); return match ? vars.steps[match[1]]?.output ?? null : null; }
+    default: {
+      const fromTrigger = /^trigger\.([a-zA-Z][a-zA-Z0-9]{0,31})$/.exec(field);
+      if (fromTrigger) return vars.trigger[fromTrigger[1]] ?? null;
+      const match = /^steps\.([a-z][a-z0-9_-]{0,31})\.output$/.exec(field); return match ? vars.steps[match[1]]?.output ?? null : null;
+    }
   }
 }
 
@@ -323,3 +377,41 @@ export function isPublicAddress(address: string): boolean {
   }
   return false;
 }
+
+// ---- test runs, templates -------------------------------------------------------------------------------------
+
+export type SimulatedStep = { id: string; type: string; outcome: string; detail: string };
+
+/**
+ * A dry run: walks the steps with sample values, evaluating every condition and filling every template, and says what each step would do.
+ * Nothing is created, changed, sent or called; webhooks and AI steps are described, not executed.
+ */
+export function simulate(workflow: { trigger: Trigger; steps: Step[]; name: string }, vars: Vars, maxSteps = limits.steps * 2): SimulatedStep[] {
+  const out: SimulatedStep[] = [];
+  let path: Path | null = workflow.steps.length ? [0] : null;
+  while (path && out.length < maxSteps) {
+    const step = stepAt(workflow.steps, path)!;
+    let arm: 'then' | 'else' | undefined;
+    switch (step.type) {
+      case 'branch': { const result = evaluateCondition(step.condition, vars); arm = result ? 'then' : 'else'; out.push({ id: step.id, type: step.type, outcome: result ? 'then' : 'else', detail: `${step.condition.field} ${step.condition.operator.replace('_', ' ')} ${step.condition.value ?? ''}`.trim() }); break; }
+      case 'delay': out.push({ id: step.id, type: step.type, outcome: 'would wait', detail: `${step.minutes} minutes` }); break;
+      case 'create_task': out.push({ id: step.id, type: step.type, outcome: 'would create a task', detail: render(step.title, vars, 200) }); break;
+      case 'update_task': out.push({ id: step.id, type: step.type, outcome: vars.task ? 'would update the task' : 'would fail: no task', detail: [step.status && `status → ${step.status}`, step.priority && `priority → ${step.priority}`, step.dueInDays !== undefined && `due in ${step.dueInDays} days`, step.addLabels?.length && `labels + ${step.addLabels.join(', ')}`].filter(Boolean).join('; ') }); break;
+      case 'notify': out.push({ id: step.id, type: step.type, outcome: `would notify the ${step.recipients}`, detail: render(step.message, vars, 300) }); break;
+      case 'webhook': out.push({ id: step.id, type: step.type, outcome: 'would call (not called in a test)', detail: new URL(step.url).host }); break;
+      case 'ai': out.push({ id: step.id, type: step.type, outcome: 'would ask AVEN Intelligence (not run in a test)', detail: render(step.prompt, vars, 300) }); vars.steps[step.id] = { output: '(AI answer)' }; break;
+    }
+    path = nextPath(workflow.steps, path, arm);
+  }
+  return out;
+}
+
+/** Ready-made workflows. Installing one creates it switched off, for a person to review and enable. */
+export const workflowTemplates: { key: string; name: string; description: string; trigger: Trigger; steps: Step[] }[] = [
+  { key: 'review-handoff', name: 'Hand over work for review', description: 'When a task moves to In review, raise its priority and tell the assignee.', trigger: { type: 'task_status_changed', toStatus: 'IN_REVIEW' }, steps: [{ id: 'raise', type: 'update_task', priority: 'HIGH' }, { id: 'tell', type: 'notify', recipients: 'assignee', message: '“{{task.title}}” is ready for review.' }] },
+  { key: 'weekly-planning', name: 'Weekly planning reminder', description: 'Every Monday at 09:00, create a planning task.', trigger: { type: 'schedule', frequency: 'WEEKLY', time: '09:00', timeZone: 'UTC', weekday: 1 }, steps: [{ id: 'plan', type: 'create_task', title: 'Plan the week ({{now.date}})', dueInDays: 0, priority: 'MEDIUM' }] },
+  { key: 'project-kickoff', name: 'Project kickoff checklist', description: 'When a project starts, create a kickoff task for its creator.', trigger: { type: 'project_status_changed', toStatus: 'IN_PROGRESS' }, steps: [{ id: 'kickoff', type: 'create_task', title: 'Kick off “{{trigger.name}}”', dueInDays: 2, priority: 'HIGH' }, { id: 'tell', type: 'notify', recipients: 'creator', message: 'Project “{{trigger.name}}” has started.' }] },
+  { key: 'rejected-change', name: 'Follow up a rejected change', description: 'When a proposed change is rejected, create a task to decide what to do instead.', trigger: { type: 'approval_decided', outcome: 'REJECTED' }, steps: [{ id: 'follow', type: 'create_task', title: 'Decide next step after a rejected change ({{trigger.tool}})', dueInDays: 3 }] },
+  { key: 'urgent-tag', name: 'Label urgent tasks', description: 'When a task is created with “urgent” in its title, set its priority to Urgent and label it.', trigger: { type: 'task_created' }, steps: [{ id: 'check', type: 'branch', condition: { field: 'task.title', operator: 'contains', value: 'urgent' }, then: [{ id: 'mark', type: 'update_task', priority: 'URGENT', addLabels: ['urgent'] }], else: [] }] },
+  { key: 'incoming-request', name: 'Turn an incoming webhook into a task', description: 'When another system calls this workflow’s webhook, create a task from its “title” field.', trigger: { type: 'webhook' }, steps: [{ id: 'task', type: 'create_task', title: 'Request: {{trigger.title}}', dueInDays: 2 }] },
+];

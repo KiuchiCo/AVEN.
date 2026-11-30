@@ -110,6 +110,7 @@ export function HomeDashboard() {
             <h1 suppressHydrationWarning>{longDate.format(today)}</h1>
             <p className="home-hero__sub">{t('home.sub')}</p>
           </div>
+          <Link className="home-customise" href="/workspace/intelligence/dashboards">{t('sy.dash.commandLink')}</Link>
           <button type="button" className="home-customise" aria-expanded={customising} onClick={() => setCustomising((open) => !open)} disabled={!summary}><Icon name="grid" size={18} />{customising ? t('home.done') : t('home.customise')}</button>
         </header>
         {customising && summary && <fieldset className="home-customise-panel" disabled={saving}>

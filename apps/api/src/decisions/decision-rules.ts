@@ -3,7 +3,29 @@ import { createHash } from 'node:crypto';
 
 /** Decision and commitment graph: the rules that need no database, kept here so they can be tested on their own. */
 export const decisionKinds = ['DECISION', 'COMMITMENT'] as const;
-export const decisionStatuses = ['PROPOSED', 'ACTIVE', 'SUPERSEDED', 'RETIRED'] as const;
+export const decisionStatuses = ['DRAFT', 'UNDER_REVIEW', 'APPROVED', 'ACTIVE', 'SUPERSEDED', 'REVERSED', 'ARCHIVED', 'PROPOSED', 'RETIRED'] as const;
+export type DecisionStatus = (typeof decisionStatuses)[number];
+/**
+ * The lifecycle: which status may follow which. PROPOSED (older records) behaves as UNDER_REVIEW and RETIRED as ARCHIVED.
+ * SUPERSEDED is reached only through “Supersede”, so the replacement is recorded.
+ */
+export const lifecycle: Record<DecisionStatus, DecisionStatus[]> = {
+  DRAFT: ['UNDER_REVIEW', 'ARCHIVED'],
+  UNDER_REVIEW: ['DRAFT', 'APPROVED', 'ACTIVE', 'ARCHIVED'],
+  PROPOSED: ['DRAFT', 'UNDER_REVIEW', 'APPROVED', 'ACTIVE', 'ARCHIVED', 'RETIRED'],
+  APPROVED: ['ACTIVE', 'UNDER_REVIEW', 'ARCHIVED'],
+  ACTIVE: ['REVERSED', 'ARCHIVED', 'UNDER_REVIEW', 'RETIRED'],
+  REVERSED: ['ARCHIVED'],
+  SUPERSEDED: ['ARCHIVED'],
+  RETIRED: ['UNDER_REVIEW', 'ARCHIVED'],
+  ARCHIVED: ['UNDER_REVIEW'],
+};
+export const canMove = (from: string, to: string) => from === to || (lifecycle[from as DecisionStatus] ?? []).includes(to as DecisionStatus);
+/** Live decisions are the ones the team is acting on. */
+export const liveStatuses = ['APPROVED', 'ACTIVE'] as const;
+export const outcomeStatuses = ['AS_EXPECTED', 'BETTER', 'WORSE', 'MIXED', 'TOO_EARLY'] as const;
+export type DecisionOption = { title: string; pros: string; cons: string; chosen: boolean };
+export type DecisionRisk = { text: string; likelihood: 'LOW' | 'MEDIUM' | 'HIGH'; mitigation: string };
 export const relations = ['DECIDES', 'DEPENDS_ON', 'IMPLEMENTED_BY', 'SUPERSEDES', 'EVIDENCE_FOR'] as const;
 export const targetTypes = ['TASK', 'PROJECT', 'DOCUMENT', 'EVENT', 'DECISION'] as const;
 export const sourceTypes = ['MEETING', 'DOCUMENT', 'TASK', 'PROJECT', 'EVENT', 'MESSAGE', 'CAPTURE'] as const;
@@ -11,14 +33,28 @@ export type Relation = (typeof relations)[number];
 export type TargetType = (typeof targetTypes)[number];
 
 /** The fields whose change can affect linked work, with how a person would say them. */
-export const materialFields = { title: 'title', details: 'details', status: 'status', decidedOn: 'decision date', reviewOn: 'review date', kind: 'kind' } as const;
+export const materialFields = { title: 'title', details: 'details', status: 'status', decidedOn: 'decision date', reviewOn: 'review date', kind: 'kind', options: 'chosen option' } as const;
 type Material = keyof typeof materialFields;
 
 export type DecisionInput = {
   kind?: (typeof decisionKinds)[number]; title?: string; details?: string; rationale?: string | null; status?: (typeof decisionStatuses)[number];
   ownerId?: string | null; decidedBy?: string | null; decidedOn?: Date | null; reviewOn?: Date | null;
   sourceType?: string | null; sourceId?: string | null; sourceLabel?: string | null;
+  options?: DecisionOption[]; risks?: DecisionRisk[]; outcome?: string | null; outcomeStatus?: (typeof outcomeStatuses)[number] | null;
 };
+
+function parseOptions(value: unknown): DecisionOption[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > 10) throw new BadRequestException('Options must be a list of at most 10.');
+  const options = value.map((item) => { const row = object(item); return { title: text(row.title, 'Option', 200, true)!, pros: text(row.pros, 'Pros', 1000, false) ?? '', cons: text(row.cons, 'Cons', 1000, false) ?? '', chosen: row.chosen === true }; });
+  if (options.filter((option) => option.chosen).length > 1) throw new BadRequestException('Mark at most one option as chosen.');
+  return options;
+}
+function parseRisks(value: unknown): DecisionRisk[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > 10) throw new BadRequestException('Risks must be a list of at most 10.');
+  return value.map((item) => { const row = object(item); return { text: text(row.text, 'Risk', 500, true)!, likelihood: pick(row.likelihood ?? 'MEDIUM', ['LOW', 'MEDIUM', 'HIGH'] as const, 'Likelihood')!, mitigation: text(row.mitigation, 'Mitigation', 500, false) ?? '' }; });
+}
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const object = (value: unknown) => {
@@ -70,6 +106,10 @@ export function parseDecision(input: unknown, creating: boolean): DecisionInput 
     sourceType: body.sourceType === undefined || body.sourceType === null ? (body.sourceType as null | undefined) : pick(body.sourceType, sourceTypes, 'Source'),
     sourceId: id(body.sourceId, 'Source'),
     sourceLabel: text(body.sourceLabel, 'Source label', 200, false),
+    options: parseOptions(body.options),
+    risks: parseRisks(body.risks),
+    outcome: text(body.outcome, 'Outcome', 10_000, false),
+    outcomeStatus: body.outcomeStatus === null ? null : pick(body.outcomeStatus, outcomeStatuses, 'Outcome'),
   };
   if (creating && !out.title) throw new BadRequestException('Title is required.');
   if (out.status === 'SUPERSEDED') throw new BadRequestException('Use “Supersede” to replace a decision, so the replacement is recorded.');
@@ -86,7 +126,7 @@ export function parseLink(input: unknown): { targetType: TargetType; targetId: s
   return { targetType, targetId, relation, note: text(body.note, 'Note', 240, false) ?? null };
 }
 
-const show = (value: unknown) => (value instanceof Date ? value.toISOString().slice(0, 10) : value === null || value === undefined || value === '' ? '—' : String(value));
+const show = (value: unknown) => (value instanceof Date ? value.toISOString().slice(0, 10) : Array.isArray(value) ? (value.length ? value.map((item) => (item && typeof item === 'object' ? String((item as { title?: unknown; text?: unknown }).title ?? (item as { text?: unknown }).text ?? '') : String(item))).join('; ').slice(0, 300) : '—') : value === null || value === undefined || value === '' ? '—' : String(value));
 
 /** Field-by-field changes between the stored decision and an update, for the history and for impact review. */
 export function diffDecision(before: Record<string, unknown>, update: DecisionInput): Record<string, { from: string; to: string }> {
@@ -128,4 +168,19 @@ export function directReason(relation: Relation, changes: Record<string, { from:
 /** Why an object linked to a dependent decision may need review. Still deterministic, but one step removed, so it is labelled indirect. */
 export function indirectReason(viaTitle: string, changes: Record<string, { from: string; to: string }>): string {
   return `Indirect: it is linked to “${viaTitle}”, which depends on this decision; this decision’s ${describe(changes)}.`.slice(0, 400);
+}
+
+/**
+ * Possible conflicts between live decisions (approved or active): two that DECIDE the same object, or whose titles share most of their
+ * significant words (60% or more) — a hint to compare, never a verdict.
+ */
+export function decisionConflicts(decisions: { id: string; title: string; links: { targetType: string; targetId: string; relation: string }[] }[], similar: (a: string, b: string) => number) {
+  const out: { a: string; b: string; reason: string }[] = [];
+  for (let i = 0; i < decisions.length; i += 1) for (let j = i + 1; j < decisions.length; j += 1) {
+    const a = decisions[i]; const b = decisions[j];
+    const shared = a.links.filter((link) => link.relation === 'DECIDES' && b.links.some((other) => other.relation === 'DECIDES' && other.targetType === link.targetType && other.targetId === link.targetId));
+    if (shared.length) out.push({ a: a.id, b: b.id, reason: `Both decide the same ${shared[0].targetType.toLowerCase()}.` });
+    else if (similar(a.title, b.title) >= 0.6) out.push({ a: a.id, b: b.id, reason: 'Their titles are very similar; check they do not say different things.' });
+  }
+  return out.slice(0, 50);
 }

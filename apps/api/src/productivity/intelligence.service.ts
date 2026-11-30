@@ -94,7 +94,7 @@ export class IntelligenceService {
   }
 }
 
-type BriefingEvent = {
+export type BriefingEvent = {
   id: string;
   title: string;
   startsAt: Date;
@@ -106,7 +106,7 @@ type BriefingEvent = {
   task: { title: string } | null;
 };
 
-function expandRecurringEvent(event: BriefingEvent, start: Date, end: Date) {
+export function expandRecurringEvent(event: BriefingEvent, start: Date, end: Date) {
   const duration = event.endsAt ? event.endsAt.getTime() - event.startsAt.getTime() : null;
   if (!event.recurrence) return event.startsAt >= start && event.startsAt < end ? [event] : [];
   const until = event.recurrenceUntil ?? event.startsAt;

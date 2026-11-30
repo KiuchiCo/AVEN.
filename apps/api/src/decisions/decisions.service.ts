@@ -1,10 +1,12 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { hiddenLinksFor } from '../productivity/project-rules.js';
 import { diffDecision, directReason, fingerprint, indirectReason, isMaterial, parseDecision, parseLink, type TargetType } from './decision-rules.js';
+import { canMove, decisionConflicts, decisionStatuses, lifecycle } from './decision-rules.js';
+import { similarity } from '../graph/graph-rules.js';
 
 const include = {
   owner: { select: { id: true, displayName: true } },
@@ -28,7 +30,7 @@ export class DecisionsService {
     const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId);
     const query = input.q?.trim();
     if (query && query.length > 100) throw new BadRequestException('Search must be 100 characters or fewer.');
-    const statuses = ['PROPOSED', 'ACTIVE', 'SUPERSEDED', 'RETIRED'];
+    const statuses: readonly string[] = decisionStatuses;
     if (input.status && !statuses.includes(input.status)) throw new BadRequestException('Unknown status.');
     if (input.targetType && !['TASK', 'PROJECT', 'DOCUMENT', 'EVENT', 'DECISION'].includes(input.targetType)) throw new BadRequestException('Unknown target type.');
     // Asking which decisions touch a team-only project (or its task) you are outside would confirm it exists and what was decided about it.
@@ -68,7 +70,7 @@ export class DecisionsService {
     for (const link of links) await this.checkTarget(workspaceId, link.targetType, link.targetId, hidden);
     if (data.sourceType && data.sourceId && ['TASK', 'PROJECT', 'DOCUMENT', 'EVENT'].includes(data.sourceType)) await this.checkTarget(workspaceId, data.sourceType as TargetType, data.sourceId, hidden);
     const decision = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.decision.create({ data: { workspaceId, createdById: userId, title: data.title!, details: data.details ?? '', rationale: data.rationale ?? null, kind: data.kind ?? 'DECISION', status: data.status ?? 'ACTIVE', ownerId: data.ownerId ?? null, decidedBy: data.decidedBy ?? null, decidedOn: data.decidedOn ?? null, reviewOn: data.reviewOn ?? null, sourceType: data.sourceType ?? null, sourceId: data.sourceId ?? null, sourceLabel: data.sourceLabel ?? null } });
+      const created = await tx.decision.create({ data: { workspaceId, createdById: userId, title: data.title!, details: data.details ?? '', rationale: data.rationale ?? null, kind: data.kind ?? 'DECISION', status: data.status ?? 'ACTIVE', options: data.options ?? [], risks: data.risks ?? [], ownerId: data.ownerId ?? null, decidedBy: data.decidedBy ?? null, decidedOn: data.decidedOn ?? null, reviewOn: data.reviewOn ?? null, sourceType: data.sourceType ?? null, sourceId: data.sourceId ?? null, sourceLabel: data.sourceLabel ?? null } });
       if (links.length) await tx.decisionLink.createMany({ data: links.map((link) => ({ ...link, workspaceId, decisionId: created.id, createdById: userId })), skipDuplicates: true });
       await tx.decisionRevision.create({ data: { workspaceId, decisionId: created.id, actorId: userId, changes: { created: { from: '—', to: created.title } } } });
       await tx.workspaceActivity.create({ data: { workspaceId, actorId: userId, entityType: 'DECISION', entityId: created.id, message: `recorded ${created.kind === 'COMMITMENT' ? 'a commitment' : 'a decision'}: “${created.title.slice(0, 160)}”` } });
@@ -83,17 +85,44 @@ export class DecisionsService {
     const existing = await this.prisma.decision.findFirst({ where: { id: decisionId, workspaceId } });
     if (!existing) throw new NotFoundException('Decision not found in this workspace.');
     if (existing.status === 'SUPERSEDED') throw new ConflictException('This decision has been superseded. Change the decision that replaced it instead.');
-    const data = parseDecision(input, false);
-    await this.checkPeople(workspaceId, data.ownerId);
-    const changes = diffDecision(existing as unknown as Record<string, unknown>, data);
+    const parsed = parseDecision(input, false);
+    await this.checkPeople(workspaceId, parsed.ownerId);
+    const data: typeof parsed & { approvedById?: string; approvedAt?: Date; outcomeAt?: Date } = { ...parsed };
+    if (data.status && data.status !== existing.status) {
+      if (!canMove(existing.status, data.status)) throw new ConflictException(`A decision that is ${existing.status.toLowerCase().replace('_', ' ')} cannot become ${data.status.toLowerCase().replace('_', ' ')}.`);
+      if (data.status === 'APPROVED') {
+        const role = (await this.prisma.workspaceMember.findUniqueOrThrow({ where: { workspaceId_userId: { workspaceId, userId } }, select: { role: true } })).role;
+        if (!['OWNER', 'ADMINISTRATOR', 'MANAGER'].includes(role) && existing.ownerId !== userId) throw new ForbiddenException('Only the decision’s owner, or an owner, administrator or manager, can approve it.');
+        data.approvedById = userId; data.approvedAt = new Date();
+      }
+    }
+    if (data.outcome !== undefined || data.outcomeStatus !== undefined) data.outcomeAt = new Date();
+    const changes = diffDecision(existing as unknown as Record<string, unknown>, parsed);
     if (!Object.keys(changes).length) return this.get(identity, workspaceId, decisionId);
     await this.prisma.$transaction(async (tx) => {
-      await tx.decision.update({ where: { id: decisionId }, data });
+      await tx.decision.update({ where: { id: decisionId }, data: data as Prisma.DecisionUpdateInput });
       const revision = await tx.decisionRevision.create({ data: { workspaceId, decisionId, actorId: userId, changes } });
       await tx.workspaceActivity.create({ data: { workspaceId, actorId: userId, entityType: 'DECISION', entityId: decisionId, message: `changed “${existing.title.slice(0, 120)}” (${Object.keys(changes).join(', ')})` } });
       if (isMaterial(changes)) await this.raiseImpacts(tx, workspaceId, decisionId, revision.id, changes);
     });
     return this.get(identity, workspaceId, decisionId);
+  }
+
+  /** Possible conflicts between live decisions, and decisions whose review date has passed without a recorded outcome. Nothing is changed. */
+  async insights(identity: AuthenticatedIdentity, workspaceId: string) {
+    const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId);
+    const hidden = await hiddenLinksFor(this.prisma, workspaceId, userId);
+    const live = await this.prisma.decision.findMany({ where: { workspaceId, status: { in: ['APPROVED', 'ACTIVE'] } }, take: 300, select: { id: true, title: true, status: true, reviewOn: true, outcome: true, outcomeStatus: true, links: { select: { targetType: true, targetId: true, relation: true } } } });
+    const visibleLinks = live.map((decision) => ({ ...decision, links: decision.links.filter((link) => !hidden.has(link.targetId)) }));
+    const titles = new Map(live.map((decision) => [decision.id, decision.title]));
+    const today = new Date();
+    const outcomes = await this.prisma.decision.groupBy({ by: ['outcomeStatus'], where: { workspaceId, outcomeStatus: { not: null } }, _count: true });
+    return {
+      conflicts: decisionConflicts(visibleLinks, similarity).map((pair) => ({ ...pair, aTitle: titles.get(pair.a), bTitle: titles.get(pair.b) })),
+      reviewDue: live.filter((decision) => decision.reviewOn && decision.reviewOn <= today && !decision.outcome).map((decision) => ({ id: decision.id, title: decision.title, reviewOn: decision.reviewOn })),
+      outcomes: Object.fromEntries(outcomes.map((row) => [row.outcomeStatus, row._count])),
+      lifecycle,
+    };
   }
 
   /** Replaces a decision with a new one. The old one keeps its history and points to its replacement; linked work is offered for review. */

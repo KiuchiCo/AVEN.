@@ -8,6 +8,7 @@ import type { Key } from '../../i18n/en';
 import { useWorkspaceSession } from '../workspace-shell';
 import { TaskLabels } from '../task-labels';
 import { WorkflowsWorkspace } from './workflows-workspace';
+import { AutomationExtras } from './automation-extras';
 import { EmptyState, PageHeader, Panel, PillTabs, StatCard, StatRow } from '../ui';
 import { Icon } from '../home-icons';
 import { connectionError, apiFetch } from '../connection-error';
@@ -128,7 +129,7 @@ export function AutomationsWorkspace() {
     {/* Two kinds of automation, one at a time: multi-step workflows, and one-line rules for a task status change. */}
     <PillTabs label={t('nav.automations')} value={kind} onChange={setKind} items={[{ key: 'WORKFLOWS', label: t('au.tab.workflows'), icon: 'bolt' }, { key: 'RULES', label: t('au.tab.rules'), icon: 'sliders', count: data.rules.length }]} />
 
-    {kind === 'WORKFLOWS' ? <WorkflowsWorkspace /> : <>
+    {kind === 'WORKFLOWS' ? <><WorkflowsWorkspace /><AutomationExtras /></> : <>
     <StatRow columns={3} label={t('nav.automations')}>
       <StatCard icon="bolt" value={data.rules.length} label={t('au.rules')} />
       <StatCard icon="play" value={enabledCount} label={t('au.enabled')} />

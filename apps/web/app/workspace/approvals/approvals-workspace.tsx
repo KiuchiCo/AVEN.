@@ -44,7 +44,9 @@ export function ApprovalsWorkspace() {
   };
   const decide = (record: Record_, decision: 'confirm' | 'decline') => act(() => {
     const changed = edits[record.id];
-    return call(`/ai/conversations/${record.conversationId}/actions/${record.id}`, { method: 'POST', body: { decision, ...(decision === 'confirm' && changed && Object.keys(changed).length ? { input: changed } : {}) } });
+    const body = { decision, ...(decision === 'confirm' && changed && Object.keys(changed).length ? { input: changed } : {}) };
+    // Proposals from Pulse, the radar, scheduling, learning and other systems have no conversation: they are decided here directly.
+    return call(record.conversationId ? `/ai/conversations/${record.conversationId}/actions/${record.id}` : `/approvals/${record.id}/decide`, { method: 'POST', body });
   });
   const value = (record: Record_, key: string) => (key in (edits[record.id] ?? {}) ? edits[record.id][key] : record.after[key]);
   const setValue = (record: Record_, key: string, next: unknown) => setEdits((current) => ({ ...current, [record.id]: { ...current[record.id], [key]: next } }));
