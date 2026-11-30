@@ -16,6 +16,7 @@ const publicRoutes = new Map([
   ['GET /api/v1/plans', 'the public price list for the website; the same catalogue the app bills by, nothing private'],
   ['POST /api/v1/contact', 'the public website contact form: strictly rate limited, validated, keeps nothing and only writes to CONTACT_INBOX'],
   ['GET /api/v1/invitations/:token', 'shows the invited person which workspace invited them; the unguessable token is the credential'],
+  ['POST /api/v1/hooks/workflows/:token', 'starts a webhook-triggered workflow that its owner switched on; only a hash of the secret in the address is stored, the body is flat data only, and it is strictly rate limited'],
 ]);
 
 /** Bodies for the few routes that reject an empty body before anything else, so the access check is what gets tested. */
@@ -38,6 +39,17 @@ const guestAllowed = [
   'DELETE /api/v1/workspaces/:workspaceId/favourites',
   'POST /api/v1/workspaces/:workspaceId/activity/:activityId/dismiss',
   'DELETE /api/v1/workspaces/:workspaceId/ai/conversations/:conversationId',
+  // Intelligence systems: a guest's own Pulse feedback and settings, study answers on packs they can read, and read-only previews.
+  'POST /api/v1/workspaces/:workspaceId/pulse/feedback',
+  'PUT /api/v1/workspaces/:workspaceId/pulse/preferences',
+  'POST /api/v1/workspaces/:workspaceId/planner/compare',
+  'POST /api/v1/workspaces/:workspaceId/command/preview',
+  'POST /api/v1/workspaces/:workspaceId/command/:runId/cancel',
+  'POST /api/v1/workspaces/:workspaceId/workflows/test',
+  'POST /api/v1/workspaces/:workspaceId/workflows/:workflowId/test',
+  'POST /api/v1/workspaces/:workspaceId/scenarios/:scenarioId/simulate',
+  'POST /api/v1/workspaces/:workspaceId/learning/answers',
+  'POST /api/v1/workspaces/:workspaceId/learning/packs/:packId/exam',
 ];
 
 describe('every route requires sign-in unless listed as public', { skip }, () => {

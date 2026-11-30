@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import type { Key } from '../../i18n/en';
 import { EmptyState, PageHeader, Pill, PillTabs } from '../ui';
+import { DecisionInsights } from './decision-record';
 import { useWorkspaceApi } from '../use-api';
 import { DecisionForm, emptyDraft, payloadOf } from './decision-form';
 import { statuses, statusTone, type Decision, type DecisionStatus, type DecisionSummary } from './decision-types';
@@ -36,6 +37,7 @@ export function DecisionsWorkspace() {
       <PageHeader eyebrow={t('dc.eyebrow')} title={t('dc.title')} description={t('dc.lead')}>
         {readOnly ? null : <button type="button" className="rd-btn rd-btn--dark" onClick={() => setCreating(true)}>{t('dc.new')}</button>}
       </PageHeader>
+      <DecisionInsights />
       <div className="dc-toolbar">
         <PillTabs label={t('dc.f.status')} value={status} onChange={setStatus} items={[{ key: 'ALL', label: t('dc.all') }, ...statuses.map((key) => ({ key, label: t(`dc.st.${key}` as Key) }))]} />
         <input type="search" className="dc-search" value={query} placeholder={t('dc.search')} aria-label={t('dc.search')} onChange={(event) => setQuery(event.target.value)} />

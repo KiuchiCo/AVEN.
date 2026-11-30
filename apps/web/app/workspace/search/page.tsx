@@ -8,6 +8,7 @@ import type { Key } from '../../i18n/en';
 import { useWorkspaceSession } from '../workspace-shell';
 import { TaskLabels } from '../task-labels';
 import { connectionError, apiFetch } from '../connection-error';
+import { CommandBar } from '../intelligence/command-bar';
 
 type SearchResult = { id: string; type: string; title: string; detail: string; href: string; updatedAt: string; labels?: string[] };
 type SearchResponse = { query: string; results: SearchResult[] };
@@ -120,6 +121,7 @@ export default function WorkspaceSearchPage() {
 
         <label className="workspace-search-input"><span aria-hidden="true">⌕</span><span className="visually-hidden">{t('srch.label')}</span><input autoFocus type="search" value={query} onChange={(event) => { const next = event.target.value; setQuery(next); setResults([]); setSemantic({ results: [], pending: 0, failed: false }); setError(''); setLoading(next.trim().length >= 2); }} placeholder={t('srch.placeholder')} /></label>
       {error && <p className="productivity-error" role="alert">{error}</p>}
+      <CommandBar key={query.trim()} query={query} />
 
       <section className="workspace-search-results" aria-live="polite" aria-busy={query.trim().length >= 2 && loading}>
         <div className="workspace-search-filters" role="group" aria-label={t('srch.filterAria')}>{filters.map((item) => <button key={item} type="button" aria-pressed={filter === item} className={filter === item ? 'workspace-search-filter--active' : ''} onClick={() => setFilter(item)}>{t(filterKeys[item])}</button>)}</div>

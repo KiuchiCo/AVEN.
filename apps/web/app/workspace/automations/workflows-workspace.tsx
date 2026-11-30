@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useT } from '../../i18n';
 import type { Key } from '../../i18n/en';
 import { useWorkspaceSession } from '../workspace-shell';
-import { describeTriggerWith, emptyTrigger, fromApiStep, fromApiTrigger, newStep, outputStepIds, stepLabelKeys, toApiStep, toApiTrigger, type RunRecord, type StepDraft, type StepType, type TriggerDraft, type WorkflowDetail, type WorkflowSummary } from './workflow-types';
+import { taskTriggers, triggerFields, describeTriggerWith, emptyTrigger, fromApiStep, fromApiTrigger, newStep, outputStepIds, stepLabelKeys, toApiStep, toApiTrigger, type RunRecord, type StepDraft, type StepType, type TriggerDraft, type WorkflowDetail, type WorkflowSummary } from './workflow-types';
 import { connectionError, apiFetch } from '../connection-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
@@ -68,7 +68,7 @@ export function WorkflowsWorkspace() {
   }
 
   async function startRun(workflow: WorkflowSummary) {
-    if (workflow.trigger.type === 'schedule') { void act(async () => { await call(`/workflows/${workflow.id}/run`, { method: 'POST', body: {} }); return t('wf.queued'); }); return; }
+    if (!taskTriggers.includes(workflow.trigger.type as never)) { void act(async () => { await call(`/workflows/${workflow.id}/run`, { method: 'POST', body: {} }); return t('wf.queued'); }); return; }
     try { const tasks = await call<TaskOption[]>('/tasks'); setRunPicker({ id: workflow.id, tasks: tasks.slice(0, 100) }); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not load tasks.'); }
   }
@@ -113,7 +113,7 @@ function WorkflowEditor({ initial, projects, busy, onCancel, onSave }: { initial
   const [description, setDescription] = useState(initial?.description ?? '');
   const [trigger, setTrigger] = useState<TriggerDraft>(initial ? fromApiTrigger(initial.trigger) : emptyTrigger());
   const [steps, setSteps] = useState<StepDraft[]>(initial ? initial.steps.map(fromApiStep) : []);
-  const hasTask = trigger.type !== 'schedule';
+  const hasTask = taskTriggers.includes(trigger.type);
   const setT = (patch: Partial<TriggerDraft>) => setTrigger((current) => ({ ...current, ...patch }));
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -126,7 +126,11 @@ function WorkflowEditor({ initial, projects, busy, onCancel, onSave }: { initial
     <label>{t('wf.name')}<input value={name} maxLength={120} required onChange={(event) => setName(event.target.value)} placeholder={t('wf.namePh')} /></label>
     <label>{t('wf.description')} <span>{t('doc.optional')}</span><input value={description} maxLength={500} onChange={(event) => setDescription(event.target.value)} /></label>
     <fieldset className="workflow-editor__trigger"><legend>{t('wf.whenHappens')}</legend>
-      <label>{t('wf.trigger')}<select value={trigger.type} onChange={(event) => setT({ type: event.target.value as TriggerDraft['type'] })}><option value="task_status_changed">{t('wf.trig.statusChanged')}</option><option value="task_created">{t('wf.trig.created')}</option><option value="schedule">{t('wf.trig.schedule')}</option><option value="manual">{t('wf.trig.manual')}</option></select></label>
+      <label>{t('wf.trigger')}<select value={trigger.type} onChange={(event) => setT({ type: event.target.value as TriggerDraft['type'] })}><option value="task_status_changed">{t('wf.trig.statusChanged')}</option><option value="task_created">{t('wf.trig.created')}</option><option value="schedule">{t('wf.trig.schedule')}</option><option value="manual">{t('wf.trig.manual')}</option>{(['project_status_changed', 'project_created', 'event_created', 'record_created', 'approval_decided', 'webhook', 'pulse_insight', 'integration_failed'] as const).map((type) => <option key={type} value={type}>{t(`sy.wf.trig.${type}` as Key)}</option>)}</select></label>
+      {trigger.type === 'project_status_changed' && <label>{t('wf.becomes')}<select value={trigger.projectStatus ?? ''} onChange={(event) => setT({ projectStatus: event.target.value })}><option value="">{t('sy.any')}</option>{['PLANNING', 'IN_PROGRESS', 'ON_HOLD', 'COMPLETED', 'ARCHIVED'].map((value) => <option key={value} value={value}>{value.toLowerCase().replace('_', ' ')}</option>)}</select></label>}
+      {trigger.type === 'approval_decided' && <label>{t('sy.wf.outcome')}<select value={trigger.outcome ?? ''} onChange={(event) => setT({ outcome: event.target.value })}><option value="">{t('sy.any')}</option><option value="APPLIED">{t('sy.approved')}</option><option value="REJECTED">{t('sy.rejected')}</option><option value="FAILED">{t('sy.failed')}</option></select></label>}
+      {trigger.type === 'pulse_insight' && <label>{t('sy.wf.category')}<select value={trigger.category ?? ''} onChange={(event) => setT({ category: event.target.value })}><option value="">{t('sy.any')}</option>{['OVERDUE', 'DEADLINE', 'BLOCKED', 'RISK', 'DECISION', 'MEETING_PREP', 'FOLLOW_UP', 'WORKLOAD', 'KNOWLEDGE', 'AUTOMATION', 'APPROVAL'].map((value) => <option key={value} value={value}>{t(`sy.cat.${value}` as Key)}</option>)}</select></label>}
+      {trigger.type === 'webhook' && <p className="dc-muted">{t('sy.wf.webhookHelp')}</p>}
       {trigger.type === 'task_status_changed' && <><label>{t('wf.becomes')}<select value={trigger.toStatus} onChange={(event) => setT({ toStatus: event.target.value })}>{statuses.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select></label>
         <label>{t('wf.from')} <span>{t('doc.optional')}</span><select value={trigger.fromStatus} onChange={(event) => setT({ fromStatus: event.target.value })}><option value="">{t('au.anyStatus')}</option>{statuses.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select></label></>}
       {trigger.type === 'schedule' && <><label>{t('cal.repeats')}<select value={trigger.frequency} onChange={(event) => setT({ frequency: event.target.value })}><option value="DAILY">{t('wf.every.day')}</option><option value="WEEKLY">{t('wf.every.week')}</option><option value="MONTHLY">{t('wf.every.month')}</option></select></label>
@@ -137,14 +141,14 @@ function WorkflowEditor({ initial, projects, busy, onCancel, onSave }: { initial
         <p className="workflow-editor__hint">{t('wf.schedHint')}</p></>}
     </fieldset>
     <fieldset><legend>{t('wf.thenDo')}</legend>
-      <StepsEditor steps={steps} onChange={setSteps} hasTask={hasTask} projects={projects} allSteps={steps} depth={0} />
+      <StepsEditor steps={steps} onChange={setSteps} hasTask={hasTask} projects={projects} allSteps={steps} depth={0} fields={triggerFields[trigger.type] ?? []} />
       <p className="workflow-editor__hint">{t('wf.phA')} <code>{'{{task.title}}'}</code> <code>{'{{task.status}}'}</code> <code>{'{{task.priority}}'}</code> <code>{'{{task.dueDate}}'}</code> <code>{'{{now.date}}'}</code> {t('wf.phB')} <code>{'{{steps.ID.output}}'}</code>.</p>
     </fieldset>
     <div className="workflow-editor__actions"><button type="submit" disabled={busy || !name.trim() || steps.length === 0}>{busy ? t('set.saving') : t('wf.save')}</button><button type="button" onClick={onCancel}>{t('msg.cancel')}</button>{!initial && <small>{t('wf.startOff')}</small>}</div>
   </form>;
 }
 
-function StepsEditor({ steps, onChange, hasTask, projects, allSteps, depth }: { steps: StepDraft[]; onChange: (steps: StepDraft[]) => void; hasTask: boolean; projects: Project[]; allSteps: StepDraft[]; depth: number }) {
+function StepsEditor({ steps, onChange, hasTask, projects, allSteps, depth, fields = [] }: { steps: StepDraft[]; onChange: (steps: StepDraft[]) => void; hasTask: boolean; projects: Project[]; allSteps: StepDraft[]; depth: number; fields?: string[] }) {
   const t = useT();
   const update = (index: number, patch: Partial<StepDraft>) => onChange(steps.map((step, position) => position === index ? { ...step, ...patch } : step));
   const move = (index: number, by: -1 | 1) => { const next = steps.slice(); const target = index + by; if (target < 0 || target >= next.length) return; [next[index], next[target]] = [next[target], next[index]]; onChange(next); };
@@ -158,10 +162,10 @@ function StepsEditor({ steps, onChange, hasTask, projects, allSteps, depth }: { 
         <span><button type="button" onClick={() => move(index, -1)} disabled={index === 0} aria-label={t('wf.moveUp')}>↑</button><button type="button" onClick={() => move(index, 1)} disabled={index === steps.length - 1} aria-label={t('wf.moveDown')}>↓</button><button type="button" onClick={() => onChange(steps.filter((_, position) => position !== index))}>{t('wf.remove')}</button></span></div>
       {step.type === 'branch' && step.condition && <>
         <div className="workflow-step__row">
-          {field(t('wf.if'), <select value={step.condition.field} onChange={(event) => update(index, { condition: { ...step.condition!, field: event.target.value } })}>{hasTask && taskFields.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}{outputs.filter((id) => id !== step.id).map((id) => <option key={id} value={`steps.${id}.output`}>{t('wf.resultOf', { id })}</option>)}{!hasTask && outputs.length === 0 && <option value="trigger.type">{t('wf.triggerType')}</option>}</select>)}
+          {field(t('wf.if'), <select value={step.condition.field} onChange={(event) => update(index, { condition: { ...step.condition!, field: event.target.value } })}>{hasTask && taskFields.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}{outputs.filter((id) => id !== step.id).map((id) => <option key={id} value={`steps.${id}.output`}>{t('wf.resultOf', { id })}</option>)}{!hasTask && <option value="trigger.type">{t('wf.triggerType')}</option>}{!hasTask && fields.map((name) => <option key={name} value={`trigger.${name}`}>{t('sy.wf.triggerValue', { name })}</option>)}</select>)}
           {field('', <select value={step.condition.operator} onChange={(event) => update(index, { condition: { ...step.condition!, operator: event.target.value } })}>{operators.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select>)}
           {!['is_empty', 'is_not_empty'].includes(step.condition.operator) && field('', <input value={step.condition.value ?? ''} onChange={(event) => update(index, { condition: { ...step.condition!, value: event.target.value } })} placeholder={t('wf.valuePh')} />)}</div>
-        <div className="workflow-step__arms"><div><p>{t('wf.ifTrue')}</p><StepsEditor steps={step.then ?? []} onChange={(then) => update(index, { then })} hasTask={hasTask} projects={projects} allSteps={allSteps} depth={depth + 1} /></div><div><p>{t('wf.otherwise')}</p><StepsEditor steps={step.else ?? []} onChange={(otherwise) => update(index, { else: otherwise })} hasTask={hasTask} projects={projects} allSteps={allSteps} depth={depth + 1} /></div></div></>}
+        <div className="workflow-step__arms"><div><p>{t('wf.ifTrue')}</p><StepsEditor steps={step.then ?? []} onChange={(then) => update(index, { then })} hasTask={hasTask} projects={projects} allSteps={allSteps} depth={depth + 1} fields={fields} /></div><div><p>{t('wf.otherwise')}</p><StepsEditor steps={step.else ?? []} onChange={(otherwise) => update(index, { else: otherwise })} hasTask={hasTask} projects={projects} allSteps={allSteps} depth={depth + 1} fields={fields} /></div></div></>}
       {step.type === 'delay' && field(t('wf.wait'), <span className="workflow-step__row"><input type="number" min={1} value={step.minutes && step.minutes % 1440 === 0 ? step.minutes / 1440 : step.minutes && step.minutes % 60 === 0 ? step.minutes / 60 : step.minutes ?? 1} onChange={(event) => { const amount = Math.max(1, Number(event.target.value) || 1); const unit = (step.minutes ?? 60) % 1440 === 0 ? 1440 : (step.minutes ?? 60) % 60 === 0 ? 60 : 1; update(index, { minutes: amount * unit }); }} />
         <select value={(step.minutes ?? 60) % 1440 === 0 ? '1440' : (step.minutes ?? 60) % 60 === 0 ? '60' : '1'} onChange={(event) => { const current = step.minutes ?? 60; const unit = current % 1440 === 0 ? 1440 : current % 60 === 0 ? 60 : 1; update(index, { minutes: Math.max(1, Math.round(current / unit)) * Number(event.target.value) }); }}><option value="1">{t('wf.minutes')}</option><option value="60">{t('wf.hours')}</option><option value="1440">{t('wf.days')}</option></select></span>)}
       {step.type === 'create_task' && <>

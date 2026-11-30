@@ -1,0 +1,139 @@
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { LLM_PROVIDER, type OptionalProvider } from '../ai/tokens.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import { AiService } from '../ai/ai.service.js';
+import { clip } from '../ai/ai-rules.js';
+import { PrismaService } from '../database/prisma.service.js';
+import { reportJobFailure } from '../observability/error-reporter.js';
+import { AiBudgetService } from '../systems/ai-budget.service.js';
+import { SystemEventsService } from '../systems/system-events.service.js';
+import { extractPlan, plannerPrompt, specialistPrompt, synthesisPrompt, type PlanStep, type Role } from './agent-team-rules.js';
+
+class Stop extends Error { constructor(readonly status: string, message: string) { super(message); } }
+
+/**
+ * Runs agent-team requests in the background, one claimed run at a time per pass. Each role answers through the normal AVEN Intelligence
+ * pipeline (same tools, permissions, policy and approvals) as the person who asked. Before every step the runner checks cancellation,
+ * pause, the deadline, the step limit and the credit budget, so a run can never loop or spend without bound.
+ */
+@Injectable()
+export class TeamRunner implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger('AgentTeams');
+  private timer?: NodeJS.Timeout;
+  private ticking = false;
+
+  constructor(private readonly prisma: PrismaService, private readonly ai: AiService, private readonly budget: AiBudgetService, private readonly events: SystemEventsService, @Inject(LLM_PROVIDER) private readonly provider: OptionalProvider) {}
+
+  configured() { return this.provider !== null; }
+
+  onModuleInit() {
+    if (process.env.NODE_ENV === 'test' || process.env.WORKFLOWS_DISABLED === 'true') return;
+    this.timer = setInterval(() => { void this.tick().catch((error) => reportJobFailure('agent-teams', error)); }, 5000);
+    this.timer.unref();
+  }
+  onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
+  kick() { if (process.env.NODE_ENV !== 'test') void this.tick().catch(() => undefined); }
+
+  async tick() {
+    if (this.ticking) return;
+    this.ticking = true;
+    try {
+      await this.prisma.$executeRaw`UPDATE agent_runs SET status = 'QUEUED', "lockedAt" = NULL WHERE kind = 'TEAM' AND status IN ('PLANNING', 'WORKING') AND "lockedAt" < ${new Date(Date.now() - 10 * 60_000)}`;
+      for (let index = 0; index < 3; index += 1) {
+        const claimed = await this.prisma.$queryRaw<{ id: string }[]>`UPDATE agent_runs SET status = 'PLANNING', "lockedAt" = now(), "startedAt" = COALESCE("startedAt", now()) WHERE id = (SELECT id FROM agent_runs WHERE kind = 'TEAM' AND status = 'QUEUED' ORDER BY "createdAt" LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id`;
+        if (!claimed.length) break;
+        await this.execute(claimed[0].id);
+      }
+    } finally { this.ticking = false; }
+  }
+
+  /** Runs one claimed run to its end, a pause, or a stop. Exposed so tests can drive it without the timer. */
+  async execute(runId: string) {
+    const run = await this.prisma.agentRun.findUniqueOrThrow({ where: { id: runId } });
+    const team = await this.teamRoles(run);
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: run.userId }, select: { identityIssuer: true, identitySubject: true } });
+    const identity = { issuer: user.identityIssuer ?? '', subject: user.identitySubject ?? '' };
+    let state = run.plan as unknown as { roles: Role[]; steps: PlanStep[]; findings: { role: string; summary: string }[]; fallback?: boolean };
+    state = { roles: team, steps: state.steps ?? [], findings: state.findings ?? [], fallback: state.fallback };
+    const save = (data: Prisma.AgentRunUpdateInput) => this.prisma.agentRun.update({ where: { id: runId }, data });
+    const log = (data: { role: string; agentKey: string | null; kind: string; status: string; summary: string; output?: string; credits?: number; conversationId?: string }) => this.prisma.agentRunStep.count({ where: { runId } }).then((index) => this.prisma.agentRunStep.create({ data: { runId, index, ...data, summary: data.summary.slice(0, 2000), finishedAt: new Date() } }));
+
+    /** Checks every limit before a model call; throws Stop to end the run cleanly. */
+    const guard = async () => {
+      const fresh = await this.prisma.agentRun.findUniqueOrThrow({ where: { id: runId }, select: { cancelRequested: true, pausedAt: true, stepsUsed: true, creditsUsed: true, maxSteps: true, creditBudget: true, deadlineAt: true } });
+      if (fresh.cancelRequested) throw new Stop('CANCELLED', 'Cancelled by a person.');
+      if (fresh.pausedAt) throw new Stop('PAUSED', 'Paused by a person.');
+      if (fresh.deadlineAt && fresh.deadlineAt < new Date()) throw new Stop('FAILED', 'The run reached its time limit.');
+      if (fresh.stepsUsed >= fresh.maxSteps) throw new Stop('FAILED', `The run reached its limit of ${fresh.maxSteps} steps.`);
+      if (fresh.creditsUsed >= fresh.creditBudget) throw new Stop('FAILED', `The run reached its credit budget of ${fresh.creditBudget}.`);
+      await this.budget.assertCanSpend(run.workspaceId, run.userId, fresh.creditsUsed).catch((error: Error) => { throw new Stop('FAILED', error.message); });
+    };
+    /** One role answers one prompt in its own conversation; retried on failure up to maxRetries. Returns text, credits and proposal count. */
+    const ask = async (role: Role, prompt: string) => {
+      let attempt = 0;
+      for (;;) {
+        await guard();
+        try {
+          const conversation = await this.ai.create(identity, run.workspaceId, { agentKey: role.agentKey });
+          await save({ conversationIds: { push: conversation.id } });
+          const go = await this.ai.prepare(identity, run.workspaceId, conversation.id, { text: prompt.slice(0, 7900) }, { purpose: 'agent-team', runId });
+          let text = ''; let proposals = 0;
+          const timeout = new AbortController();
+          const timer = setTimeout(() => timeout.abort(), Math.max(10, run.timeoutSeconds) * 1000);
+          try { await go((event) => { if (event.type === 'delta') text += event.text; if (event.type === 'action') proposals += 1; }, timeout.signal); } finally { clearTimeout(timer); }
+          const used = await this.prisma.aiUsage.aggregate({ where: { conversationId: conversation.id }, _sum: { credits: true } });
+          const credits = used._sum.credits ?? 0;
+          await save({ creditsUsed: { increment: credits }, stepsUsed: { increment: 1 } });
+          return { text: text.trim(), credits, proposals, conversationId: conversation.id };
+        } catch (error) {
+          if (error instanceof Stop || attempt >= run.maxRetries) throw error;
+          attempt += 1; await save({ retries: { increment: 1 } });
+          await log({ role: role.label, agentKey: role.agentKey, kind: 'NOTE', status: 'RETRYING', summary: `Attempt ${attempt} failed (${error instanceof Error ? error.message.slice(0, 200) : 'error'}); trying again.` });
+        }
+      }
+    };
+
+    try {
+      const planner = state.roles.find((role) => role.kind === 'PLANNER')!;
+      const specialists = state.roles.filter((role) => role.kind === 'SPECIALIST');
+      const synthesiser = state.roles.find((role) => role.kind === 'SYNTHESISER')!;
+      if (!state.steps.length) {
+        await save({ status: 'PLANNING' });
+        const answer = await ask(planner, plannerPrompt(run.request, specialists, Math.max(1, run.maxSteps - 2)));
+        const plan = extractPlan(answer.text, specialists, run.request, Math.max(1, run.maxSteps - 2));
+        state = { ...state, steps: plan.steps, fallback: plan.fallback };
+        await save({ plan: state as unknown as Prisma.InputJsonValue });
+        await log({ role: planner.label, agentKey: planner.agentKey, kind: 'PLAN', status: 'DONE', summary: plan.fallback ? 'The plan could not be read, so each specialist works on the whole request.' : `Planned ${plan.steps.length} step${plan.steps.length === 1 ? '' : 's'}.`, output: clip(answer.text, 4000), credits: answer.credits, conversationId: answer.conversationId });
+      }
+      await save({ status: 'WORKING' });
+      let proposals = 0;
+      for (const step of state.steps) {
+        if (step.status !== 'PENDING') continue;
+        const role = specialists.find((item) => item.key === step.role) ?? specialists[0];
+        const answer = await ask(role, specialistPrompt(run.request, step.instruction, state.findings));
+        proposals += answer.proposals;
+        step.status = 'DONE';
+        state.findings.push({ role: role.label, summary: clip(answer.text, 1500) });
+        await save({ plan: state as unknown as Prisma.InputJsonValue });
+        await log({ role: role.label, agentKey: role.agentKey, kind: 'WORK', status: 'DONE', summary: `${step.instruction.slice(0, 300)}${answer.proposals ? ` — proposed ${answer.proposals} change${answer.proposals === 1 ? '' : 's'} for approval` : ''}`, output: clip(answer.text, 6000), credits: answer.credits, conversationId: answer.conversationId });
+      }
+      const final = await ask(synthesiser, synthesisPrompt(run.request, state.findings));
+      await log({ role: synthesiser.label, agentKey: synthesiser.agentKey, kind: 'SYNTHESIS', status: 'DONE', summary: 'Wrote the answer.', output: clip(final.text, 6000), credits: final.credits, conversationId: final.conversationId });
+      const waiting = proposals + final.proposals > 0;
+      await save({ status: waiting ? 'WAITING_APPROVAL' : 'COMPLETED', result: final.text.slice(0, 20_000), finishedAt: waiting ? null : new Date(), lockedAt: null });
+      await this.events.emit({ workspaceId: run.workspaceId, type: 'agent_run.finished', entityType: 'AGENT_RUN', entityId: runId, actorId: run.userId, data: { status: waiting ? 'WAITING_APPROVAL' : 'COMPLETED' } });
+    } catch (error) {
+      const stop = error instanceof Stop ? error : new Stop('FAILED', error instanceof Error ? error.message.slice(0, 400) : 'The run failed.');
+      await save({ status: stop.status, ...(stop.status === 'PAUSED' ? {} : { error: stop.message, finishedAt: new Date() }), lockedAt: null, plan: state as unknown as Prisma.InputJsonValue });
+      await log({ role: 'Runner', agentKey: null, kind: 'NOTE', status: stop.status, summary: stop.message });
+      if (stop.status === 'FAILED') this.logger.warn(`Agent run ${runId} stopped: ${stop.message}`);
+    }
+  }
+
+  private async teamRoles(run: { teamId: string | null; agentKey: string | null; plan: unknown }): Promise<Role[]> {
+    const stored = (run.plan as { roles?: Role[] }).roles;
+    if (stored?.length) return stored;
+    if (run.teamId) { const team = await this.prisma.agentTeam.findUnique({ where: { id: run.teamId } }); if (team) return team.roles as unknown as Role[]; }
+    throw new Error('The team for this run no longer exists.');
+  }
+}

@@ -1,3 +1,5 @@
+import { Optional } from '@nestjs/common';
+import { SystemEventsService } from '../systems/system-events.service.js';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { EntitlementsService } from '../billing/entitlements.service.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -10,7 +12,7 @@ import { DEFAULT_STATUSES, parseStatusOptions, planStatusChange } from './databa
 
 @Injectable()
 export class DatabasesService {
-  constructor(private readonly prisma: PrismaService, private readonly entitlements: EntitlementsService) {}
+  constructor(private readonly prisma: PrismaService, private readonly entitlements: EntitlementsService, @Optional() private readonly systemEvents?: SystemEventsService) {}
 
   /** Most records per database that the plain list sends. Past it `hasMore` is true and `recordTotal` says how many there are; the records endpoint pages through all of them. */
   static readonly listRecordCap = 2000;
@@ -127,7 +129,7 @@ export class DatabasesService {
   }
 
   async createRecord(identity: AuthenticatedIdentity, workspaceId: string, databaseId: string, input: unknown) {
-    await this.requireMembership(identity, workspaceId, true);
+    const actorId = await this.requireMembership(identity, workspaceId, true);
     const database = await this.prisma.workspaceDatabase.findFirst({ where: { id: databaseId, workspaceId }, select: { id: true, properties: true } });
     if (!database) throw new NotFoundException('Database not found in this workspace.');
     const values = recordValues(database.properties, objectInput(input).values);
@@ -139,6 +141,7 @@ export class DatabasesService {
         where: { id: created.id }, include: { outgoingLinks: { select: { propertyId: true, targetRecordId: true } } },
       });
     });
+    await this.systemEvents?.emit({ workspaceId, type: 'record.created', entityType: 'RECORD', entityId: record.id, actorId: typeof actorId === 'string' ? actorId : null, data: { databaseId } });
     return this.withRelationValues(record, database.properties, await this.loadRollupSource(workspaceId, [{ properties: database.properties, records: [record] }]));
   }
 

@@ -1,3 +1,5 @@
+import { Optional } from '@nestjs/common';
+import { SystemEventsService } from '../systems/system-events.service.js';
 import { reportIntegrationFailure } from '../observability/error-reporter.js';
 import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
@@ -33,7 +35,7 @@ export class CalendarSyncService {
   private readonly logger = new Logger('CalendarSync');
   private readonly byKey: Map<string, CalendarProvider>;
 
-  constructor(private readonly prisma: PrismaService, @Inject(CALENDAR_PROVIDERS) providers: CalendarProvider[]) { this.byKey = new Map(providers.map((provider) => [provider.key, provider])); }
+  constructor(private readonly prisma: PrismaService, @Inject(CALENDAR_PROVIDERS) providers: CalendarProvider[], @Optional() private readonly events?: SystemEventsService) { this.byKey = new Map(providers.map((provider) => [provider.key, provider])); }
 
   private key(): Buffer {
     const { calendar } = readApiEnvironment();
@@ -306,6 +308,8 @@ export class CalendarSyncService {
       const clean = summary.problems.length === 0;
       const tokens = provider.changes ? (clean ? { syncToken: nextToken, ...(incremental ? {} : { fullSyncedAt: new Date() }) } : incremental ? {} : { syncToken: null }) : {};
       await this.prisma.calendarConnection.update({ where: { id: connectionId }, data: { lastSyncedAt: new Date(), status: 'ACTIVE', lastError: summary.problems[0] ?? null, ...tokens, ...(clean ? { failureCount: 0, nextAttemptAt: null } : {}) } });
+      // The Integration Hub's log: counts and the first problem only, never event content or tokens.
+      await this.prisma.integrationLog.create({ data: { workspaceId: connection.workspaceId, provider: connection.provider, connectionId, kind: 'SYNC', status: clean ? 'OK' : 'PARTIAL', message: (clean ? `Synced: ${summary.imported} added, ${summary.updated} updated, ${summary.removed} removed, ${summary.sent} sent, ${summary.conflicts} conflicts` : `Synced with problems: ${summary.problems[0]}`).slice(0, 300), details: { imported: summary.imported, updated: summary.updated, removed: summary.removed, sent: summary.sent, conflicts: summary.conflicts, problems: summary.problems.length } } }).catch(() => undefined);
       return summary;
     } catch (error) { return await this.fail(connectionId, error, summary); }
     finally { await this.prisma.calendarConnection.updateMany({ where: { id: connectionId }, data: { syncingSince: null } }).catch(() => undefined); }
@@ -327,6 +331,11 @@ export class CalendarSyncService {
       ...(needsAttention || giveUp ? { status: 'NEEDS_ATTENTION' } : {}),
     } });
     summary.problems.push(message);
+    const connection = await this.prisma.calendarConnection.findUnique({ where: { id: connectionId }, select: { workspaceId: true, provider: true, connectedById: true } });
+    if (connection) {
+      await this.prisma.integrationLog.create({ data: { workspaceId: connection.workspaceId, provider: connection.provider, connectionId, kind: needsAttention ? 'AUTH' : 'SYNC', status: 'FAILED', message: message.slice(0, 300), details: { failures, paused: needsAttention || giveUp } } }).catch(() => undefined);
+      await this.events?.emit({ workspaceId: connection.workspaceId, type: 'integration.failed', entityType: 'INTEGRATION', entityId: connectionId, actorId: connection.connectedById, data: { provider: connection.provider, failures, needsAttention: needsAttention || giveUp } });
+    }
     return summary;
   }
 

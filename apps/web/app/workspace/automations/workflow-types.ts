@@ -12,7 +12,12 @@ export type StepDraft = {
   message?: string; recipients?: string; url?: string; prompt?: string;
 };
 
-export type TriggerDraft = { type: 'task_status_changed' | 'task_created' | 'manual' | 'schedule'; toStatus: string; fromStatus: string; frequency: string; time: string; timeZone: string; weekday: string; dayOfMonth: string };
+export type TriggerType = 'task_status_changed' | 'task_created' | 'manual' | 'schedule' | 'project_status_changed' | 'project_created' | 'event_created' | 'record_created' | 'approval_decided' | 'webhook' | 'pulse_insight' | 'integration_failed';
+export type TriggerDraft = { type: TriggerType; toStatus: string; fromStatus: string; frequency: string; time: string; timeZone: string; weekday: string; dayOfMonth: string; projectStatus?: string; databaseId?: string; outcome?: string; category?: string };
+/** Triggers that start a run about one task (only these let steps read or change "the task"). */
+export const taskTriggers: TriggerType[] = ['task_status_changed', 'task_created', 'manual'];
+/** The values each event trigger offers to conditions and {{templates}} as trigger.<name>. */
+export const triggerFields: Partial<Record<TriggerType, string[]>> = { project_status_changed: ['name', 'fromStatus', 'toStatus'], project_created: ['entityId'], event_created: ['title', 'type'], record_created: ['databaseId'], approval_decided: ['status', 'source', 'tool'], webhook: ['title'], pulse_insight: ['category', 'priority'], integration_failed: ['provider', 'failures'] };
 
 export type WorkflowSummary = { id: string; name: string; description: string; enabled: boolean; trigger: Record<string, unknown>; nextRunAt: string | null; canManage: boolean; createdBy: { displayName: string }; lastRun: { status: string; createdAt: string; error: string | null } | null };
 export type WorkflowDetail = { id: string; name: string; description: string; enabled: boolean; trigger: Record<string, unknown>; steps: Record<string, unknown>[] };
@@ -63,10 +68,16 @@ export function fromApiStep(raw: Record<string, unknown>): StepDraft {
 export function toApiTrigger(trigger: TriggerDraft): Record<string, unknown> {
   if (trigger.type === 'task_status_changed') return { type: trigger.type, toStatus: trigger.toStatus, ...(trigger.fromStatus ? { fromStatus: trigger.fromStatus } : {}) };
   if (trigger.type === 'schedule') return { type: 'schedule', frequency: trigger.frequency, time: trigger.time, timeZone: trigger.timeZone, ...(trigger.frequency === 'WEEKLY' ? { weekday: Number(trigger.weekday) } : {}), ...(trigger.frequency === 'MONTHLY' ? { dayOfMonth: Number(trigger.dayOfMonth) } : {}) };
+  if (trigger.type === 'project_status_changed') return { type: trigger.type, ...(trigger.projectStatus ? { toStatus: trigger.projectStatus } : {}) };
+  if (trigger.type === 'record_created') return { type: trigger.type, ...(trigger.databaseId ? { databaseId: trigger.databaseId } : {}) };
+  if (trigger.type === 'approval_decided') return { type: trigger.type, ...(trigger.outcome ? { outcome: trigger.outcome } : {}) };
+  if (trigger.type === 'pulse_insight') return { type: trigger.type, ...(trigger.category ? { category: trigger.category } : {}) };
   return { type: trigger.type };
 }
 
 export function fromApiTrigger(raw: Record<string, unknown>): TriggerDraft {
+  if (raw.type === 'project_status_changed') return { ...emptyTrigger(), type: 'project_status_changed', projectStatus: raw.toStatus ? String(raw.toStatus) : '' };
+  if (raw.type === 'record_created' || raw.type === 'approval_decided' || raw.type === 'pulse_insight') return { ...emptyTrigger(), type: raw.type, databaseId: raw.databaseId ? String(raw.databaseId) : undefined, outcome: raw.outcome ? String(raw.outcome) : undefined, category: raw.category ? String(raw.category) : undefined };
   return { ...emptyTrigger(), type: raw.type as TriggerDraft['type'], toStatus: String(raw.toStatus ?? 'COMPLETED'), fromStatus: String(raw.fromStatus ?? ''), frequency: String(raw.frequency ?? 'DAILY'), time: String(raw.time ?? '09:00'), timeZone: String(raw.timeZone ?? emptyTrigger().timeZone), weekday: String(raw.weekday ?? '1'), dayOfMonth: String(raw.dayOfMonth ?? '1') };
 }
 
@@ -104,6 +115,8 @@ export function describeTriggerWith(t: (key: Key, values?: Record<string, string
       const when = trigger.frequency === 'DAILY' ? t('wf.d.everyDay') : trigger.frequency === 'WEEKLY' ? t('wf.d.everyWeekday', { day: t(`wd.${Number(trigger.weekday)}` as Key).toLocaleLowerCase() }) : t('wf.d.monthly', { n: String(trigger.dayOfMonth) });
       return t('wf.d.schedule', { when, time: String(trigger.time), zone: String(trigger.timeZone) });
     }
+    case 'project_status_changed': return trigger.toStatus ? t('sy.wf.d.projectTo', { status: String(trigger.toStatus).toLowerCase().replace('_', ' ') }) : t('sy.wf.d.project');
+    case 'project_created': case 'event_created': case 'record_created': case 'approval_decided': case 'webhook': case 'pulse_insight': case 'integration_failed': return t(`sy.wf.trig.${trigger.type}` as Key) + (trigger.outcome ? ` (${String(trigger.outcome).toLowerCase()})` : trigger.category ? ` (${String(trigger.category).toLowerCase()})` : '');
     default: return t('wf.d.unknown');
   }
 }

@@ -68,7 +68,8 @@ export class WorkflowsService {
   async update(identity: AuthenticatedIdentity, workspaceId: string, workflowId: string, body: unknown) {
     const { workflow, userId } = await this.manageable(identity, workspaceId, workflowId);
     if (!body || typeof body !== 'object' || Array.isArray(body) || !Object.keys(body).length) throw new BadRequestException('Provide something to change.');
-    const merged = { name: workflow.name, description: workflow.description, trigger: workflow.trigger, steps: workflow.steps, enabled: workflow.enabled, ...(body as Record<string, unknown>) };
+    const { versionNote: _note, ...changes } = body as Record<string, unknown>;
+    const merged = { name: workflow.name, description: workflow.description, trigger: workflow.trigger, steps: workflow.steps, enabled: workflow.enabled, ...changes };
     const input = parseWorkflow(merged, this.options());
     await this.assertSteps(workspaceId, input.steps);
     if (input.name.toLocaleLowerCase() !== workflow.name.toLocaleLowerCase()) await this.assertNameFree(workspaceId, input.name, workflow.id);
@@ -76,7 +77,9 @@ export class WorkflowsService {
     const triggerChanged = JSON.stringify(input.trigger) !== JSON.stringify(workflow.trigger);
     try {
       return await this.prisma.$transaction(async (transaction) => {
-        const updated = await transaction.workflow.update({ where: { id: workflow.id }, data: { name: input.name, description: input.description, enabled, trigger: input.trigger as unknown as Prisma.InputJsonValue, steps: input.steps as unknown as Prisma.InputJsonValue, ...(triggerChanged || enabled !== workflow.enabled ? { nextRunAt: this.scheduleFor(input.trigger, enabled) } : {}) }, select: { id: true, name: true, enabled: true } });
+        // The state before this change is kept as a version, so it can be compared and restored.
+        await transaction.workflowVersion.create({ data: { workflowId: workflow.id, version: workflow.version, name: workflow.name, trigger: workflow.trigger as Prisma.InputJsonValue, steps: workflow.steps as Prisma.InputJsonValue, createdById: userId, note: (body as { versionNote?: string }).versionNote?.slice(0, 200) ?? null } });
+        const updated = await transaction.workflow.update({ where: { id: workflow.id }, data: { version: { increment: 1 }, name: input.name, description: input.description, enabled, trigger: input.trigger as unknown as Prisma.InputJsonValue, steps: input.steps as unknown as Prisma.InputJsonValue, ...(triggerChanged || enabled !== workflow.enabled ? { nextRunAt: this.scheduleFor(input.trigger, enabled) } : {}) }, select: { id: true, name: true, enabled: true } });
         const message = enabled !== workflow.enabled && Object.keys(body as object).length === 1 ? `${enabled ? 'turned on' : 'turned off'} workflow “${updated.name}”` : `updated workflow “${updated.name}”`;
         await transaction.workspaceActivity.create({ data: { workspaceId, actorId: userId, entityType: 'AUTOMATION', entityId: workflow.id, message } });
         return updated;

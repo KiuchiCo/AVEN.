@@ -27,9 +27,23 @@ import { ObservabilityController } from './observability/observability.controlle
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { HealthController } from './health.controller.js';
 import { ProductivityModule } from './productivity/productivity.module.js';
+import { SystemsModule } from './systems/systems.module.js';
+import { GraphModule } from './graph/graph.module.js';
+import { MemoryModule } from './memory/memory.module.js';
+import { PulseModule } from './pulse/pulse.module.js';
+import { SchedulingModule } from './scheduling/scheduling.module.js';
+import { FocusModule } from './focus/focus.module.js';
+import { MissionModule } from './mission/mission.module.js';
+import { CommandModule } from './command/command.module.js';
+import { ScenarioModule } from './scenario/scenario.module.js';
+import { DocumentsIntelModule } from './documents-intel/documents-intel.module.js';
+import { LearningModule } from './learning/learning.module.js';
+import { DashboardsModule } from './dashboards/dashboards.module.js';
+import { GovernanceModule } from './governance/governance.module.js';
+import { MarketplaceModule } from './marketplace/marketplace.module.js';
 
 @Module({
-  imports: [RealtimeModule, PrismaModule, AuthModule, ProductivityModule, FilesModule, AiModule, SemanticModule, WorkflowsModule, EmailModule, BillingModule, ContactModule, DecisionsModule, MeetingsModule, RadarModule, CaptureModule, PortalModule, WhiteboardsModule, MessagingModule, AnalyticsModule, AuditModule, CalendarSyncModule, SharingModule, ExportModule, FavouritesModule, SyncedBlocksModule, PushModule],
+  imports: [RealtimeModule, PrismaModule, SystemsModule, GraphModule, MemoryModule, PulseModule, SchedulingModule, FocusModule, MissionModule, CommandModule, ScenarioModule, DocumentsIntelModule, LearningModule, DashboardsModule, GovernanceModule, MarketplaceModule, AuthModule, ProductivityModule, FilesModule, AiModule, SemanticModule, WorkflowsModule, EmailModule, BillingModule, ContactModule, DecisionsModule, MeetingsModule, RadarModule, CaptureModule, PortalModule, WhiteboardsModule, MessagingModule, AnalyticsModule, AuditModule, CalendarSyncModule, SharingModule, ExportModule, FavouritesModule, SyncedBlocksModule, PushModule],
   controllers: [HealthController, ObservabilityController],
 })
 export class AppModule {}

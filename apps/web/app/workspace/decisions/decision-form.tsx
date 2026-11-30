@@ -38,7 +38,7 @@ export function DecisionForm({ title, initial, mode, onClose, onSubmit, children
         {children}
         <div className="dc-form-row">
           {mode !== 'supersede' ? <label>{t('dc.f.kind')}<select value={draft.kind} onChange={(event) => set('kind', event.target.value as DecisionKind)}><option value="DECISION">{t('dc.kind.DECISION')}</option><option value="COMMITMENT">{t('dc.kind.COMMITMENT')}</option></select></label> : null}
-          {mode === 'create' ? <label>{t('dc.f.status')}<select value={draft.status} onChange={(event) => set('status', event.target.value as DecisionStatus)}><option value="ACTIVE">{t('dc.st.ACTIVE')}</option><option value="PROPOSED">{t('dc.st.PROPOSED')}</option></select></label> : null}
+          {mode === 'create' ? <label>{t('dc.f.status')}<select value={draft.status} onChange={(event) => set('status', event.target.value as DecisionStatus)}><option value="ACTIVE">{t('dc.st.ACTIVE')}</option><option value="DRAFT">{t('dc.st.DRAFT')}</option><option value="UNDER_REVIEW">{t('dc.st.UNDER_REVIEW')}</option></select></label> : null}
         </div>
         <label>{t('dc.f.title')}<input required maxLength={200} value={draft.title} onChange={(event) => set('title', event.target.value)} /></label>
         <label>{t('dc.f.details')}<textarea rows={4} maxLength={20000} value={draft.details} onChange={(event) => set('details', event.target.value)} /></label>

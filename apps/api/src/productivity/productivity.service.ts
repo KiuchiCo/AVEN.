@@ -1,3 +1,4 @@
+import { SystemEventsService } from '../systems/system-events.service.js';
 import { CalendarSyncService } from '../calendar-sync/calendar-sync.service.js';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DocumentEvents } from './document-events.js';
@@ -46,7 +47,7 @@ function previewContent(content: string): string {
 
 @Injectable()
 export class ProductivityService {
-  constructor(private readonly prisma: PrismaService, private readonly automations: AutomationsService, private readonly triggers: WorkflowTriggersService, private readonly entitlements: EntitlementsService, private readonly permissions: PermissionsService, private readonly documentEvents: DocumentEvents, private readonly textSessions: TextSessions, @Optional() private readonly calendarSync?: CalendarSyncService) {}
+  constructor(private readonly prisma: PrismaService, private readonly automations: AutomationsService, private readonly triggers: WorkflowTriggersService, private readonly entitlements: EntitlementsService, private readonly permissions: PermissionsService, private readonly documentEvents: DocumentEvents, private readonly textSessions: TextSessions, @Optional() private readonly calendarSync?: CalendarSyncService, @Optional() private readonly systemEvents?: SystemEventsService) {}
 
   async listProjects(identity: AuthenticatedIdentity, workspaceId: string) {
     const actor = await this.projectActor(identity, workspaceId);
@@ -366,7 +367,7 @@ export class ProductivityService {
     const actor = await this.projectActor(identity, workspaceId, true);
     const actorId = actor.userId;
     const body = objectInput(input);
-    const existing = await this.prisma.project.findFirst({ where: { id: projectId, workspaceId, ...visibleProjectWhere(actor) }, select: { ownerId: true, createdById: true, startAt: true, dueAt: true } });
+    const existing = await this.prisma.project.findFirst({ where: { id: projectId, workspaceId, ...visibleProjectWhere(actor) }, select: { ownerId: true, createdById: true, startAt: true, dueAt: true, status: true } });
     if (!existing) throw new NotFoundException('Project not found in this workspace.');
     const data: { name?: string; description?: string | null; status?: ProjectStatus; dueAt?: Date | null; startAt?: Date | null; visibility?: (typeof projectVisibilities)[number]; ownerId?: string; budgetTotalCents?: number | null; budgetSpentCents?: number } = {};
     if ('name' in body) data.name = textField(body.name, 'Project name', 160);
@@ -391,6 +392,7 @@ export class ProductivityService {
     if (result.count !== 1) throw new NotFoundException('Project not found in this workspace.');
     const project = await this.prisma.project.findFirstOrThrow({ where: { id: projectId, workspaceId } });
     await this.recordActivity(workspaceId, actorId, 'PROJECT', project.id, `updated project “${project.name}”`);
+    if (data.status && data.status !== existing.status) await this.systemEvents?.emit({ workspaceId, type: 'project.status_changed', entityType: 'PROJECT', entityId: project.id, actorId, data: { fromStatus: existing.status, toStatus: data.status, name: project.name.slice(0, 160) } });
     return project;
   }
 
@@ -1349,6 +1351,7 @@ export class ProductivityService {
     });
     await this.recordActivity(workspaceId, actorId, 'CALENDAR', event.id, `${recurrence ? 'scheduled a recurring series' : 'scheduled'} “${event.title}”`);
     this.calendarSync?.requestPush(workspaceId);
+    await this.systemEvents?.emit({ workspaceId, type: 'event.created', entityType: 'EVENT', entityId: event.id, actorId, data: { title: event.title.slice(0, 160), type: event.type, private: Boolean(event.privateToId) } });
     return event;
   }
 

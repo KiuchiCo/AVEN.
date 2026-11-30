@@ -15,6 +15,7 @@ export class DecisionsController {
 
   @Get() list(@CurrentIdentity() who: Who, @workspace() ws: string, @Query('q') q?: string, @Query('status') status?: string, @Query('targetType') targetType?: string, @Query('targetId') targetId?: string) { return this.decisions.list(who, ws, { q, status, targetType, targetId }); }
   @Post() create(@CurrentIdentity() who: Who, @workspace() ws: string, @Body() body: unknown) { return this.decisions.create(who, ws, body); }
+  @Get('insights') insights(@CurrentIdentity() who: Who, @workspace() ws: string) { return this.decisions.insights(who, ws); }
   @Get(':decisionId') get(@CurrentIdentity() who: Who, @workspace() ws: string, @decision() id: string) { return this.decisions.get(who, ws, id); }
   @Patch(':decisionId') update(@CurrentIdentity() who: Who, @workspace() ws: string, @decision() id: string, @Body() body: unknown) { return this.decisions.update(who, ws, id, body); }
   @Post(':decisionId/supersede') supersede(@CurrentIdentity() who: Who, @workspace() ws: string, @decision() id: string, @Body() body: unknown) { return this.decisions.supersede(who, ws, id, body); }

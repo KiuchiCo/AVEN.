@@ -1,5 +1,5 @@
 /** Which fields an AI task update may change, and how to compare and restore them safely. */
-export const taskFields = ['title', 'description', 'status', 'priority', 'dueAt', 'startAt', 'assigneeId', 'labels'] as const;
+export const taskFields = ['title', 'description', 'status', 'priority', 'dueAt', 'startAt', 'assigneeId', 'labels', 'milestoneId'] as const;
 export const reversibleTools = new Set(['create_task', 'create_event', 'create_document', 'update_task']);
 export const undoWindowMs = 7 * 86_400_000;
 

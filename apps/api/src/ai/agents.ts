@@ -3,7 +3,7 @@ import { isWriteTool, toolNames } from './ai-rules.js';
 
 export type AgentDefinition = { key: string; name: string; description: string; instructions: string; tools: string[]; system: boolean };
 
-const reads = ['search_workspace', 'list_tasks', 'list_projects', 'get_document', 'get_briefing'];
+const reads = ['search_workspace', 'list_tasks', 'list_projects', 'get_document', 'get_briefing', 'get_context', 'recall_memory'];
 
 export const generalAgent: AgentDefinition = {
   key: 'general', name: 'AVEN Assistant', system: true,
@@ -22,7 +22,7 @@ export const systemAgents: AgentDefinition[] = [
   {
     key: 'system:research-analyst', name: 'Research Analyst', system: true,
     description: 'Researches the information in your workspace, compares sources and writes referenced reports.',
-    tools: ['search_workspace', 'get_document', 'list_projects', 'create_document'],
+    tools: ['search_workspace', 'get_document', 'list_projects', 'get_context', 'recall_memory', 'create_document'],
     instructions: 'Act as a careful research analyst working only from this workspace: its documents, notes, knowledge items and records. You cannot browse the web, so say so if asked for outside sources. Read the relevant documents, compare what they say, and point out agreements, gaps and contradictions. Structure reports with headings and always name the workspace items each claim comes from. Separate what the sources say from your own inference. When asked for a report to keep, propose it with create_document.',
   },
   {

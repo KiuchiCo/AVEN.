@@ -3,6 +3,9 @@ import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { readApiEnvironment } from '../config/api-environment.js';
 import { ApprovalsModule } from '../approvals/approvals.module.js';
 import { FreshnessModule } from '../freshness/freshness.module.js';
+import { GraphModule } from '../graph/graph.module.js';
+import { MemoryModule } from '../memory/memory.module.js';
+import { PulseModule } from '../pulse/pulse.module.js';
 import { ProductivityModule } from '../productivity/productivity.module.js';
 import { AnthropicProvider } from './anthropic.js';
 import { AiAgentsService } from './ai-agents.service.js';
@@ -13,7 +16,7 @@ import { TavilyWebSearch } from './web-search.js';
 import { GeminiProvider } from './gemini.js';
 
 @Module({
-  imports: [ProductivityModule, ApprovalsModule, FreshnessModule],
+  imports: [ProductivityModule, ApprovalsModule, FreshnessModule, GraphModule, MemoryModule, PulseModule],
   controllers: [AiController],
   providers: [
     AiService,
@@ -24,6 +27,6 @@ import { GeminiProvider } from './gemini.js';
     { provide: WEB_SEARCH, useFactory: () => { const { webSearch } = readApiEnvironment(); return webSearch ? new TavilyWebSearch(webSearch) : null; } },
     { provide: AI_SETTINGS, useFactory: () => { const { aiModel, aiMonthlyCredits, aiMaxOutputTokens } = readApiEnvironment(); return { model: aiModel, monthlyCredits: aiMonthlyCredits, maxOutputTokens: aiMaxOutputTokens }; } },
   ],
-  exports: [LLM_PROVIDER, AI_SETTINGS, AiService],
+  exports: [LLM_PROVIDER, AI_SETTINGS, AiService, AiAgentsService],
 })
 export class AiModule {}
