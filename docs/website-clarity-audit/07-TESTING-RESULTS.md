@@ -116,3 +116,34 @@ All runs were on 30 November 2026, on the working tree with the optimisation cha
   - 390×844: the Free price is visible.
 - **No defects found:** no clipped text, overlapping elements or sideways scroll in the changed sections. The hero task title "Finish the literature review" wraps to two lines on its card, which reads well.
 - **Real product screenshots:** re-captured from the app with `npm run capture:site`, using a throwaway database and a Clerk development test user that was deleted afterwards. They were checked by eye: home, tasks, calendar, the project with its hand-in date, and the report plan document.
+
+## WCA-2026-11-30-C (clarity compression round)
+
+All runs were on 30 November 2026, on the working tree with the compression changes (base commit 49ba342). Nothing was deployed.
+
+| Check | Result |
+|---|---|
+| `npm run typecheck`, `npm run lint` | Pass |
+| `npm test` | 216 passed, 0 failed |
+| `npm run test:components` | 13 files, 77 tests passed |
+| Public browser tests on a production build | **53 passed, 0 failed, on the first run** (one more than O) |
+| `capture.mjs`, 129 pages | 0 axe violations, 0 sideways overflow at 1440 and 390 px, 0 non-200 responses |
+
+### Tests changed, and why
+- **Credit section assertion:** "everyone in the workspace uses the same allowance" became "uses one allowance". The pooling sentence was rewritten on purpose, to say "per paid seat; guests share it but don't add to it".
+- **New:** the Product menu shows the six everyday parts first (6 links), shows 15 more, and links to 21 distinct parts in total.
+- **New:** the credit table has four plan rows, the Free ceiling ("about 100") and the "not averages" label.
+
+### Visual QA (C)
+- **Product menu:** 1440, 1280 and 1100 px.
+- **Phone menu:** 390 px.
+- **Homepage and /pricing:** full-page shots at 1440 and 390 px.
+- **Plan cards and the credit table:** 768 and 320 px.
+- **Capture:** all main pages at 1440, 1280, 768, 390 and 320 px.
+
+Defects found and fixed during QA:
+1. **Menu names dark on the night panel.** The menu's everyday names inherited a dark `strong` colour; specificity was raised.
+2. **Stretched button on the Free plan card.** Removing the limit list left a stretchy grid row, which made the Free card's button a tall oval; the card is now three rows.
+3. **Credit table overflowing its column.** It inherited the 720 px minimum width of the comparison table; that minimum was removed for this table.
+
+No other defects were seen: no clipped text, overlaps or sideways scroll.

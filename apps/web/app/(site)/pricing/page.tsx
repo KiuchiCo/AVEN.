@@ -27,6 +27,14 @@ export default async function PricingPage() {
   const billing = faqGroups.find((group) => group.id === 'plans-billing')!;
   const shown = plans?.filter((plan) => plan.key !== 'ENTERPRISE').map((plan) => ({ ...plan, yearlyPriceCents: plan.yearlyPriceCents ?? null })) ?? [];
   const seatCredits = plans?.find((plan) => plan.key === 'BUSINESS')?.perSeatLimits?.aiCredits;
+  // The most short questions an allowance covers: each assistant step sends its built-in instructions (about 1,300 tokens), so 2 credits is the
+  // usual minimum per question (measured on recorded usage, docs/website-clarity-audit/09-CLARITY-COMPRESSION-AUDIT.md). An upper limit, never an average.
+  const creditRows = (plans ?? []).filter((plan) => plan.limits.aiCredits !== null).map((plan) => {
+    const perSeat = plan.perSeatLimits?.aiCredits;
+    const credits = perSeat ?? plan.limits.aiCredits!;
+    const suffix = perSeat ? ' per paid seat' : '';
+    return [plan.name, `${credits.toLocaleString('en-AU')}${suffix}`, `about ${Math.floor(credits / 2).toLocaleString('en-AU')}${suffix}`] as const;
+  });
   return (
     <>
       <section className="site-pricing-hero">
@@ -37,7 +45,7 @@ export default async function PricingPage() {
               <h1 className="site-pricing-title">Start free. Upgrade when you need <em>more</em><span className="site-dot" /></h1>
               <p className="site-lead">Every plan includes tasks, projects, documents, calendar, files, messages and AVEN Intelligence. Paid plans add room, and Pro and Business add a few advanced features.</p>
             </div>
-            <ul className="site-pricing-facts"><li>Free never runs out, and needs no card</li><li>Plus and Pro: one price for the whole workspace</li><li>Business: per person, and guests are free</li><li>Australian dollars, monthly or yearly (two months free), paid through Stripe</li></ul>
+            <ul className="site-pricing-facts"><li>Free never runs out, and needs no card</li><li>Plus and Pro: one price for the whole workspace</li><li>Business: per person, and guests are free</li><li>Australian dollars, monthly or yearly (two months free)</li></ul>
           </div>
         </div>
       </section>
@@ -75,12 +83,18 @@ export default async function PricingPage() {
           <div className="site-wrap site-split">
             <div className="site-section-head"><h2 className="site-h2" id="ai-credits">What are AI credits?</h2></div>
             <div className="site-prose">
-              <p>Each workspace gets a monthly allowance of AI credits for AVEN Intelligence. Asking a question, getting writing help, Find with AI and AI steps in automations use credits. The more text the assistant reads and writes, the more it uses, so a short question uses less than summarising a long document.</p>
+              <p>AI credits are what AVEN Intelligence runs on. Asking a question, getting writing help, Find with AI and AI steps in automations use them. Search and your daily briefing use none.</p>
+              <p>One credit covers 1,000 tokens (small pieces of words) that the assistant reads or writes in one step. Every step also includes the assistant’s built-in instructions, so a short question usually uses at least 2 credits. A question that makes it look through your work takes several steps, and summarising a long document uses more.</p>
+              <table className="site-table site-credit-table">
+                <caption>The most short questions each plan’s credits cover in a month</caption>
+                <thead><tr><th scope="col">Plan</th><th scope="col">AI credits a month</th><th scope="col">Short questions, at most</th></tr></thead>
+                <tbody>{creditRows.map(([name, credits, questions]) => <tr key={name}><th scope="row">{name}</th><td>{credits}</td><td>{questions}</td></tr>)}</tbody>
+              </table>
+              <p className="site-note">Upper limits at 2 credits a question, not averages: you get fewer when the assistant reads documents or looks things up. Typical figures will be published once there is enough real use to measure.</p>
               <ul className="site-pricing-facts">
-                <li>Shared: everyone in the workspace uses the same allowance.{seatCredits ? ` On Business, each person adds ${seatCredits.toLocaleString('en-AU')} to it.` : ''}</li>
+                <li>Shared: everyone in the workspace uses one allowance.{seatCredits ? ` On Business, each paid seat adds ${seatCredits.toLocaleString('en-AU')}; guests share it but don’t add to it.` : ''}</li>
                 <li>Monthly: credits refresh on the 1st of each month, and unused credits don’t carry over.</li>
-                <li>If they run out, only the AI features pause, until the 1st or until you upgrade. Everything else keeps working.</li>
-                <li>Search and your daily briefing use none, and Settings shows how many are left.</li>
+                <li>If they run out, only the AI features pause, until the 1st or until you upgrade. Everything else keeps working. Settings shows how many are left.</li>
               </ul>
             </div>
           </div>

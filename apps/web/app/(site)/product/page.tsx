@@ -57,7 +57,7 @@ export default async function ProductPage() {
           <div className="site-section-head" data-reveal>
             <p className="site-kicker">{features.length} parts, one product</p>
             <h2 className="site-statement">Explore how it <em>fits together</em>.</h2>
-            <p className="site-lead">Everything AVEN. does, grouped by what you use it for. Choose any part to see what it does and which parts it works with.</p>
+            <p className="site-lead">Most people start with six: Tasks, Projects, Calendar, Documents, Messages and AVEN Intelligence. The rest are there when you need them. Choose any part to see what it does and which parts it works with.</p>
           </div>
           <Ecosystem />
         </div>

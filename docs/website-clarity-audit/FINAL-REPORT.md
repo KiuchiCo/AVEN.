@@ -3,7 +3,9 @@
 - **Audit identifiers:** WCA-2026-11-30-B (baseline) and WCA-2026-11-30-P (post-remediation).
 - **Date:** 30 November 2026.
 - **Status:** these changes were committed as 1a4b58e. Nothing was deployed.
-- **Follow-up:** the optimisation round WCA-2026-11-30-O (`08-OPTIMISATION-AUDIT.md`) is now the current benchmark: average 85.6, up from 82.2.
+- **Follow-ups:**
+  - The optimisation round WCA-2026-11-30-O (`08-OPTIMISATION-AUDIT.md`, average 85.6) was committed as 49ba342.
+  - The clarity compression round WCA-2026-11-30-C (`09-CLARITY-COMPRESSION-AUDIT.md`, average 88.4) is the current benchmark.
 - **Method:** this is a simulated five-persona evaluation grounded in captured page evidence. It is not research with real people. See `01-METHODOLOGY-AND-PERSONAS.md`.
 
 ## 1. Executive summary

@@ -347,7 +347,11 @@ test.describe('website clarity essentials', () => {
     for (const [name, unit] of [['Plus', 'whole workspace'], ['Pro', 'whole workspace'], ['Business', 'per person']]) await expect(plans.filter({ has: page.getByRole('heading', { name, exact: true }) })).toContainText(unit);
     await expect(page.getByRole('heading', { name: 'What are AI credits?' })).toBeVisible();
     await expect(page.locator('.site-pricing-hero .site-pricing-facts')).not.toContainText('per workspace');
-    await expect(page.locator('[aria-labelledby="ai-credits"]')).toContainText('everyone in the workspace uses the same allowance');
+    await expect(page.locator('[aria-labelledby="ai-credits"]')).toContainText('everyone in the workspace uses one allowance');
+    // A practical ceiling per plan, labelled as an upper limit, never an average.
+    await expect(page.locator('.site-credit-table tbody tr')).toHaveCount(4);
+    await expect(page.locator('.site-credit-table')).toContainText('about 100');
+    await expect(page.locator('[aria-labelledby="ai-credits"]')).toContainText('not averages');
     await expect(page.locator('[aria-labelledby="ai-credits"]')).toContainText('only the AI features pause');
   });
 
@@ -359,6 +363,18 @@ test.describe('website clarity essentials', () => {
       expect(boxes.length).toBe(4);
       for (const bottom of boxes) expect(bottom).toBeLessThanOrEqual(900);
     }
+  });
+
+  test('the Product menu shows the six everyday parts first, and still reaches all 21', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Product' }).click();
+    const menu = page.locator('#site-product-menu');
+    await expect(menu.locator('.site-mega2-start a')).toHaveCount(6);
+    await expect(menu.locator('.site-mega2-start')).toContainText('Your to-do list');
+    await expect(menu.locator('.site-mega2-more a')).toHaveCount(15);
+    const hrefs = await menu.locator('.site-mega2-groups a').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+    expect(new Set(hrefs).size).toBe(21);
   });
 
   test('the teams and security pages answer roles, outside people, plan size and what is not claimed', async ({ page }) => {

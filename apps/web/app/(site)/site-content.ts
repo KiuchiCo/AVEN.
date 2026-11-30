@@ -12,6 +12,8 @@ export type Feature = {
   group: 'Plan your work' | 'Write and store' | 'Find and remember' | 'Work with others';
   /** One line for menus and grids. */
   line: string;
+  /** For the six parts most people use every day: a plain sentence for beginners, shown first on the homepage and in the Product menu. */
+  everyday?: string;
   title: string;
   intro: string;
   capabilities: { title: string; body: string }[];
@@ -24,6 +26,7 @@ export type Feature = {
 export const features: Feature[] = [
   {
     slug: 'tasks', name: 'Tasks', icon: 'tasks', group: 'Plan your work',
+    everyday: 'Your to-do list, with dates and people.',
     line: 'Capture, plan and finish work: lists, boards and your own day.',
     title: 'Tasks that stay where the work is.',
     intro: 'Write a task the way you would say it, give it a date and a person, and it appears in the project, on the calendar and in My Tasks. Nothing to copy between tools.',
@@ -41,6 +44,7 @@ export const features: Feature[] = [
   },
   {
     slug: 'projects', name: 'Projects', icon: 'layers', group: 'Plan your work',
+    everyday: 'A bigger piece of work, like a group assignment or a client job.',
     line: 'Goals, milestones, timelines and the team behind them.',
     title: 'Every project, from first idea to done.',
     intro: 'A project in AVEN. holds its tasks, milestones, files, team and budget in one place, so anyone can open it and see where things stand.',
@@ -72,6 +76,7 @@ export const features: Feature[] = [
   },
   {
     slug: 'calendar', name: 'Calendar', icon: 'calendar', group: 'Plan your work',
+    everyday: 'Your events and due dates. It can sync with Google or Outlook.',
     line: 'Your events and deadlines, with Google and Outlook in sync.',
     title: 'One calendar for your time and your work.',
     intro: 'Meetings, deadlines and plans side by side. Connect Google Calendar or Outlook and changes travel both ways.',
@@ -119,6 +124,7 @@ export const features: Feature[] = [
   },
   {
     slug: 'documents', name: 'Documents', icon: 'doc', group: 'Write and store',
+    everyday: 'Notes, plans and reports you can write together.',
     line: 'Write together in rich, structured documents.',
     title: 'Documents that think in blocks.',
     intro: 'Headings, lists, to-dos, tables, images, callouts, code, equations and diagrams, arranged in blocks you can move, convert and link. Several people can write in the same document at once.',
@@ -238,6 +244,7 @@ export const features: Feature[] = [
   },
   {
     slug: 'intelligence', name: 'AVEN Intelligence', icon: 'sparkle', group: 'Find and remember',
+    everyday: 'Ask about your work. Nothing changes until you say yes.',
     line: 'An assistant that knows your workspace and asks before it acts.',
     title: 'An assistant that knows your work.',
     intro: 'Ask about your projects, plan your week or draft a document. AVEN Intelligence reads the workspace you can see, shows its sources, and asks before it changes anything.',
@@ -268,6 +275,7 @@ export const features: Feature[] = [
   },
   {
     slug: 'messages', name: 'Messages', icon: 'chat', group: 'Work with others',
+    everyday: 'Group chats and private messages, next to the work.',
     line: 'Chat with your team, in group chats or one to one.',
     title: 'Conversations next to the work.',
     intro: 'Group chats for a team or a topic (called channels), private messages to one person or a few, and replies to a single message (called threads) that keep a discussion in one place.',
@@ -340,6 +348,8 @@ export const features: Feature[] = [
 ];
 
 export const featureGroups = ['Plan your work', 'Write and store', 'Find and remember', 'Work with others'] as const;
+/** The six everyday parts, in the order beginners meet them. */
+export const everydayFeatures = ['tasks', 'projects', 'calendar', 'documents', 'messages', 'intelligence'].map((slug) => features.find((feature) => feature.slug === slug)!);
 export const featureBySlug = (slug: string) => features.find((feature) => feature.slug === slug);
 
 export type Integration = { name: string; kind: string; body: string; status: 'Available' | 'Built in' };

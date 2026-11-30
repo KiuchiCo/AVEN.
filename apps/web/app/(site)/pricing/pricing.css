@@ -68,3 +68,8 @@
   .site-pb-plan.is-featured, .site-pb-plan.is-featured + .site-pb-plan { border-top-color: transparent; }
   .site-pb-tagline { min-height: 0; }
 }
+
+/* AI credits: the most short questions each plan covers */
+.site-credit-table { margin: 4px 0 0; min-width: 0; }
+.site-credit-table caption { text-align: left; }
+.site-prose .site-note { font-size: .875rem; line-height: 1.55; color: var(--s-muted); }

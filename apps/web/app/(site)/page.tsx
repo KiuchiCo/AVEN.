@@ -7,6 +7,7 @@ import { HeroStage } from './demos/hero-stage';
 import { Chaos } from './demos/chaos';
 import { DayStory } from './demos/day-story';
 import { AiDemo } from './demos/ai-demo';
+import { everydayFeatures } from './site-content';
 import { Icon } from '../workspace/home-icons';
 import type { IconName } from '../workspace/home-icons';
 
@@ -14,36 +15,26 @@ export const metadata = { ...pageMeta('/', 'AVEN. Your entire world, organised.'
 
 // Plain words first; /security has the detail. Every line describes what the product does today.
 const trust = [
-  ['Only the right people see your work', 'Everyone has a role, from owner to guest, and AVEN. checks it on its servers every time, not just by hiding buttons.'],
-  ['Your data is yours', 'Download a copy or delete your account at any time. Moving to a smaller plan never deletes anything.'],
-  ['We never see your password or card', 'Sign-in is handled by Clerk and payments by Stripe, two specialist services, so AVEN. never stores either.'],
-  ['Keeps working when the internet drops', 'Task changes, document writing and quick notes stay on your device and are sent when you are back online.'],
+  ['Only the right people see your work', 'Everyone has a role, from owner to guest, and AVEN. checks it on its servers every time.'],
+  ['Your data is yours', 'Download a copy or delete your account at any time. A smaller plan never deletes anything.'],
+  ['We never see your password or card', 'Signing in and paying are handled by specialist sign-in and payment companies, so AVEN. never stores either.'],
+  ['Keeps working when the internet drops', 'Task changes, writing and quick notes stay on your device and are sent when you are back online.'],
 ] as const;
 
 /** Who AVEN. is for, each with one thing they would actually do in it. */
 const audiences = [
-  { icon: 'calendar' as IconName, title: 'Students', body: 'Keep assignments and deadlines for every subject in one place. Share a group project with up to two classmates on the Free plan and write the report together. On Pro, a Study Coach helper suggests study sessions and writes practice questions.', href: '/features/projects', link: 'How projects work' },
-  { icon: 'folder' as IconName, title: 'Freelancers and individuals', body: 'Run each client job as a project with its tasks, files and deadlines. A client space lets a client see only what you choose and send you requests.', href: '/features/client-spaces', link: 'How client spaces work' },
-  { icon: 'users' as IconName, title: 'Small teams', body: 'Give everyone a role so people see and change only what they should. Plan, write and talk in one place. Business is priced per person, and guests are free.', href: '/teams', link: 'AVEN. for teams' },
+  { icon: 'calendar' as IconName, title: 'Students', body: 'Keep assignments and deadlines for every subject in one place, and share a group project with up to two classmates on the Free plan. On Pro, a Study Coach helper suggests study sessions and writes practice questions.', href: '/features/projects', link: 'How projects work' },
+  { icon: 'folder' as IconName, title: 'Freelancers and individuals', body: 'Working for your own clients? Run each job as a project with its tasks, files and deadlines, and show a client only what you choose.', href: '/features/client-spaces', link: 'How client spaces work' },
+  { icon: 'users' as IconName, title: 'Small teams', body: 'Give everyone a role, so people see and change only what they should, then plan, write and talk in one place.', href: '/teams', link: 'AVEN. for teams' },
 ];
 
 /** What happens after "Start free", step by step. Each step is how sign-up and the first workspace work today. */
 const steps = [
-  ['Create a free account', 'Sign up with your email address. No card is needed, and the Free plan never runs out.'],
-  ['Get your own workspace', 'A workspace is your private space in AVEN. You get one straight away, and you can make more for a team or a class later.'],
-  ['Add your work', 'Write your first tasks, or start a project from one of more than fifty ready-made plans, with the steps already filled in.'],
+  ['Create a free account', 'Sign up with your email. No card is needed, and the Free plan never runs out.'],
+  ['Get your own workspace', 'A workspace is your private space in AVEN. You get one straight away and can make more later, for a team or a class.'],
+  ['Add your work', 'Write your first tasks, or start a project from one of more than fifty ready-made plans.'],
   ['Bring your calendar and your people', 'Connect Google or Outlook Calendar, import tasks from a spreadsheet (CSV), and invite others by email when you are ready.'],
 ] as const;
-
-/** The parts most people use every day, in plain words. Everything else is one click away on the product page. */
-const core: { slug: string; icon: IconName; name: string; body: string }[] = [
-  { slug: 'tasks', icon: 'tasks', name: 'Tasks', body: 'Your to-do list. Give each thing a date and a person, then tick it off.' },
-  { slug: 'projects', icon: 'layers', name: 'Projects', body: 'A bigger piece of work, like a group assignment or a client job, with its tasks, files and deadlines together.' },
-  { slug: 'calendar', icon: 'calendar', name: 'Calendar', body: 'Your events and due dates in one calendar. Works with Google and Outlook Calendar.' },
-  { slug: 'documents', icon: 'doc', name: 'Documents', body: 'Write notes, plans and reports, alone or together, and share them with a link.' },
-  { slug: 'messages', icon: 'chat', name: 'Messages', body: 'Chat with your team in channels and direct messages, right next to the work.' },
-  { slug: 'intelligence', icon: 'sparkle', name: 'AVEN Intelligence', body: 'Ask about your own work. It can suggest tasks or changes, and nothing happens until you say yes.' },
-];
 
 /** Splits a headline into words that rise into view one after another. */
 const words = (text: string) => text.split(' ').map((word, i) => <span key={word + i} className="site-line site-word"><span style={{ ['--i' as string]: i }}>{word}</span></span>);
@@ -116,7 +107,7 @@ export default async function HomePage() {
             <p className="site-kicker">What’s inside</p>
             <h2 className="site-statement" id="core-title">The parts you’ll use <em>every day</em>.</h2>
           </div>
-          <ul className="site-core">{core.map((item) => <li key={item.slug}><Link className="site-core-link" href={`/features/${item.slug}`}><Icon name={item.icon} size={22} /><strong>{item.name}</strong><span>{item.body}</span></Link></li>)}</ul>
+          <ul className="site-core">{everydayFeatures.map((item) => <li key={item.slug}><Link className="site-core-link" href={`/features/${item.slug}`}><Icon name={item.icon} size={22} /><strong>{item.name}</strong><span>{item.everyday}</span></Link></li>)}</ul>
           <p className="site-actions"><Link className="site-arrow-link" href="/product#modules">See all 21 parts</Link></p>
         </div>
       </section>
@@ -126,7 +117,7 @@ export default async function HomePage() {
           <div className="site-section-head" data-reveal>
             <p className="site-kicker">A day in AVEN.</p>
             <h2 className="site-statement">From the first class to <em>done</em>.</h2>
-            <p className="site-lead">An example: Mayu studies marketing at university and designs menus for a local café on the side. Here is how one day fits together.</p>
+            <p className="site-lead">An example: Mayu studies marketing and designs menus for a café on the side.</p>
           </div>
           <DayStory />
         </div>
@@ -163,7 +154,6 @@ export default async function HomePage() {
           <div className="site-section-head" data-reveal>
             <p className="site-kicker">Pricing</p>
             <h2 className="site-statement">Start free. <em>Grow</em> when you need to.</h2>
-            <p className="site-lead">Plus and Pro are one price for the whole workspace; Business is priced per person. Australian dollars, monthly or yearly.</p>
           </div>
           <PlanCards plans={plans} signedIn={signedIn} />
           <p className="site-actions"><Link className="site-arrow-link" href="/pricing">Compare every plan</Link></p>

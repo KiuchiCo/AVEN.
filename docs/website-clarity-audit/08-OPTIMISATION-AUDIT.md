@@ -1,5 +1,7 @@
 # Optimisation round and targeted re-audit (WCA-2026-11-30-O)
 
+> Superseded as the current benchmark by WCA-2026-11-30-C (`09-CLARITY-COMPRESSION-AUDIT.md`). This document is kept unchanged as the record of WCA-2026-11-30-O.
+
 | | |
 |---|---|
 | Audit identifier | WCA-2026-11-30-O (targeted re-audit, benchmark version 1) |

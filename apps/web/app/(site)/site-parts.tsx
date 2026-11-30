@@ -71,14 +71,13 @@ export function PlanCards({ plans, signedIn = false }: { plans: PublicPlan[] | n
               <strong>{plan.priceCents === null ? 'Custom' : plan.priceCents === 0 ? 'A$0' : formatPrice(plan.priceCents)}</strong>
               <span>{planUnit(plan)}</span>
             </p>
-            <ul>{planHighlights(plan).map((line) => <li key={line}>{line}</li>)}</ul>
             <Link className={plan.key === 'PRO' ? 'site-button' : 'site-button-quiet'} href={start}>{plan.priceCents === 0 ? 'Start free' : `Choose ${plan.name}`}</Link>
           </article>
         ))}
       </div>
       {enterprise ? (
         <div className="site-enterprise-band">
-          <div><h3 className="site-h3">{enterprise.name}</h3><p className="site-body">{enterprise.tagline}. Every Business feature, with limits and terms set for your organisation.</p></div>
+          <div><h3 className="site-h3">{enterprise.name}</h3><p className="site-body">{enterprise.tagline}, for larger organisations.</p></div>
           <Link className="site-button-quiet" href="/contact?topic=enterprise">Talk to us</Link>
         </div>
       ) : null}

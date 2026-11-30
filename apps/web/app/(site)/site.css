@@ -100,7 +100,9 @@
 .site-mobile summary::-webkit-details-marker { display: none; }
 .site-mobile summary::after { content: '+'; font-size: 1.3rem; font-weight: 300; color: var(--s-muted); }
 .site-mobile details[open] summary::after { content: '–'; }
-.site-mobile details ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; padding: 8px 0 12px; border-bottom: 1px solid var(--s-border-soft); }
+.site-mobile details ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; padding: 4px 0 12px; }
+.site-mobile details ul:last-child { border-bottom: 1px solid var(--s-border-soft); }
+.site-mobile-tier { margin-top: 12px; font-size: .8125rem; font-weight: 500; color: var(--s-bronze-ink); }
 .site-mobile details a { display: flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--s-muted); }
 .site-mobile-account { display: grid; gap: 10px; margin-top: 20px; }
 .site-mobile-account .site-link-quiet { text-align: center; border: 1px solid var(--s-taupe); border-radius: 999px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
@@ -195,7 +197,7 @@
 
 /* pricing */
 .site-plans { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
-.site-plan { display: grid; grid-template-rows: auto auto 1fr auto; gap: 18px; padding: 28px 24px; border-radius: var(--s-radius); border: 1px solid var(--s-border); background: var(--s-white); }
+.site-plan { display: grid; grid-template-rows: auto 1fr auto; align-items: start; gap: 18px; padding: 28px 24px; border-radius: var(--s-radius); border: 1px solid var(--s-border); background: var(--s-white); }
 .site-plan.is-featured { border-color: var(--s-charcoal); box-shadow: 0 18px 40px -28px rgb(43 42 39 / 45%); }
 .site-plan h3 { font-family: var(--s-display); font-weight: 500; font-size: 1.6rem; }
 .site-plan-tag { font-size: .75rem; font-weight: 500; color: var(--s-bronze-ink); margin-left: 8px; font-family: var(--s-ui); vertical-align: middle; }
@@ -336,3 +338,4 @@
   .site-mobile details ul { grid-template-columns: 1fr; }
 }
 .site-not-found .site-eyebrow { margin-top: 48px; }
+.site-mobile details ul:first-of-type a { color: var(--s-ink); }

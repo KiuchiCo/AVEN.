@@ -400,8 +400,20 @@
 .site-mega.site-mega2 { background: var(--s-night); color: var(--s-sand); border-bottom: 0; box-shadow: 0 40px 60px -30px rgb(0 0 0 / 55%); animation: site-menu-in 320ms var(--s-out); }
 @keyframes site-menu-in { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 .site-mega2-grid { display: grid; grid-template-columns: minmax(0, 1fr) 272px; grid-template-rows: auto auto; gap: 8px 40px; padding-top: 32px; padding-bottom: 24px; }
-.site-mega2-groups { display: grid; grid-template-columns: repeat(4, max-content); justify-content: space-between; gap: 24px 16px; }
-.site-mega2-groups h2 { font: 500 .75rem/1 var(--s-ui); letter-spacing: .02em; color: #8f8576; margin-bottom: 14px; }
+.site-mega2-groups { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px 48px; align-items: start; }
+.site-mega2-groups h2, .site-mega2-groups h3 { font: 500 .75rem/1 var(--s-ui); letter-spacing: .02em; color: #8f8576; margin-bottom: 14px; }
+.site-mega2-groups h2 { color: #d8bf9c; font-size: .8125rem; }
+/* Start here: the six everyday parts, each with a plain sentence. */
+.site-mega2-start ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
+.site-mega2-groups .site-mega2-start a { align-items: flex-start; white-space: normal; min-height: 0; padding: 10px; }
+.site-mega2-start a svg { flex: none; margin-top: 2px; }
+.site-mega2-start a span { display: grid; gap: 3px; }
+.site-mega2-groups .site-mega2-start strong { font-weight: 500; color: var(--s-ivory); }
+.site-mega2-groups .site-mega2-start small { font-size: .8125rem; line-height: 1.45; color: #a99f90; }
+/* More, when you need it: the other parts, names only, under what they are for. */
+.site-mega2-more > div { display: grid; grid-template-columns: repeat(2, max-content); gap: 16px 36px; }
+.site-mega2-more h3 { margin-bottom: 6px; }
+.site-mega2-groups .site-mega2-more a { min-height: 32px; font-size: .875rem; color: #bfb5a6; }
 .site-mega2-groups ul { display: grid; gap: 2px; }
 .site-mega2-groups a { display: flex; align-items: center; gap: 10px; min-height: 38px; white-space: nowrap; padding: 0 10px; margin: 0 -10px; border-radius: 8px; color: #d9d0c3; text-decoration: none; font-size: .9375rem; transition: color var(--s-dur-1), background-color var(--s-dur-1), transform var(--s-dur-2) var(--s-out); }
 .site-mega2-groups a svg { color: #8f8576; transition: color var(--s-dur-1); }
@@ -424,7 +436,7 @@
 .site-header[data-open='product'] .site-nav-item[aria-expanded='true'] { background: var(--s-night); color: var(--s-ivory); }
 /* Below this width four one-line columns and the preview do not fit side by side, so the preview steps aside rather than names wrapping. */
 @media (max-width: 1279px) { .site-mega2-grid { grid-template-columns: 1fr; } .site-mega2-preview { display: none; } }
-@media (max-width: 1080px) { .site-mega2-grid { grid-template-columns: 1fr; } .site-mega2-preview { display: none; } .site-mega2-groups { grid-template-columns: repeat(2, max-content); justify-content: start; column-gap: 64px; } }
+@media (max-width: 1080px) { .site-mega2-grid { grid-template-columns: 1fr; } .site-mega2-preview { display: none; } .site-mega2-groups { grid-template-columns: minmax(0, 1fr); } }
 
 /* ============ FEATURE DEMOS ============ */
 .site-demo { display: grid; gap: 16px; padding: clamp(18px, 2.4vw, 28px); border-radius: 18px; background: var(--s-white); border: 1px solid var(--s-border); box-shadow: 0 40px 80px -50px rgb(43 42 39 / 50%); color: var(--s-charcoal); min-width: 0; }

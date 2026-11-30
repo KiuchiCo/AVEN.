@@ -28,11 +28,12 @@ If a part ever has to change (for example a sixth persona), record a new benchma
 |---|---|---|---:|---:|---:|---:|---:|---:|
 | WCA-2026-11-30-B (baseline) | 2026-11-30 | dd0fa74 + working tree | 35 | 63 | 76 | 60 | 67 | 60.2 |
 | WCA-2026-11-30-P (post-remediation) | 2026-11-30 | 1e157c7 + uncommitted clarity changes | 68 | 86 | 89 | 80 | 88 | 82.2 |
-| WCA-2026-11-30-O (optimisation, targeted re-audit, **current benchmark**) | 2026-11-30 | 1a4b58e + uncommitted optimisation changes (`08-OPTIMISATION-AUDIT.md`) | 76 | 90 | 91 | 81 | 90 | 85.6 |
+| WCA-2026-11-30-O (optimisation, targeted re-audit) | 2026-11-30 | 1a4b58e + optimisation changes, committed as 49ba342 (`08-OPTIMISATION-AUDIT.md`) | 76 | 90 | 91 | 81 | 90 | 85.6 |
+| WCA-2026-11-30-C (clarity compression, targeted re-audit, **current benchmark**) | 2026-11-30 | 49ba342 + uncommitted compression changes (`09-CLARITY-COMPRESSION-AUDIT.md`) | 81 | 92 | 94 | 84 | 91 | 88.4 |
 
-Category averages and per-persona category points live in `scores.mjs` (`audits.baseline`, `audits.post`, `audits.optimisation`). Add each new audit there as a new key, so `node docs/website-clarity-audit/scores.mjs` prints the full history.
+Category averages and per-persona category points live in `scores.mjs` (`audits.baseline`, `audits.post`, `audits.optimisation`, `audits.compression`). Add each new audit there as a new key, so `node docs/website-clarity-audit/scores.mjs` prints the full history.
 
-Technical baseline for the current benchmark (WCA-2026-11-30-O): see `08-OPTIMISATION-AUDIT.md` §8 and `07-TESTING-RESULTS.md`. For WCA-2026-11-30-P it was:
+Technical baseline for the current benchmark (WCA-2026-11-30-C): 129 pages, 0 axe violations, 0 overflow; homepage 1,034 words and 10,130 px tall at 1440 px (`09-CLARITY-COMPRESSION-AUDIT.md` §11). For WCA-2026-11-30-O, see `08-OPTIMISATION-AUDIT.md` §8. For WCA-2026-11-30-P it was:
 - 129 public pages.
 - 0 axe violations (WCAG 2.2 A/AA rule set, reduced motion).
 - 0 sideways overflow at 1440 and 390 px.
@@ -62,6 +63,12 @@ The individual reflections live in NEXUS; the repository files in `reflections/`
 | Optimisation (O) | Trevor | AVEN Website 2026-11-30 Optimisation Reflection: Trevor | 290 |
 | Optimisation (O) | Jaden | AVEN Website 2026-11-30 Optimisation Reflection: Jaden | 291 |
 | Optimisation index | all | AVEN Website Clarity Audit: 2026-11-30 Optimisation Persona Reflections | 292 |
+| Clarity compression (C) | Stacey | AVEN Website 2026-11-30 Clarity Compression Reflection: Stacey | 306 |
+| Clarity compression (C) | Caitlyn | AVEN Website 2026-11-30 Clarity Compression Reflection: Caitlyn | 307 |
+| Clarity compression (C) | Kinori | AVEN Website 2026-11-30 Clarity Compression Reflection: Kinori | 308 |
+| Clarity compression (C) | Trevor | AVEN Website 2026-11-30 Clarity Compression Reflection: Trevor | 309 |
+| Clarity compression (C) | Jaden | AVEN Website 2026-11-30 Clarity Compression Reflection: Jaden | 310 |
+| Clarity compression index | all | WCA-2026-11-30-C index: AVEN Website 2026-11-30 Clarity Compression Reflections | 311 |
 
 Future audits use the title pattern `AVEN Website <Stage> Reflection: <Persona>` (for example `AVEN Website 2027-03 Regression Reflection: Trevor`), one entry per persona per stage, plus one index entry per stage.
 
@@ -72,6 +79,7 @@ NEXUS merges a new memory into an existing one when their content is very simila
 2. Write only when every item reports `create`. If an item reports `reinforce`, open that persona's content with something specific to the new stage, such as the stage's main finding or decision, and dry-run again.
 3. After writing, read every entry back with `get_memory` to check the title, the tags (`persona:<name>`, `stage:<stage>`, the audit id) and the full content.
 4. Index entries are the most likely to match an earlier index. In WCA-2026-11-30-O the first index draft matched the baseline index #257 at 0.92; opening it with that round's code findings and new ids made it `create`.
+5. Similarity also weighs the **title**. In WCA-2026-11-30-C the index matched the O index #292 at 0.93 even with entirely different content, because the titles differed only by the stage name. **Start index titles with the audit id** ("WCA-<id> index: …"). Persona entries also matched their previous-round entry once (Jaden, 0.93); opening with that stage's unique finding fixed it.
 
 ## What counts as a significant public-facing change
 
@@ -166,4 +174,7 @@ E2E_WEB_PROD=1 E2E_WEB_PORT=3200 E2E_NO_TEST_USER=1 node e2e/run.mjs website.spe
 
 ## Current open issues (start the next audit here)
 
-See `08-OPTIMISATION-AUDIT.md`, "Remaining issues". The biggest one is now an owner decision: hosting provider, region and backup policy, so `/security` can say more than "ask us". The company-only examples (the earlier top issue) were fixed in WCA-2026-11-30-O.
+See `09-CLARITY-COMPRESSION-AUDIT.md` §14. All three remaining items are owner decisions or need data:
+1. Hosting provider, region and backup policy, so `/security` can say more than "ask us".
+2. The brand headline.
+3. Typical AI credit figures from production usage; only upper limits are published now.
