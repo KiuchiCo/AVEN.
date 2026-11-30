@@ -14,6 +14,9 @@
   background: var(--s-ivory); color: var(--s-charcoal); font-family: var(--s-ui); font-size: 1rem; line-height: 1.6;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
+/* Playfair draws old-style figures by default (1 and 0 short, 9 hanging), so prices looked like mixed sizes; lining figures are all one height.
+   !important because every `font:` shorthand on the site resets the number style to the default. */
+.site, .site * { font-variant-numeric: lining-nums !important; }
 .site main { flex: 1; outline: none; }
 .site *, .site *::before, .site *::after { box-sizing: border-box; }
 .site a { color: inherit; }

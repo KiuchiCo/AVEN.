@@ -237,7 +237,8 @@
 .site-mtl li { position: relative; display: grid; gap: 8px; align-content: start; padding: 30px clamp(16px, 2.4vw, 36px) 0 0; }
 .site-mtl li::before { content: ''; position: absolute; top: -8px; left: 0; width: 14px; height: 14px; border-radius: 50%; background: var(--s-ivory); border: 2px solid var(--s-charcoal); }
 .site-mtl li:nth-child(2)::before { background: var(--s-live); border-color: var(--s-live); box-shadow: 0 0 0 5px rgb(194 100 62 / 16%); }
-.site-mtl-time { font-size: .8125rem; font-weight: 500; color: var(--s-muted); font-variant-numeric: tabular-nums; }
+.site-mtl-time { font-size: .8125rem; font-weight: 500; color: var(--s-muted); }
+.site .site-mtl-time { font-variant-numeric: lining-nums tabular-nums !important; }
 .site-mtl strong { font: 400 clamp(2rem, 1.2rem + 2.4vw, 3.4rem)/1 var(--s-display); letter-spacing: -0.02em; color: var(--s-ink); }
 .site-mtl li:nth-child(2) strong { font-style: italic; color: var(--s-bronze-ink); }
 
