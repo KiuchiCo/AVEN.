@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Icon } from '../workspace/home-icons';
 import { features, type Feature } from './site-content';
-import { featureNames, formatBytes, formatLimit, formatPrice, type PublicPlan } from './plans';
+import { featureNames, formatBytes, formatLimit, formatPrice, planFit, planUnit, type PublicPlan } from './plans';
 
 /** A real screenshot of the app in a quiet window frame. */
 export function Shot({ src, alt, priority = false }: { src: string; alt: string; priority?: boolean }) {
@@ -46,8 +46,8 @@ export function ModuleGrid({ items = features }: { items?: Feature[] }) {
 /** What each paid plan adds, in words, from the live catalogue. */
 export function planHighlights(plan: PublicPlan): string[] {
   const seat = plan.perSeatLimits;
-  const storage = plan.limits.storageBytes === null ? 'Unlimited storage' : seat?.storageBytes ? `${formatBytes(seat.storageBytes)} storage per seat` : `${formatBytes(plan.limits.storageBytes)} storage`;
-  const credits = plan.limits.aiCredits === null ? 'Unlimited AI credits' : seat?.aiCredits ? `${seat.aiCredits.toLocaleString('en-AU')} AI credits per seat each month` : `${plan.limits.aiCredits.toLocaleString('en-AU')} AI credits each month`;
+  const storage = plan.limits.storageBytes === null ? 'Unlimited storage' : seat?.storageBytes ? `${formatBytes(seat.storageBytes)} storage per person` : `${formatBytes(plan.limits.storageBytes)} storage`;
+  const credits = plan.limits.aiCredits === null ? 'Unlimited AI credits' : seat?.aiCredits ? `${seat.aiCredits.toLocaleString('en-AU')} AI credits per person each month` : `${plan.limits.aiCredits.toLocaleString('en-AU')} AI credits each month`;
   const members = plan.limits.members === null ? 'Unlimited members' : `Up to ${plan.limits.members} members`;
   const projects = plan.limits.projects === null ? 'Unlimited projects and databases' : `${formatLimit(plan.limits.projects)} projects, ${formatLimit(plan.limits.databases)} databases`;
   return [members, projects, storage, credits, ...plan.features.map((feature) => featureNames[feature])];
@@ -65,11 +65,11 @@ export function PlanCards({ plans, signedIn = false }: { plans: PublicPlan[] | n
           <article key={plan.key} className={`site-plan${plan.key === 'PRO' ? ' is-featured' : ''}`} aria-labelledby={`plan-${plan.key}`}>
             <div>
               <h3 id={`plan-${plan.key}`}>{plan.name}{plan.key === 'PRO' ? <span className="site-plan-tag">Recommended</span> : null}</h3>
-              <p className="site-body">{plan.tagline}</p>
+              <p className="site-body">{planFit[plan.key] ?? plan.tagline}</p>
             </div>
             <p className="site-price">
               <strong>{plan.priceCents === null ? 'Custom' : plan.priceCents === 0 ? 'A$0' : formatPrice(plan.priceCents)}</strong>
-              <span>{plan.priceCents === 0 ? 'forever' : plan.perSeat ? 'per seat, per month' : 'per month'}</span>
+              <span>{planUnit(plan)}</span>
             </p>
             <ul>{planHighlights(plan).map((line) => <li key={line}>{line}</li>)}</ul>
             <Link className={plan.key === 'PRO' ? 'site-button' : 'site-button-quiet'} href={start}>{plan.priceCents === 0 ? 'Start free' : `Choose ${plan.name}`}</Link>

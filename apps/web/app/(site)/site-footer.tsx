@@ -3,7 +3,7 @@ import { features } from './site-content';
 
 const half = Math.ceil(features.length / 2);
 const columns: { title: string; links: [string, string][] }[] = [
-  { title: 'Product', links: [['Overview', '/product'], ['Integrations', '/integrations'], ['Pricing', '/pricing'], ['Enterprise', '/enterprise']] },
+  { title: 'Product', links: [['Overview', '/product'], ['For teams', '/teams'], ['Pricing', '/pricing'], ['Security', '/security'], ['Integrations', '/integrations'], ['Enterprise', '/enterprise']] },
   { title: 'Features', links: features.slice(0, half).map((feature) => [feature.name, `/features/${feature.slug}`]) },
   { title: 'More features', links: features.slice(half).map((feature) => [feature.name, `/features/${feature.slug}`]) },
   { title: 'Company', links: [['About', '/about'], ['Contact', '/contact'], ['Help Centre', '/help'], ['FAQ', '/faq']] },

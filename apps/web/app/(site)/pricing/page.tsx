@@ -8,7 +8,7 @@ import { PricingBoard } from './pricing-board';
 import './pricing.css';
 import { pageMeta } from '../site-meta';
 
-export const metadata = pageMeta('/pricing', 'Pricing', 'AVEN. plans in Australian dollars, billed monthly or yearly (two months free): Free, Plus, Pro, Business per seat, and Enterprise. Compare limits and features.');
+export const metadata = pageMeta('/pricing', 'Pricing', 'AVEN. plans in Australian dollars: Free (no card needed), Plus and Pro for the whole workspace, Business per person, and Enterprise. Monthly or yearly with two months free.');
 
 const storage = (plan: PublicPlan) => (plan.limits.storageBytes === null ? 'Unlimited' : plan.perSeatLimits?.storageBytes ? `${formatBytes(plan.perSeatLimits.storageBytes)} per seat` : formatBytes(plan.limits.storageBytes));
 const credits = (plan: PublicPlan) => (plan.limits.aiCredits === null ? 'Unlimited' : plan.perSeatLimits?.aiCredits ? `${plan.perSeatLimits.aiCredits.toLocaleString('en-AU')} per seat` : plan.limits.aiCredits.toLocaleString('en-AU'));
@@ -32,10 +32,10 @@ export default async function PricingPage() {
         <div className="site-wrap">
           <p className="site-kicker">Pricing</p>
           <div className="site-pricing-hero-grid">
-            <h1 className="site-pricing-title">Pay for room, not for <em>the basics</em><span className="site-dot" /></h1>
+            <h1 className="site-pricing-title">Start free. Upgrade when you need <em>more</em><span className="site-dot" /></h1>
             <div>
-              <p className="site-lead">Every plan includes the core of AVEN. Plans differ in how much room you have; analytics and a few advanced features come with Pro and above.</p>
-              <ul className="site-pricing-facts"><li>Australian dollars, per workspace</li><li>Monthly, or yearly with two months free</li><li>Paid securely through Stripe</li></ul>
+              <p className="site-lead">Every plan includes tasks, projects, documents, calendar, files, messages and AVEN Intelligence. Paid plans add room, and Pro and Business add a few advanced features.</p>
+              <ul className="site-pricing-facts"><li>Free never runs out, and needs no card</li><li>Plus and Pro: one price for the whole workspace</li><li>Business: per person, and guests are free</li><li>Australian dollars, monthly or yearly (two months free), paid through Stripe</li></ul>
             </div>
           </div>
         </div>
@@ -65,6 +65,18 @@ export default async function PricingPage() {
               </table>
             </div>
             <p className="site-body site-actions">All plans include tasks, projects, documents, databases, calendar, files, the Knowledge Hub, messages, whiteboards, automations and AVEN Intelligence.</p>
+          </div>
+        </section>
+      ) : null}
+
+      {plans ? (
+        <section className="site-section site-section-sand" aria-labelledby="ai-credits">
+          <div className="site-wrap site-split">
+            <div className="site-section-head"><h2 className="site-h2" id="ai-credits">What are AI credits?</h2></div>
+            <div className="site-prose">
+              <p>Each workspace gets a monthly allowance of AI credits for AVEN Intelligence. Asking a question, getting writing help, Find with AI and AI steps in automations use credits. The more text the assistant reads and writes, the more it uses, so a short question uses less than summarising a long document.</p>
+              <p>Search and your daily briefing use none. Credits refresh on the 1st of each month, and Settings shows how many are left.</p>
+            </div>
           </div>
         </section>
       ) : null}

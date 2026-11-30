@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { formatPrice, type PublicPlan } from '../plans';
+import { formatPrice, planFit, type PublicPlan } from '../plans';
 
 type Interval = 'month' | 'year';
 const money = (cents: number) => `A$${(cents / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -21,10 +21,11 @@ export function PricingBoard({ plans, highlights, enterprise, signedIn }: { plan
   const start = (plan: PublicPlan) => (signedIn ? `/workspace/settings${yearly && plan.priceCents ? '?interval=year' : ''}` : '/sign-up');
 
   const price = (plan: PublicPlan) => {
-    const per = plan.perSeat ? 'per seat, ' : '';
+    // Every price says what it covers: the whole workspace (Plus, Pro) or each member (Business).
+    const who = plan.perSeat ? 'per person' : 'whole workspace';
     if (!plan.priceCents) return { amount: 'A$0', unit: 'forever', note: 'No card needed' };
-    if (!yearly || plan.yearlyPriceCents === null) return { amount: formatPrice(plan.priceCents), unit: `${per}per month`, note: plan.yearlyPriceCents ? `or ${money(plan.yearlyPriceCents)} a year${plan.perSeat ? ' per seat' : ''}` : 'Billed monthly' };
-    return { amount: money(Math.round(plan.yearlyPriceCents / 12)), unit: `${plan.perSeat ? 'per seat ' : ''}a month, billed yearly`, note: `${money(plan.yearlyPriceCents)} a year${plan.perSeat ? ' per seat' : ''} · save ${money(plan.priceCents * 12 - plan.yearlyPriceCents)}` };
+    if (!yearly || plan.yearlyPriceCents === null) return { amount: formatPrice(plan.priceCents), unit: `per month, ${who}`, note: plan.yearlyPriceCents ? `or ${money(plan.yearlyPriceCents)} a year${plan.perSeat ? ' per person' : ''}` : 'Billed monthly' };
+    return { amount: money(Math.round(plan.yearlyPriceCents / 12)), unit: `a month, billed yearly, ${who}`, note: `${money(plan.yearlyPriceCents)} a year${plan.perSeat ? ' per person' : ''} · save ${money(plan.priceCents * 12 - plan.yearlyPriceCents)}` };
   };
   const seatTotal = business?.priceCents ? (yearly && business.yearlyPriceCents ? business.yearlyPriceCents : business.priceCents) * seats : null;
   const storageGb = business?.perSeatLimits?.storageBytes ? Math.round(business.perSeatLimits.storageBytes / 1024 ** 3) : null;
@@ -46,7 +47,7 @@ export function PricingBoard({ plans, highlights, enterprise, signedIn }: { plan
           return (
             <li key={plan.key} className={`site-pb-plan${featured ? ' is-featured' : ''}`} aria-labelledby={`pb-${plan.key}`}>
               <header><h3 id={`pb-${plan.key}`}>{plan.name}</h3>{featured ? <span className="site-pb-tag">Recommended</span> : null}</header>
-              <p className="site-pb-tagline">{plan.tagline}</p>
+              <p className="site-pb-tagline">{planFit[plan.key] ?? plan.tagline}</p>
               {/* keyed by the interval, so the figure re-enters when it changes */}
               <p className="site-pb-price" key={interval}><strong>{amount}</strong><span>{unit}</span></p>
               <p className="site-pb-note">{note}</p>

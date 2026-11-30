@@ -5,23 +5,47 @@ import { isSignedIn } from './site-auth';
 import { pageMeta, siteUrl } from './site-meta';
 import { HeroStage } from './demos/hero-stage';
 import { Chaos } from './demos/chaos';
-import { Ecosystem } from './demos/ecosystem';
 import { DayStory } from './demos/day-story';
-import { TaskBoard } from './demos/task-board';
 import { AiDemo } from './demos/ai-demo';
-import { AutomationFlow } from './demos/automation-flow';
-import { WorkTrail } from './demos/capability-demos';
+import { Icon } from '../workspace/home-icons';
+import type { IconName } from '../workspace/home-icons';
 
-export const metadata = { ...pageMeta('/', 'AVEN. Your entire world, organised.', 'One calm workspace for tasks, projects, documents, databases, your calendar, files, messages and an AI assistant that knows your work.'), title: { absolute: 'AVEN. Your entire world, organised.' } };
+export const metadata = { ...pageMeta('/', 'AVEN. Your entire world, organised.', 'One app for your to-do list, projects, notes, files, calendar and team chat, with an AI helper that asks before it changes anything. For students, freelancers and small teams. Free plan, no card needed.'), title: { absolute: 'AVEN. Your entire world, organised.' } };
 
+// Plain words first; /security has the detail. Every line describes what the product does today.
 const trust = [
-  ['Checked on the server', 'Every request is checked against the person’s role in that workspace. Hiding a button is never the only protection.'],
-  ['Asks before acting', 'AVEN Intelligence proposes; you see exactly what would change and confirm. It works with your permissions, never around them.'],
-  ['Yours to take', 'Export everything at any time, or delete your account. Downgrading a plan never deletes anything.'],
-  ['Clients see only what you share', 'A client space shows chosen milestones, documents and files from one project. Outside people never become members of your workspace.'],
-  ['Keeps going offline', 'Task edits, document drafts and captures wait on your device and are sent once when you reconnect. AVEN. says plainly what needs a connection.'],
-  ['Specialists for secrets', 'Sign-in is handled by Clerk and payments by Stripe, so AVEN. never stores your password or card number.'],
+  ['Only the right people see your work', 'Everyone has a role, from owner to guest, and AVEN. checks it on its servers every time, not just by hiding buttons.'],
+  ['The AI asks first', 'AVEN Intelligence suggests changes and shows exactly what would change. Nothing happens until you say yes, and you can undo it.'],
+  ['Your data is yours', 'Download a copy or delete your account at any time. Moving to a smaller plan never deletes anything.'],
+  ['Clients see only what you share', 'A client space shows just the milestones, documents and files you pick from one project.'],
+  ['We never see your password or card', 'Sign-in is handled by Clerk and payments by Stripe, two specialist services, so AVEN. never stores either.'],
+  ['Keeps working when the internet drops', 'Task changes, document writing and quick notes stay on your device and are sent when you are back online.'],
 ] as const;
+
+/** Who AVEN. is for, each with one thing they would actually do in it. */
+const audiences = [
+  { icon: 'calendar' as IconName, title: 'Students', body: 'Keep assignments, readings and deadlines in one place. Share a group project with up to two classmates on the Free plan, write the report together, and ask the assistant what is due this week.', href: '/features/projects', link: 'How projects work' },
+  { icon: 'folder' as IconName, title: 'Freelancers and individuals', body: 'Run each client job as a project with its tasks, files and deadlines. A client space lets a client see only what you choose and send you requests.', href: '/features/client-spaces', link: 'How client spaces work' },
+  { icon: 'users' as IconName, title: 'Small teams', body: 'Give everyone a role so people see and change only what they should. Plan, write and talk in one place. Business is priced per person, and guests are free.', href: '/teams', link: 'AVEN. for teams' },
+];
+
+/** What happens after "Start free", step by step. Each step is how sign-up and the first workspace work today. */
+const steps = [
+  ['Create a free account', 'Sign up with your email address. No card is needed, and the Free plan never runs out.'],
+  ['Get your own workspace', 'A workspace is your private space in AVEN. You get one straight away, and you can make more for a team or a class later.'],
+  ['Add your work', 'Write your first tasks, or start a project from one of more than fifty ready-made plans, with the steps already filled in.'],
+  ['Bring your calendar and your people', 'Connect Google or Outlook Calendar, import tasks from a spreadsheet (CSV), and invite others by email when you are ready.'],
+] as const;
+
+/** The parts most people use every day, in plain words. Everything else is one click away on the product page. */
+const core: { slug: string; icon: IconName; name: string; body: string }[] = [
+  { slug: 'tasks', icon: 'tasks', name: 'Tasks', body: 'Your to-do list. Give each thing a date and a person, then tick it off.' },
+  { slug: 'projects', icon: 'layers', name: 'Projects', body: 'A bigger piece of work, like a group assignment or a client job, with its tasks, files and deadlines together.' },
+  { slug: 'calendar', icon: 'calendar', name: 'Calendar', body: 'Your events and due dates in one calendar. Works with Google and Outlook Calendar.' },
+  { slug: 'documents', icon: 'doc', name: 'Documents', body: 'Write notes, plans and reports, alone or together, and share them with a link.' },
+  { slug: 'messages', icon: 'chat', name: 'Messages', body: 'Chat with your team in channels and direct messages, right next to the work.' },
+  { slug: 'intelligence', icon: 'sparkle', name: 'AVEN Intelligence', body: 'Ask about your own work. It can suggest tasks or changes, and nothing happens until you say yes.' },
+];
 
 /** Splits a headline into words that rise into view one after another. */
 const words = (text: string) => text.split(' ').map((word, i) => <span key={word + i} className="site-line site-word"><span style={{ ['--i' as string]: i }}>{word}</span></span>);
@@ -39,40 +63,64 @@ export default async function HomePage() {
       <section className="site-hero2">
         <div className="site-wrap site-hero2-grid">
           <div className="site-hero2-copy">
-            <p className="site-kicker">Projects · Tasks · Documents · Calendar · AI</p>
+            <p className="site-kicker">For students, freelancers and small teams</p>
             <h1 className="site-display-xl" aria-label="Your entire world, organised.">
               <span aria-hidden="true">{words('Your entire world,')}<span className="site-line site-word"><span style={{ ['--i' as string]: 3 }}><em>organised</em><span className="site-dot" /></span></span></span>
             </h1>
-            <p className="site-hero2-lead">Your projects, tasks, documents, calendar, files and conversations, in one calm workspace with an assistant that knows your work and asks before it acts.</p>
+            <p className="site-hero2-lead">One app for your to-do list, projects, notes, files, calendar and team chat, with an AI helper that suggests changes and only makes them when you say yes.</p>
             <div className="site-actions">
               <Link className="site-button site-button-large" href={signedIn ? '/workspace' : '/sign-up'}>{signedIn ? 'Open AVEN.' : 'Start free'} <span className="site-arrow" aria-hidden="true">→</span></Link>
-              <Link className="site-button-quiet site-button-large" href="#tour">Take the tour</Link>
+              <Link className="site-button-quiet site-button-large" href="#how">See how it works</Link>
             </div>
-            <p className="site-hero2-meta"><span>Free plan</span>{from?.length ? <span>Paid from {formatPrice(Math.min(...from))} a month</span> : null}<span>English, Deutsch, Français, Español</span></p>
+            <p className="site-hero2-meta"><span>Free plan, no card needed</span>{from?.length ? <span>Paid plans from {formatPrice(Math.min(...from))} a month</span> : null}<span>English, Deutsch, Français, Español</span></p>
           </div>
           <HeroStage />
         </div>
       </section>
 
-      <section className="site-section" id="tour">
+      <section className="site-section">
         <div className="site-wrap site-chaos">
           <div className="site-section-head" data-reveal="left">
             <p className="site-kicker">The problem</p>
             <h2 className="site-statement">Your work is in more places than <em>you</em> are.</h2>
-            <p className="site-lead">A plan in one app, notes in another, files in a third, the decision in a chat nobody can find, and an AI that knows none of it. You become the glue.</p>
+            <p className="site-lead">A plan in one app, notes in another, files in a third, and the decision lost in a chat. You end up copying and searching between them, and your AI chat knows none of it.</p>
           </div>
           <Chaos />
         </div>
       </section>
 
-      <section className="site-section site-night">
+      <section className="site-section site-section-sand" aria-labelledby="who-title">
         <div className="site-wrap">
           <div className="site-section-head" data-reveal>
-            <p className="site-kicker">One workspace</p>
-            <h2 className="site-statement">Every part <em>already knows</em> the others.</h2>
-            <p className="site-lead">Same people, same permissions, same search. Choose any part to see what it does and what it works with.</p>
+            <p className="site-kicker">Who it’s for</p>
+            <h2 className="site-statement" id="who-title">Made for students, freelancers and <em>small teams</em>.</h2>
           </div>
-          <Ecosystem />
+          <ul className="site-audiences">
+            {audiences.map((item) => <li key={item.title}><Icon name={item.icon} size={22} /><h3 className="site-h3">{item.title}</h3><p className="site-body">{item.body}</p><Link className="site-arrow-link" href={item.href}>{item.link}</Link></li>)}
+          </ul>
+        </div>
+      </section>
+
+      <section className="site-section" id="how" aria-labelledby="how-title">
+        <div className="site-wrap site-split">
+          <div className="site-section-head" data-reveal="left">
+            <p className="site-kicker">How it works</p>
+            <h2 className="site-statement" id="how-title">Four steps to <em>get going</em>.</h2>
+            <p className="site-lead">Nothing to install: AVEN. runs in your browser on a computer, tablet or phone.</p>
+          </div>
+          <ol className="site-steps">{steps.map(([title, body]) => <li key={title}><h3 className="site-h3">{title}</h3><p className="site-body">{body}</p></li>)}</ol>
+        </div>
+      </section>
+
+      <section className="site-section site-night" aria-labelledby="core-title">
+        <div className="site-wrap">
+          <div className="site-section-head" data-reveal>
+            <p className="site-kicker">What’s inside</p>
+            <h2 className="site-statement" id="core-title">The parts you’ll use <em>every day</em>.</h2>
+            <p className="site-lead">They share the same people and the same search, so a task, its document and its deadline stay connected.</p>
+          </div>
+          <ul className="site-core">{core.map((item) => <li key={item.slug}><Link className="site-core-link" href={`/features/${item.slug}`}><Icon name={item.icon} size={22} /><strong>{item.name}</strong><span>{item.body}</span></Link></li>)}</ul>
+          <p className="site-actions"><Link className="site-arrow-link" href="/product#modules">See all 21 parts</Link></p>
         </div>
       </section>
 
@@ -83,29 +131,6 @@ export default async function HomePage() {
             <h2 className="site-statement">From the first coffee to <em>done</em>.</h2>
           </div>
           <DayStory />
-        </div>
-      </section>
-
-      <section className="site-section site-section-sand">
-        <div className="site-wrap">
-          <div className="site-section-head" data-reveal>
-            <p className="site-kicker">Connected work</p>
-            <h2 className="site-statement">From the first request to the <em>decision</em>, and after.</h2>
-            <p className="site-lead">A request is captured once, discussed with its context, decided with a reason, and watched until it is done. Follow one through.</p>
-          </div>
-          <WorkTrail />
-        </div>
-      </section>
-
-      <section className="site-section site-night">
-        <div className="site-wrap site-split">
-          <div className="site-section-head" data-reveal="left">
-            <p className="site-kicker">Try it</p>
-            <h2 className="site-statement">Move the work. Watch the <em>project</em> follow.</h2>
-            <p className="site-lead">In AVEN., progress is calculated from real tasks, never typed in by hand. Move a card and see.</p>
-            <span className="site-demo-note">Demo board, nothing is saved</span>
-          </div>
-          <TaskBoard />
         </div>
       </section>
 
@@ -121,23 +146,13 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="site-section site-section-sand">
-        <div className="site-wrap">
-          <div className="site-section-head" data-reveal>
-            <p className="site-kicker">Automations</p>
-            <h2 className="site-statement">Let the routine <em>run itself</em>.</h2>
-            <p className="site-lead">Triggers, conditions and steps, built visually. Pick one and watch it run.</p>
-          </div>
-          <AutomationFlow />
-        </div>
-      </section>
-
       <section className="site-section site-night">
         <div className="site-wrap site-split">
           <div className="site-section-head" data-reveal="left">
             <p className="site-kicker">Trust</p>
-            <h2 className="site-statement">Careful with <em>everything</em>.</h2>
-            <p className="site-lead">If AVEN. holds your whole world, it has to earn it. These are things the product does today, not promises.</p>
+            <h2 className="site-statement">Your work stays <em>yours</em>.</h2>
+            <p className="site-lead">These are things the product does today, not promises.</p>
+            <p className="site-actions"><Link className="site-arrow-link" href="/security">How AVEN. keeps your work safe</Link></p>
           </div>
           <ol className="site-trust-list">
             {trust.map(([title, body]) => <li key={title} data-reveal><h3 className="site-h3">{title}</h3><p className="site-body">{body}</p></li>)}
@@ -150,7 +165,7 @@ export default async function HomePage() {
           <div className="site-section-head" data-reveal>
             <p className="site-kicker">Pricing</p>
             <h2 className="site-statement">Start free. <em>Grow</em> when you need to.</h2>
-            <p className="site-lead">Prices in Australian dollars per workspace, billed monthly or yearly.</p>
+            <p className="site-lead">The Free plan never runs out. Plus and Pro are one price for the whole workspace; Business is priced per person. Australian dollars, monthly or yearly.</p>
           </div>
           <PlanCards plans={plans} signedIn={signedIn} />
           <p className="site-actions"><Link className="site-arrow-link" href="/pricing">Compare every plan</Link></p>

@@ -9,7 +9,7 @@ export type Feature = {
   slug: string;
   name: string;
   icon: IconName;
-  group: 'Plan' | 'Create' | 'Know' | 'Work together';
+  group: 'Plan your work' | 'Write and store' | 'Find and remember' | 'Work with others';
   /** One line for menus and grids. */
   line: string;
   title: string;
@@ -23,7 +23,7 @@ export type Feature = {
 
 export const features: Feature[] = [
   {
-    slug: 'tasks', name: 'Tasks', icon: 'tasks', group: 'Plan',
+    slug: 'tasks', name: 'Tasks', icon: 'tasks', group: 'Plan your work',
     line: 'Capture, plan and finish work: lists, boards and your own day.',
     title: 'Tasks that stay where the work is.',
     intro: 'Write a task the way you would say it, give it a date and a person, and it appears in the project, on the calendar and in My Tasks. Nothing to copy between tools.',
@@ -40,7 +40,7 @@ export const features: Feature[] = [
     related: ['projects', 'calendar', 'automations'],
   },
   {
-    slug: 'projects', name: 'Projects', icon: 'layers', group: 'Plan',
+    slug: 'projects', name: 'Projects', icon: 'layers', group: 'Plan your work',
     line: 'Goals, milestones, timelines and the team behind them.',
     title: 'Every project, from first idea to done.',
     intro: 'A project in AVEN. holds its tasks, milestones, files, team and budget in one place, so anyone can open it and see where things stand.',
@@ -55,7 +55,7 @@ export const features: Feature[] = [
     related: ['tasks', 'files', 'analytics', 'project-radar'],
   },
   {
-    slug: 'project-radar', name: 'Project Radar', icon: 'alert', group: 'Plan',
+    slug: 'project-radar', name: 'Project Radar', icon: 'alert', group: 'Plan your work',
     line: 'Early warning signs from your project data, each with its reasons.',
     title: 'See the warning signs earlier.',
     intro: 'Project Radar reads the project’s own tasks, dependencies and milestones and points out what may slip: overdue work that others are waiting on, blocked tasks with no owner, a milestone close at hand with a lot still open. Each warning shows the facts behind it and what you could do next.',
@@ -71,7 +71,7 @@ export const features: Feature[] = [
     related: ['projects', 'tasks', 'decisions'],
   },
   {
-    slug: 'calendar', name: 'Calendar', icon: 'calendar', group: 'Plan',
+    slug: 'calendar', name: 'Calendar', icon: 'calendar', group: 'Plan your work',
     line: 'Your events and deadlines, with Google and Outlook in sync.',
     title: 'One calendar for your time and your work.',
     intro: 'Meetings, deadlines and plans side by side. Connect Google Calendar or Outlook and changes travel both ways.',
@@ -86,7 +86,7 @@ export const features: Feature[] = [
     related: ['tasks', 'integrations', 'intelligence', 'meetings'],
   },
   {
-    slug: 'meetings', name: 'Meetings to Action', icon: 'clock', group: 'Plan',
+    slug: 'meetings', name: 'Meetings', icon: 'clock', group: 'Plan your work',
     line: 'Prepare with context, then turn reviewed outcomes into work.',
     title: 'Turn conversations into progress.',
     intro: 'Open a meeting from your calendar and AVEN. gathers what matters for it: open tasks, milestones, documents and decisions, each with the reason it was suggested. Afterwards, the actions and decisions in your notes become proposals you review one by one.',
@@ -102,7 +102,7 @@ export const features: Feature[] = [
     related: ['calendar', 'decisions', 'tasks'],
   },
   {
-    slug: 'capture', name: 'Universal Capture', icon: 'inbox', group: 'Plan',
+    slug: 'capture', name: 'Intake', icon: 'inbox', group: 'Plan your work',
     line: 'One intake for requests and ideas, routed when you decide.',
     title: 'Capture everything. Organise what matters.',
     intro: 'Intake is one place for incoming work: quick notes, requests and ideas, and requests from your client spaces. AVEN. suggests what each item is and where it belongs, with its reasons, and nothing moves until someone routes it.',
@@ -118,7 +118,7 @@ export const features: Feature[] = [
     related: ['tasks', 'client-spaces', 'decisions'],
   },
   {
-    slug: 'documents', name: 'Documents', icon: 'doc', group: 'Create',
+    slug: 'documents', name: 'Documents', icon: 'doc', group: 'Write and store',
     line: 'Write together in rich, structured documents.',
     title: 'Documents that think in blocks.',
     intro: 'Headings, lists, to-dos, tables, images, callouts, code, equations and diagrams, arranged in blocks you can move, convert and link. Several people can write in the same document at once.',
@@ -133,7 +133,7 @@ export const features: Feature[] = [
     related: ['knowledge', 'databases', 'intelligence'],
   },
   {
-    slug: 'databases', name: 'Databases', icon: 'database', group: 'Create',
+    slug: 'databases', name: 'Databases', icon: 'database', group: 'Write and store',
     line: 'Structured information with views, relations and formulas.',
     title: 'Structure for anything you keep track of.',
     intro: 'Clients, content plans, inventories, reading lists: build a database with the fields you need and look at it the way that suits the moment.',
@@ -147,7 +147,7 @@ export const features: Feature[] = [
     related: ['documents', 'analytics', 'automations'],
   },
   {
-    slug: 'whiteboards', name: 'Whiteboards', icon: 'grid', group: 'Create',
+    slug: 'whiteboards', name: 'Whiteboards', icon: 'grid', group: 'Write and store',
     line: 'Think visually with notes, shapes and live links to your work.',
     title: 'Room to think, connected to the work.',
     intro: 'A canvas for brainstorms, maps and plans, where a card can be a real task, document or project instead of a copy of one.',
@@ -161,7 +161,7 @@ export const features: Feature[] = [
     related: ['projects', 'documents', 'tasks'],
   },
   {
-    slug: 'offline', name: 'Work Offline', icon: 'refresh', group: 'Create',
+    slug: 'offline', name: 'Work Offline', icon: 'refresh', group: 'Write and store',
     line: 'Keep working in tasks, documents and capture when the connection drops.',
     title: 'Keep your work moving.',
     intro: 'When your connection drops, AVEN. says so, keeps your task edits, document drafts and quick captures on your device, and sends them when you are back. Everything else waits for a connection, and AVEN. tells you which is which.',
@@ -177,7 +177,7 @@ export const features: Feature[] = [
     related: ['tasks', 'documents', 'capture'],
   },
   {
-    slug: 'knowledge', name: 'Knowledge Hub', icon: 'paper', group: 'Know',
+    slug: 'knowledge', name: 'Knowledge Hub', icon: 'paper', group: 'Find and remember',
     line: 'What your team knows, organised and easy to find.',
     title: 'What you know, ready when you need it.',
     intro: 'Collect guides, decisions and reference material in one Knowledge Hub, add files to it, and find any of it by asking in your own words.',
@@ -191,7 +191,7 @@ export const features: Feature[] = [
     related: ['intelligence', 'documents', 'files', 'knowledge-confidence'],
   },
   {
-    slug: 'knowledge-confidence', name: 'Knowledge Confidence', icon: 'checkCircle', group: 'Know',
+    slug: 'knowledge-confidence', name: 'Knowledge Reviews', icon: 'checkCircle', group: 'Find and remember',
     line: 'Owners, review dates and early signs that guidance is out of date.',
     title: 'Knowledge your team can trace.',
     intro: 'Give each Knowledge item a steward and a review schedule. AVEN. shows when it was last confirmed, flags it when its sources change or another item seems to disagree, and tells AVEN Intelligence when an answer relies on something that may be out of date.',
@@ -207,7 +207,7 @@ export const features: Feature[] = [
     related: ['knowledge', 'decisions', 'intelligence'],
   },
   {
-    slug: 'decisions', name: 'Decisions & Commitments', icon: 'target', group: 'Know',
+    slug: 'decisions', name: 'Decisions', icon: 'target', group: 'Find and remember',
     line: 'Record decisions and connect them to the work they shape.',
     title: 'Decisions should move work forward.',
     intro: 'A decision is more than a note: it has an owner, a reason, a date and a status, and it shapes specific work. AVEN. keeps decisions and commitments connected to the projects, tasks, documents and events they affect, and when one changes, shows what needs a second look.',
@@ -223,7 +223,7 @@ export const features: Feature[] = [
     related: ['meetings', 'projects', 'knowledge-confidence'],
   },
   {
-    slug: 'files', name: 'Files', icon: 'folder', group: 'Know',
+    slug: 'files', name: 'Files', icon: 'folder', group: 'Find and remember',
     line: 'Files and folders next to the work they belong to.',
     title: 'Files with a place to live.',
     intro: 'Upload once and use everywhere: attach files to tasks, documents and messages, keep earlier versions, and see how much room your workspace has left.',
@@ -237,7 +237,7 @@ export const features: Feature[] = [
     related: ['knowledge', 'documents', 'messages'],
   },
   {
-    slug: 'intelligence', name: 'AVEN Intelligence', icon: 'sparkle', group: 'Know',
+    slug: 'intelligence', name: 'AVEN Intelligence', icon: 'sparkle', group: 'Find and remember',
     line: 'An assistant that knows your workspace and asks before it acts.',
     title: 'An assistant that knows your work.',
     intro: 'Ask about your projects, plan your week or draft a document. AVEN Intelligence reads the workspace you can see, shows its sources, and asks before it changes anything.',
@@ -251,7 +251,7 @@ export const features: Feature[] = [
     related: ['knowledge', 'automations', 'documents', 'ai-approvals'],
   },
   {
-    slug: 'ai-approvals', name: 'AI Actions & Approvals', icon: 'shield', group: 'Know',
+    slug: 'ai-approvals', name: 'AI Approvals', icon: 'shield', group: 'Find and remember',
     line: 'Review exactly what AI would change, then approve, edit or undo.',
     title: 'AI that works with your permission.',
     intro: 'AVEN Intelligence can draft tasks, documents and events and suggest changes to tasks, but every change waits for a person. Approvals shows each proposal with exactly what would change, keeps a record of what happened, and lets you undo what was applied.',
@@ -267,7 +267,7 @@ export const features: Feature[] = [
     related: ['intelligence', 'automations', 'workspaces'],
   },
   {
-    slug: 'messages', name: 'Messages', icon: 'chat', group: 'Work together',
+    slug: 'messages', name: 'Messages', icon: 'chat', group: 'Work with others',
     line: 'Channels and direct messages, live and in context.',
     title: 'Conversations next to the work.',
     intro: 'Channels for teams and topics, direct messages for everything else, and threads that keep a discussion in one place.',
@@ -281,7 +281,7 @@ export const features: Feature[] = [
     related: ['workspaces', 'files', 'tasks'],
   },
   {
-    slug: 'client-spaces', name: 'Client & Partner Spaces', icon: 'userPlus', group: 'Work together',
+    slug: 'client-spaces', name: 'Client Spaces', icon: 'userPlus', group: 'Work with others',
     line: 'Share chosen project milestones, documents and files with outside people.',
     title: 'Give clients a space of their own.',
     intro: 'A client space shares the milestones, documents and files you choose from one project, with the people you invite, and nothing else. They can send your team requests, and you can see what they opened and remove access at any time.',
@@ -297,7 +297,7 @@ export const features: Feature[] = [
     related: ['projects', 'capture', 'workspaces'],
   },
   {
-    slug: 'automations', name: 'Automations', icon: 'bolt', group: 'Work together',
+    slug: 'automations', name: 'Automations', icon: 'bolt', group: 'Work with others',
     line: 'Workflows that handle the routine for you.',
     title: 'Let the routine run itself.',
     intro: 'Build workflows that start when a task is created or changes status, on a schedule, or with a click, then check conditions and take the next steps for you.',
@@ -311,7 +311,7 @@ export const features: Feature[] = [
     related: ['tasks', 'intelligence', 'integrations'],
   },
   {
-    slug: 'analytics', name: 'Analytics', icon: 'chart', group: 'Work together',
+    slug: 'analytics', name: 'Analytics', icon: 'chart', group: 'Work with others',
     line: 'How work is going, from the work itself.',
     title: 'See how the work is going.',
     intro: 'Completion, workload and progress calculated from your real tasks and projects, so the numbers match what actually happened.',
@@ -324,7 +324,7 @@ export const features: Feature[] = [
     related: ['projects', 'tasks', 'workspaces'],
   },
   {
-    slug: 'workspaces', name: 'Workspaces', icon: 'users', group: 'Work together',
+    slug: 'workspaces', name: 'Workspaces & Roles', icon: 'users', group: 'Work with others',
     line: 'Members, roles, permissions and administration.',
     title: 'A workspace for every team.',
     intro: 'Invite people, give them the right role, and keep each workspace separate. Switch between workspaces in a click.',
@@ -339,7 +339,7 @@ export const features: Feature[] = [
   },
 ];
 
-export const featureGroups = ['Plan', 'Create', 'Know', 'Work together'] as const;
+export const featureGroups = ['Plan your work', 'Write and store', 'Find and remember', 'Work with others'] as const;
 export const featureBySlug = (slug: string) => features.find((feature) => feature.slug === slug);
 
 export type Integration = { name: string; kind: string; body: string; status: 'Available' | 'Built in' };

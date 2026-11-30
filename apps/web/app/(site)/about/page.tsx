@@ -19,7 +19,7 @@ export default async function AboutPage() {
       <section className="site-page-hero">
         <div className="site-wrap">
           <p className="site-eyebrow">About</p>
-          <h1 className="site-h1">Your entire world, organised.</h1>
+          <h1 className="site-h1">Why AVEN. exists.</h1>
           <p className="site-lead">AVEN. exists because modern work is spread across too many places. We are building one workspace where planning, writing, knowing, talking and scheduling happen together.</p>
         </div>
       </section>

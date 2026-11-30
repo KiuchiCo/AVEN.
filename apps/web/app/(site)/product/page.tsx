@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Cta, Shot } from '../site-parts';
 import { Ecosystem } from '../demos/ecosystem';
 import { features } from '../site-content';
-import { DayStory } from '../demos/day-story';
+import { WorkTrail } from '../demos/capability-demos';
 import { isSignedIn } from '../site-auth';
 import { pageMeta } from '../site-meta';
 
@@ -57,19 +57,20 @@ export default async function ProductPage() {
           <div className="site-section-head" data-reveal>
             <p className="site-kicker">{features.length} parts, one product</p>
             <h2 className="site-statement">Explore how it <em>fits together</em>.</h2>
-            <p className="site-lead">Choose any part to see what it does and which parts it works with.</p>
+            <p className="site-lead">Everything AVEN. does, grouped by what you use it for. Choose any part to see what it does and which parts it works with.</p>
           </div>
           <Ecosystem />
         </div>
       </section>
 
-      <section className="site-section">
+      <section className="site-section site-section-sand">
         <div className="site-wrap">
           <div className="site-section-head" data-reveal>
-            <p className="site-kicker">A day in AVEN.</p>
-            <h2 className="site-statement">One workspace, from morning to <em>done</em>.</h2>
+            <p className="site-kicker">Connected work</p>
+            <h2 className="site-statement">From the first request to the <em>decision</em>, and after.</h2>
+            <p className="site-lead">A request is captured once, discussed with its context, decided with a reason, and watched until it is done. Follow one through.</p>
           </div>
-          <DayStory />
+          <WorkTrail />
         </div>
       </section>
 

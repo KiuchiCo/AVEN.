@@ -4,12 +4,12 @@ import { accessibilityProblems, sidewaysOverflow } from '../helpers';
 /** The public website: every page, its links, menus, forms and search-engine files. Signed out throughout. */
 const pages = ['/', '/product', '/features/tasks', '/features/projects', '/features/calendar', '/features/documents', '/features/databases', '/features/whiteboards', '/features/knowledge', '/features/files', '/features/intelligence',
   '/features/messages', '/features/automations', '/features/analytics', '/features/workspaces',
-  '/features/decisions', '/features/meetings', '/features/project-radar', '/features/capture', '/features/ai-approvals', '/features/offline', '/features/knowledge-confidence', '/features/client-spaces', '/integrations', '/pricing', '/enterprise', '/about', '/contact', '/faq', '/help', '/help/getting-started', '/help/topics/plans-billing', '/help/plans-and-billing', '/help/permission-model', '/help/what-ai-can-access', '/legal/privacy', '/legal/terms'];
+  '/features/decisions', '/features/meetings', '/features/project-radar', '/features/capture', '/features/ai-approvals', '/features/offline', '/features/knowledge-confidence', '/features/client-spaces', '/integrations', '/pricing', '/teams', '/security', '/enterprise', '/about', '/contact', '/faq', '/help', '/help/getting-started', '/help/topics/plans-billing', '/help/plans-and-billing', '/help/permission-model', '/help/what-ai-can-access', '/legal/privacy', '/legal/terms'];
 
 test.describe('every website page', () => {
   for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     test(`loads with one heading, a title and description, no WCAG 2.2 AA violations and no sideways scroll at ${width} px`, async ({ page }) => {
-      test.setTimeout(420_000); // 33 pages, each checked for accessibility
+      test.setTimeout(480_000); // 35 pages, each checked for accessibility
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ reducedMotion: 'reduce' }); // contrast is checked on content at rest, not halfway through a scroll reveal
       const errors: string[] = []; page.on('pageerror', (error) => errors.push(error.message));
@@ -74,7 +74,7 @@ test.describe('website navigation', () => {
 
   test('sign-in and sign-up entry points open Clerk, and the app stays protected', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Get started' }).first().click();
+    await page.getByRole('link', { name: 'Start free' }).first().click();
     await expect(page).toHaveURL(/\/sign-up/);
     await page.goto('/');
     await page.getByRole('link', { name: 'Sign in' }).first().click();
@@ -185,7 +185,7 @@ test.describe('the interactive demos (nothing is saved)', () => {
   });
 
   test('the ecosystem map shows a part, its connections and a link to its page', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/product');
     const map = page.getByRole('group', { name: 'Parts of AVEN.' });
     await map.getByRole('button', { name: 'Calendar' }).click();
     await expect(map.getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-pressed', 'true');
@@ -198,7 +198,7 @@ test.describe('the interactive demos (nothing is saved)', () => {
   });
 
   test('the board moves cards and the progress follows', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/features/tasks');
     await expect(page.getByText('1 of 5 done')).toBeVisible();
     await page.locator('.site-board-card', { hasText: 'Finalise launch announcement' }).getByRole('button', { name: /^Done ✓/ }).click();
     await expect(page.getByRole('region', { name: 'Done' }).locator('strong', { hasText: 'Finalise launch announcement' })).toBeVisible();
@@ -214,14 +214,14 @@ test.describe('the interactive demos (nothing is saved)', () => {
   });
 
   test('a workflow runs step by step', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/features/automations');
     await page.getByRole('button', { name: 'Every Monday at 9:00' }).click();
     await expect(page.getByText(/Run recorded/)).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('.site-flow-step.is-lit')).toHaveCount(4);
   });
 
   test('a failed run shows which step failed, why, and that later steps did not run', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/features/automations');
     await page.locator('.site-flow').scrollIntoViewIfNeeded();
     await expect(page.locator('.site-flow-step.is-lit').first()).toBeVisible(); // the automatic first run proves the page is interactive
     await page.getByRole('button', { name: 'A run that fails' }).click();
@@ -286,10 +286,11 @@ test.describe('connected-work pages', () => {
     test.setTimeout(120_000);
     await page.goto('/');
     await page.getByRole('button', { name: 'Product' }).click();
-    for (const name of ['Decisions & Commitments', 'Meetings to Action', 'Project Radar', 'Universal Capture', 'AI Actions & Approvals', 'Work Offline', 'Knowledge Confidence', 'Client & Partner Spaces']) await expect(page.locator('#site-product-menu').getByRole('link', { name })).toBeVisible();
+    for (const name of ['Decisions', 'Meetings', 'Project Radar', 'Intake', 'AI Approvals', 'Work Offline', 'Knowledge Reviews', 'Client Spaces']) await expect(page.locator('#site-product-menu').getByRole('link', { name })).toBeVisible();
     await page.keyboard.press('Escape');
 
-    // The homepage follows one request through Intake, a meeting, a decision and the radar.
+    // The product page follows one request through Intake, a meeting, a decision and the radar.
+    await page.goto('/product');
     await page.getByRole('button', { name: 'Next: discussed' }).click();
     await expect(page.locator('.site-trail-card')).toContainText('Launch review, Tuesday');
 
@@ -315,5 +316,40 @@ test.describe('connected-work pages', () => {
     await expect(page.getByText('Pricing notes')).toHaveCount(0);
     await expect(page.getByText('Creative brief')).toBeVisible();
     expect(await accessibilityProblems(page)).toEqual([]);
+  });
+});
+
+// The website clarity benchmark (docs/website-clarity-audit/BENCHMARK.md): the first screen says what AVEN. is, who it is for and
+// that it is free without a card; every price says what it covers; teams and security each have one page in the header.
+test.describe('website clarity essentials', () => {
+  test('the first screen says what it is, who it is for and how to start; the header answers team, price, security and help', async ({ page }) => {
+    await page.goto('/');
+    const hero = page.locator('.site-hero2');
+    await expect(hero).toContainText('For students, freelancers and small teams');
+    await expect(hero).toContainText('One app for your to-do list, projects, notes, files, calendar and team chat');
+    await expect(hero).toContainText('no card needed');
+    const nav = page.getByRole('navigation', { name: 'Main' }).first();
+    for (const name of ['Teams', 'Pricing', 'Security', 'Help']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+    await hero.getByRole('link', { name: 'See how it works' }).click();
+    await expect(page).toHaveURL(/#how$/);
+    await expect(page.locator('#how li')).toHaveCount(4);
+    await expect(page.getByRole('heading', { name: 'Made for students, freelancers and small teams.' })).toBeVisible();
+  });
+
+  test('every plan says what its price covers, and AI credits are explained next to the prices', async ({ page }) => {
+    await page.goto('/pricing');
+    const plans = page.locator('.site-pb-plan');
+    await expect(plans).toHaveCount(4);
+    for (const [name, unit] of [['Plus', 'whole workspace'], ['Pro', 'whole workspace'], ['Business', 'per person']]) await expect(plans.filter({ has: page.getByRole('heading', { name, exact: true }) })).toContainText(unit);
+    await expect(page.getByRole('heading', { name: 'What are AI credits?' })).toBeVisible();
+    await expect(page.locator('.site-pricing-facts')).not.toContainText('per workspace');
+  });
+
+  test('the teams and security pages answer roles, outside people, plan size and what is not claimed', async ({ page }) => {
+    await page.goto('/teams');
+    await expect(page.getByRole('heading', { name: 'Which plan fits your team?' })).toBeVisible();
+    for (const name of ['Guests', 'Client spaces', 'Share links']) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await page.goto('/security');
+    for (const name of ['Who can see your work', 'What the AI can and can’t do', 'What we don’t claim']) await expect(page.getByRole('heading', { name })).toBeVisible();
   });
 });

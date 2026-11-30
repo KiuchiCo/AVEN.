@@ -350,11 +350,11 @@ export function ClientSpaceDemo() {
   );
 }
 
-/* Homepage: one request, followed from Intake through a meeting and a decision to the project radar. */
+/* Product overview: one request, followed from Intake through a meeting and a decision to the project radar. */
 const trailSteps = [
-  { key: 'capture', label: 'Captured', title: '“Can we launch a week later?”', body: 'A client asks from their client space. It lands in Intake, suggested as a decision about Autumn launch, with its reasons.', href: '/features/capture', link: 'Universal Capture' },
-  { key: 'meeting', label: 'Discussed', title: 'Launch review, Tuesday', body: 'The meeting’s agenda brings in the request, the overdue venue booking and the milestone. Notes become proposals you review.', href: '/features/meetings', link: 'Meetings to Action' },
-  { key: 'decision', label: 'Decided', title: 'Launch on 24 October', body: 'Recorded with its owner and reason, linked to the project and its tasks. The tasks it touches are listed for review.', href: '/features/decisions', link: 'Decisions & Commitments' },
+  { key: 'capture', label: 'Captured', title: '“Can we launch a week later?”', body: 'A client asks from their client space. It lands in Intake, suggested as a decision about Autumn launch, with its reasons.', href: '/features/capture', link: 'Intake' },
+  { key: 'meeting', label: 'Discussed', title: 'Launch review, Tuesday', body: 'The meeting’s agenda brings in the request, the overdue venue booking and the milestone. Notes become proposals you review.', href: '/features/meetings', link: 'Meetings' },
+  { key: 'decision', label: 'Decided', title: 'Launch on 24 October', body: 'Recorded with its owner and reason, linked to the project and its tasks. The tasks it touches are listed for review.', href: '/features/decisions', link: 'Decisions' },
   { key: 'radar', label: 'Watched', title: 'Milestone 6 days away, 4 tasks open', body: 'Project Radar keeps an eye on the new plan and says why when something may slip, with the facts behind it.', href: '/features/project-radar', link: 'Project Radar' },
 ];
 export function WorkTrail() {

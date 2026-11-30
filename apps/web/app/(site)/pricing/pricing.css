@@ -1,7 +1,7 @@
 /* Pricing page: an editorial hero, then the plans as one board with a Monthly / Yearly switch. Scoped under .site, light only. */
 .site-pricing-hero { padding: clamp(32px, 5vw, 72px) 0 clamp(16px, 2vw, 28px); }
 .site-pricing-hero-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px clamp(32px, 5vw, 80px); align-items: end; margin-top: 18px; }
-.site-pricing-title { font-family: var(--s-display); font-weight: 500; font-size: clamp(2.8rem, 1rem + 6vw, 7rem); line-height: .95; letter-spacing: -0.035em; color: var(--s-ink); max-width: 13ch; }
+.site-pricing-title { font-family: var(--s-display); font-weight: 500; font-size: clamp(2.4rem, 1rem + 3.6vw, 4.6rem); line-height: 1; letter-spacing: -0.03em; color: var(--s-ink); max-width: 15ch; } /* sized so the plans start on the first screen */
 .site-pricing-title em { font-style: italic; font-weight: 400; color: var(--s-bronze-ink); }
 .site-pricing-hero-grid > div { display: grid; gap: 20px; }
 .site-pricing-facts { display: grid; gap: 8px; padding-top: 18px; border-top: 1px solid var(--s-border); }

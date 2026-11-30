@@ -29,3 +29,13 @@ export const featureNames: Record<PublicPlan['features'][number], string> = {
   auditLog: 'Audit log',
   rolePermissions: 'Custom role permissions',
 };
+
+/** Who each plan suits, in plain words (the website's own guidance; limits and prices still come from the live catalogue). */
+export const planFit: Record<string, string> = {
+  FREE: 'For trying AVEN. or a small group project: up to 3 people.',
+  PLUS: 'For one person, or up to 3 people, who need more room.',
+  PRO: 'For up to 5 people who want AI agents, analytics and smarter automations.',
+  BUSINESS: 'For teams of any size, priced per person. Guests are free.',
+};
+/** What a price covers: the whole workspace, or each member. */
+export const planUnit = (plan: PublicPlan): string => (plan.priceCents === 0 ? 'forever, no card needed' : plan.perSeat ? 'per person, per month' : 'per month, whole workspace');

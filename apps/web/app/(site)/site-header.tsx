@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../workspace/home-icons';
 import { featureGroups, features } from './site-content';
 
-const links = [['Pricing', '/pricing'], ['Enterprise', '/enterprise'], ['Help', '/help']] as const;
+// The four questions visitors ask first: is it for my team, what does it cost, can I trust it, where is help.
+const links = [['Teams', '/teams'], ['Pricing', '/pricing'], ['Security', '/security'], ['Help', '/help']] as const;
 
 /** The website's header: a Product menu (a disclosure, not an ARIA menu, so it reads as plain links), and one panel holding everything on phones. */
 export function SiteHeader({ signedIn }: { signedIn: boolean }) {
@@ -27,7 +28,7 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
   const done = () => setOpen(null);
   const account = signedIn
     ? <Link className="site-button" href="/workspace" onClick={done}>Open AVEN.</Link>
-    : <><Link className="site-link-quiet" href="/sign-in" onClick={done}>Sign in</Link><Link className="site-button" href="/sign-up" onClick={done}>Get started</Link></>;
+    : <><Link className="site-link-quiet" href="/sign-in" onClick={done}>Sign in</Link><Link className="site-button" href="/sign-up" onClick={done}>Start free</Link></>;
 
   return (
     <header className="site-header" ref={header} data-open={open ?? undefined}>
@@ -73,6 +74,7 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
             <Link href="/product" onClick={done}>Product overview <span aria-hidden="true">→</span></Link>
             <Link href="/integrations" onClick={done}>Integrations <span aria-hidden="true">→</span></Link>
             <Link href="/pricing" onClick={done}>Pricing <span aria-hidden="true">→</span></Link>
+            <Link href="/enterprise" onClick={done}>Enterprise <span aria-hidden="true">→</span></Link>
           </div>
         </div>
       </div>
@@ -86,6 +88,8 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
           </details>
           <Link href="/integrations" onClick={done}>Integrations</Link>
           {links.map(([label, href]) => <Link key={href} href={href} onClick={done}>{label}</Link>)}
+          <Link href="/enterprise" onClick={done}>Enterprise</Link>
+          <Link href="/faq" onClick={done}>FAQ</Link>
           <Link href="/about" onClick={done}>About</Link>
           <Link href="/contact" onClick={done}>Contact</Link>
         </nav>
