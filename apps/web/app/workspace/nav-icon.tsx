@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /** The one icon set for workspace navigation: the dock, its Apps panel and the top bar. */
-export type IconName = 'apps' | 'folder' | 'settings' | 'bell' | 'back' | 'forward' | 'home' | 'inbox' | 'tasks' | 'labels' | 'projects' | 'documents' | 'files' | 'whiteboards' | 'messages' | 'analytics' | 'knowledge' | 'decisions' | 'meetings' | 'intake' | 'calendar' | 'databases' | 'intelligence' | 'approvals' | 'automations' | 'activity' | 'people' | 'menu' | 'search';
+export type IconName = 'apps' | 'folder' | 'settings' | 'bell' | 'back' | 'forward' | 'home' | 'inbox' | 'tasks' | 'labels' | 'projects' | 'documents' | 'files' | 'whiteboards' | 'messages' | 'analytics' | 'knowledge' | 'decisions' | 'meetings' | 'intake' | 'calendar' | 'databases' | 'intelligence' | 'approvals' | 'automations' | 'activity' | 'people' | 'menu' | 'search' | 'pulse' | 'planner' | 'focus' | 'workload';
 
 export function NavIcon({ name }: { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
@@ -21,6 +21,10 @@ export function NavIcon({ name }: { name: IconName }) {
     decisions: <><circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="12" cy="18" r="2.5" /><path d="M8 7.5 10.8 16M16 7.5 13.2 16M8.5 6h7" /></>,
     knowledge: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z" /><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h6" /></>,
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18" /></>,
+    pulse: <><path d="M3 12h4l2.5-6 4 12 2.5-6H21" /></>,
+    planner: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 14h4M8 17.5h7" /></>,
+    focus: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></>,
+    workload: <><path d="M4 6h11M4 12h16M4 18h8" /></>,
     databases: <><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>,
     intelligence: <><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z" /><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" /></>,
     approvals: <><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>,

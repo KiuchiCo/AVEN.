@@ -2,13 +2,14 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+process.env.NEXT_PUBLIC_API_BASE_URL ??= 'http://api.test';
 let pathname = '/workspace';
 vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@clerk/nextjs', () => ({ useAuth: () => ({ isLoaded: true, getToken: async () => 'test-token' }) }));
 vi.mock('../app/workspace/favourites', () => ({ useFavourites: () => ({ items: [{ id: 'f1', href: '/workspace/documents/d1', title: 'Launch plan' }] }) }));
 const { DockProvider, WorkspaceDock, useDock, useDockState } = await import('../app/workspace/dock');
 const { DockCard } = await import('../app/workspace/settings/dock-card');
-const { dockOrder } = await import('../app/workspace/workspace-navigation');
+const { dockCore, moreApps } = await import('../app/workspace/workspace-navigation');
 
 function Harness({ saved, children }: { saved?: string | null; children: ReactNode }) {
   const dock = useDockState(saved);
@@ -49,30 +50,73 @@ describe('dock position setting', () => {
   });
 });
 
+const Dock = ({ unread = 0 }: { unread?: number }) => <Harness><WorkspaceDock unread={unread} workspaceId="w1" canCreate /></Harness>;
+const projects = [{ id: 'p1', name: 'Website Redesign', status: 'IN_PROGRESS' }, { id: 'p2', name: 'Old archive', status: 'ARCHIVED' }, { id: 'p3', name: 'Mobile App Launch', status: 'PLANNING' }];
+const serveProjects = () => vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(projects), { status: 200, headers: { 'content-type': 'application/json' } }));
+
 describe('the dock', () => {
-  it('links to every destination once, then pinned pages, with no Apps menu', () => {
-    render(<Harness><WorkspaceDock unread={3} /></Harness>);
+  it('holds only the everyday destinations, then More apps; pinned pages are in the panel, not on the dock', () => {
+    render(<Dock unread={3} />);
     const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
-    const hrefs = within(nav).getAllByRole('link').map((link) => link.getAttribute('href'));
-    expect(hrefs).toEqual([...dockOrder, '/workspace/documents/d1']);
-    expect(within(nav).queryByRole('button', { name: /apps/i })).toBeNull();
+    expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([...dockCore]);
+    const more = within(nav).getByRole('button', { name: 'More apps' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
     expect(within(nav).getByRole('link', { name: /Inbox/ }).contains(within(nav).getByLabelText('3 unread'))).toBe(true);
-    expect((within(nav).getByRole('button', { name: 'Show earlier destinations' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('highlights the destination a nested page belongs to, and only that one', () => {
-    pathname = '/workspace/knowledge/review';
-    render(<Harness><WorkspaceDock unread={0} /></Harness>);
-    const current = screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page');
-    expect(current.map((link) => link.textContent)).toEqual(['Knowledge']);
+  it('highlights the most specific destination: a page behind More apps lights up the button, not AI or anything else on the dock', () => {
+    pathname = '/workspace/intelligence/pulse';
+    render(<Dock />);
+    expect(screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page')).toEqual([]);
+    expect(screen.getByRole('button', { name: 'More apps' }).className).toContain('is-active');
+    serveProjects(); fireEvent.click(screen.getByRole('button', { name: 'More apps' }));
+    const current = within(screen.getByRole('dialog', { name: 'More apps' })).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page');
+    expect(current.map((link) => link.textContent)).toEqual(['Pulse']);
   });
 
-  it('moves focus along the dock with the arrow keys, Home and End', () => {
-    render(<Harness><WorkspaceDock unread={0} /></Harness>);
+  it('a nested page of an everyday destination highlights that destination only', () => {
+    pathname = '/workspace/projects/p1/tasks';
+    render(<Dock />);
+    expect(screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['Projects']);
+    expect(screen.getByRole('button', { name: 'More apps' }).className).not.toContain('is-active');
+  });
+
+  it('More apps lists every other app, pinned pages and the live projects (not archived ones), filters them, and closes with Escape', async () => {
+    const fetch = serveProjects();
+    render(<Dock />);
+    const more = screen.getByRole('button', { name: 'More apps' });
+    fireEvent.click(more);
+    const panel = screen.getByRole('dialog', { name: 'More apps' });
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    const hrefs = () => within(panel).getAllByRole('link').map((link) => link.getAttribute('href'));
+    for (const href of moreApps.flatMap((group) => group.items)) expect(hrefs()).toContain(href);
+    for (const href of dockCore.filter((href) => href !== '/workspace/projects')) expect(hrefs()).not.toContain(href);
+    expect(within(panel).getByRole('link', { name: /Launch plan/ }).getAttribute('href')).toBe('/workspace/documents/d1');
+    await within(panel).findByRole('link', { name: /Website Redesign/ });
+    expect(String(fetch.mock.calls[0][0])).toMatch(/\/workspaces\/w1\/projects$/);
+    expect(within(panel).queryByText('Old archive')).toBeNull();
+    expect(within(panel).getByRole('link', { name: '+ New project' }).getAttribute('href')).toBe('/workspace/projects?new=1');
+
+    const find = within(panel).getByRole('searchbox');
+    expect(document.activeElement).toBe(find);
+    fireEvent.change(find, { target: { value: 'mobile' } });
+    expect(hrefs()).toEqual(['/workspace/projects', '/workspace/projects/p3']);
+    fireEvent.change(find, { target: { value: 'zzz' } });
+    expect(within(panel).getByRole('status').textContent).toContain('Nothing matches');
+    fireEvent.change(find, { target: { value: 'white' } });
+    fireEvent.keyDown(find, { key: 'ArrowDown' });
+    expect(document.activeElement?.getAttribute('href')).toBe('/workspace/whiteboards');
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(more);
+  });
+
+  it('moves focus along the dock with the arrow keys, Home and End, ending on More apps', () => {
+    render(<Dock />);
     const home = screen.getByRole('link', { name: 'Home' }); home.focus();
     fireEvent.keyDown(home, { key: 'ArrowRight' }); expect(document.activeElement).toBe(screen.getByRole('link', { name: /Inbox/ }));
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' }); expect(document.activeElement).toBe(home);
-    fireEvent.keyDown(home, { key: 'End' }); expect(document.activeElement).toBe(screen.getByRole('link', { name: /Launch plan/ }));
+    fireEvent.keyDown(home, { key: 'End' }); expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More apps' }));
     fireEvent.keyDown(document.activeElement!, { key: 'Home' }); expect(document.activeElement).toBe(home);
   });
 });

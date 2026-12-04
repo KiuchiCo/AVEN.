@@ -157,7 +157,7 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
             {ready ? <Fragment key={session.workspace.id}>{children}</Fragment> : <div className="ds-skeleton" aria-busy="true" aria-label={t('shell.loading')}><i /><i /><i /></div>}
           </main>
         </div>
-        <WorkspaceDock unread={unread} />
+        <WorkspaceDock unread={unread} workspaceId={session.workspace.id} canCreate={session.workspace.role !== 'GUEST'} />
       </div>
       </DockProvider>
       </TaskSyncProvider>
