@@ -26,6 +26,8 @@ export function ProjectsDirectory() {
   const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const [query, setQuery] = useState(''); const [status, setStatus] = useState('ALL'); const [sort, setSort] = useState<DirectorySort>('UPDATED');
   const [creating, setCreating] = useState<{ templateId?: string } | null>(null);
+  // ?new=1 (the dock's More apps panel) opens the new-project dialog straight away.
+  const startNew = params.get('new') === '1';
 
   const reload = useCallback(async () => {
     const [projectRows, templateRows, memberRows] = await Promise.all([request<Project[]>('/projects'), request<ProjectTemplate[]>('/projects/project-templates'), request<Member[]>('/members')]);
@@ -70,6 +72,6 @@ export function ProjectsDirectory() {
             : <div className="pw-cards">{rows.map((project) => <ProjectCard key={project.id} project={project} />)}</div>}
     </> : <TemplatesTab templates={templates} ready={!loading && !error} reload={reload} onUse={(template) => setCreating({ templateId: template.id })} onMessage={(message) => { setError(''); setNotice(message); }} onError={(message) => { setNotice(''); setError(message); }} />}
 
-    {creating && <NewProjectDialog templates={templates} members={members} initialTemplateId={creating.templateId} onClose={() => setCreating(null)} />}
+    {(creating ?? startNew) && <NewProjectDialog templates={templates} members={members} initialTemplateId={creating?.templateId} onClose={() => { setCreating(null); if (startNew) router.replace('/workspace/projects', { scroll: false }); }} />}
   </div>;
 }

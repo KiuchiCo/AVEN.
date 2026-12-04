@@ -8,9 +8,10 @@ import type { Key } from '../i18n/en';
 import { haptic } from '../mobile/native';
 import { apiFetch } from './connection-error';
 import { useFavourites } from './favourites';
+import { MoreAppsPanel } from './more-apps';
 import { NavIcon, type IconName } from './nav-icon';
 import { useAuth } from './use-token';
-import { dockOrder, workspaceNavigation } from './workspace-navigation';
+import { dockCore, moreApps, workspaceNavigation } from './workspace-navigation';
 
 /** Where the navigation dock floats. Saved on the account (PATCH /session/me), so it follows the person to every device. */
 export type DockPosition = 'bottom' | 'left' | 'right';
@@ -48,14 +49,21 @@ type Destination = { href: string; key: Key; icon: IconName };
 /** Shorter names where the dock's width matters; everywhere else the module keeps its full name. */
 const dockLabels: Partial<Record<string, Key>> = { '/workspace/tasks': 'dock.tasks', '/workspace/intelligence': 'dock.ai' };
 const extra: Record<string, Destination> = { '/workspace/search': { href: '/workspace/search', key: 'shell.pageSearch', icon: 'search' }, '/workspace/settings': { href: '/workspace/settings', key: 'shell.settings', icon: 'settings' } };
-/** Every destination, in the dock's order. */
-export const dockDestinations: Destination[] = dockOrder.map((href) => {
+const destination = (href: string, short: boolean): Destination => {
   const item = workspaceNavigation.find((entry) => entry.href === href);
-  return item ? { href, key: dockLabels[href] ?? item.key, icon: item.icon } : extra[href];
-});
+  return item ? { href, key: (short && dockLabels[href]) || item.key, icon: item.icon } : extra[href];
+};
+/** The everyday destinations on the dock itself, in order. */
+export const dockDestinations: Destination[] = dockCore.map((href) => destination(href, true));
+/** Every destination, the dock's and the More apps panel's, by href (full names: the panel has room for them). */
+const allDestinations = new Map<string, Destination>([...dockCore, ...moreApps.flatMap((group) => group.items)].map((href) => [href, destination(href, false)]));
+/** On phones the dock keeps this many everyday destinations; the rest move to the top of the More apps panel. */
+const phoneCore = 4;
+/** The destination the current page belongs to: the most specific match, so /workspace/intelligence/pulse is Pulse, not AI. */
+const currentOf = (pathname: string) => [...allDestinations.keys()].filter((href) => isCurrent(pathname, href)).sort((a, b) => b.length - a.length)[0];
 
-/** At most this many whole destinations show along a bottom dock; the next one peeks in, faded, at the edge. */
-const maxVisible = 7;
+/** At most this many whole destinations show along a bottom dock; when they do not all fit, the next one peeks in, faded, at the edge. */
+const maxVisible = 8;
 /** The distance from one destination to the next along the dock. */
 const stride = (list: HTMLElement) => { const [first, second] = list.querySelectorAll<HTMLElement>(':scope > li'); return second && first ? second.offsetLeft - first.offsetLeft : first?.offsetWidth ?? 90; };
 
@@ -79,12 +87,13 @@ const subscribePhone = (listener: () => void) => { const query = window.matchMed
 const isPhone = () => window.matchMedia(phoneQuery).matches;
 
 /**
- * AVEN's navigation: one floating dock holding every destination, in a fixed order, with pinned pages at the end. When they do not all
- * fit it scrolls: swipe, use a trackpad or mouse wheel, drag it with the mouse, or use the arrows at its ends, which page through it and
- * fade out at the ends. The current page is highlighted and scrolled into view. It runs along the bottom (default), or down the left or
- * right side (from Settings); on phones it is always a compact bar along the bottom. Arrow keys move between destinations.
+ * AVEN's navigation: one floating dock with the everyday destinations, and a More apps button at its end that opens every other app,
+ * grouped, beside the workspace's projects and pinned pages. In a window too narrow for the dock it scrolls: swipe, use a trackpad or mouse
+ * wheel, drag it with the mouse, or use the arrows at its ends; More apps always stays in view. The current page is highlighted (on More apps
+ * when it is one of the apps in there). It runs along the bottom (default), or down the left or right side (from Settings); on phones it is
+ * always a compact bar along the bottom with four destinations and More apps. Arrow keys move between destinations.
  */
-export function WorkspaceDock({ unread }: { unread: number }) {
+export function WorkspaceDock({ unread, workspaceId, canCreate }: { unread: number; workspaceId: string; canCreate: boolean }) {
   const t = useT();
   const pathname = usePathname();
   const { position } = useDock();
@@ -97,6 +106,13 @@ export function WorkspaceDock({ unread }: { unread: number }) {
   const drag = useRef<{ start: number; scroll: number; moved: boolean } | null>(null);
   const [edges, setEdges] = useState({ prev: false, next: false });
   const pinned = favourites?.items ?? [];
+  const [openOn, setOpenOn] = useState<string | null>(null); // the page the panel was opened on: following a link closes it
+  const open = openOn === pathname;
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const closeMore = useCallback((refocus: boolean) => { setOpenOn(null); if (refocus) moreButton.current?.focus(); }, []);
+  const current = currentOf(pathname);
+  const onDock = phone ? dockCore.slice(0, phoneCore) : dockCore;
+  const moreCurrent = (current !== undefined && !(onDock as readonly string[]).includes(current)) || pinned.some((item) => pathname === item.href);
 
   // The current page's destination is brought fully into view if it is not already. Along the bottom it lands on a page boundary
   // (a whole set of destinations, then the preview), so it is never left in the faded preview.
@@ -143,7 +159,7 @@ export function WorkspaceDock({ unread }: { unread: number }) {
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => { cancelAnimationFrame(frame); resize.disconnect(); window.removeEventListener('resize', onScroll); el.removeEventListener('scroll', onScroll); el.removeEventListener('wheel', onWheel); };
-  }, [measure, vertical, pinned.length]);
+  }, [measure, vertical, phone]);
 
   // On a new page: at once on the first load, smoothly after that.
   const settled = useRef(false);
@@ -181,7 +197,7 @@ export function WorkspaceDock({ unread }: { unread: number }) {
   function rove(event: ReactKeyboardEvent<HTMLElement>) {
     const keys = vertical ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
     if (![...keys, 'Home', 'End'].includes(event.key)) return;
-    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('.dock__item')];
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('.dock__item')].filter((item) => item.offsetParent !== null || item === document.activeElement); // phones hide some
     const at = items.indexOf(document.activeElement as HTMLElement); if (at < 0) return;
     event.preventDefault();
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (at + (event.key === keys[1] ? 1 : -1) + items.length) % items.length;
@@ -200,16 +216,17 @@ export function WorkspaceDock({ unread }: { unread: number }) {
     {arrow(-1)}
     <ul ref={list} className="dock__items" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerLeave={pointerUp} onClickCapture={clickCapture}>
       {dockDestinations.map((item) => {
-        const active = isCurrent(pathname, item.href);
+        const active = item.href === current;
         return <li key={item.href}><Link className={`dock__item${active ? ' is-active' : ''}`} href={item.href} aria-current={active ? 'page' : undefined} data-tip-side={side} draggable={false} onClick={() => haptic('selection')}>
           <NavIcon name={item.icon} /><span className="dock__label">{t(item.key)}</span>
           {item.href === '/workspace/inbox' && unread > 0 && <b className="dock__badge" aria-label={t('shell.unread', { n: unread })}>{unread > 99 ? '99+' : unread}</b>}
         </Link></li>;
       })}
-      {pinned.map((item) => <li key={item.id}><Link className={`dock__item dock__item--pinned${pathname === item.href ? ' is-active' : ''}`} href={item.href} aria-current={pathname === item.href ? 'page' : undefined} aria-label={`${t('group.favourites')}: ${item.title}`} data-tip-side={side} draggable={false}>
-        <NavIcon name="folder" /><span className="dock__label">{item.title}</span>
-      </Link></li>)}
     </ul>
     {arrow(1)}
+    <button ref={moreButton} type="button" className={`dock__item dock__more${moreCurrent || open ? ' is-active' : ''}`} aria-expanded={open} aria-controls="dock-more-apps" aria-haspopup="dialog" data-tip-side={side} onClick={() => { haptic('selection'); setOpenOn(open ? null : pathname); }}>
+      <NavIcon name="apps" /><span className="dock__label">{t('dock.more')}</span>
+    </button>
+    {open && <MoreAppsPanel id="dock-more-apps" destinations={allDestinations} pathname={pathname} pinned={pinned} workspaceId={workspaceId} canCreate={canCreate} phone={phone} isActive={(href) => href === current} onClose={closeMore} opener={moreButton} />}
   </nav>;
 }

@@ -223,7 +223,7 @@ test('memory: repeated navigation keeps a level heap', async ({ page }) => {
   const click = async (selector: string, url: RegExp) => { await page.locator(selector).first().click(); await page.waitForURL(url); await page.waitForTimeout(900); };
   // E2E_MEMORY_RELOAD=1: every step is a full page load instead of an in-app navigation.
   // In-app navigation goes through the dock, which holds every destination.
-  const nav = async (name: string, url: RegExp) => (process.env.E2E_MEMORY_RELOAD === '1' ? page.goto(`/workspace${name}`, { waitUntil: 'load' }).then(() => page.waitForTimeout(900)) : click(`.dock a[href="/workspace${name}"]`, url));
+  const nav = async (name: string, url: RegExp) => (process.env.E2E_MEMORY_RELOAD === '1' ? page.goto(`/workspace${name}`, { waitUntil: 'load' }).then(() => page.waitForTimeout(900)) : (page.locator(`.dock a[href="/workspace${name}"]`).count().then((n) => (n ? undefined : page.click('.dock__more')))).then(() => click(`.dock a[href="/workspace${name}"]`, url)));
   const round = async () => {
     await nav('/tasks', /\/workspace\/tasks$/); await click('.rd-taskrow h4 a', /\/workspace\/tasks\/[0-9a-f-]{36}/);
     await nav('/projects', /\/workspace\/projects$/); await click('a[href^="/workspace/projects/"][href$="' + ids.project + '"], main a[href^="/workspace/projects/"]', /\/workspace\/projects\/[0-9a-f-]{36}/);

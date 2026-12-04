@@ -89,6 +89,50 @@
 .dock:is([data-position='left'], [data-position='right']) .dock__arrow { width: calc(var(--dock-rail-w) - 12px); height: 26px; }
 .dock:is([data-position='left'], [data-position='right']) .dock__arrow svg { transform: rotate(90deg); }
 
+/* ---- More apps: the button at the dock's end, and the panel it opens (workspace/more-apps.tsx) ------------------------------------------- */
+.dock__more { flex: none; --dock-item-w: 88px; }
+.dock:is([data-position='left'], [data-position='right']) .dock__more { width: calc(var(--dock-rail-w) - 12px); height: 58px; border-radius: 16px; font-size: 11px; }
+.more-apps { position: absolute; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) 280px; width: min(880px, calc(100vw - 2 * var(--dock-gap) - 24px)); max-height: calc(100dvh - var(--ds-header-h, 72px) - var(--dock-bar-h) - 4 * var(--dock-gap)); overflow: hidden; border: 1px solid var(--dock-border); border-radius: 26px; background: color-mix(in srgb, var(--m-card-solid) 97%, transparent); box-shadow: var(--dock-shadow); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); color: var(--m-ink); font-family: var(--aven-interface-font); text-align: left; animation: more-apps-in .16s ease-out; }
+.dock[data-position='bottom'] .more-apps { bottom: calc(100% + 12px); left: 50%; translate: -50% 0; }
+.dock:is([data-position='left'], [data-position='right']) .more-apps { bottom: 0; width: min(880px, calc(100vw - var(--dock-rail-w) - 4 * var(--dock-gap))); max-height: calc(100dvh - var(--ds-header-h, 72px) - 2 * var(--dock-gap)); }
+.dock[data-position='left'] .more-apps { left: calc(100% + 12px); }
+.dock[data-position='right'] .more-apps { right: calc(100% + 12px); }
+@keyframes more-apps-in { from { opacity: 0; transform: translateY(6px) scale(.985); } }
+.more-apps__apps, .more-apps__side { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; }
+.more-apps__side { display: flex; flex-direction: column; gap: 6px; border-left: 1px solid var(--dock-border); }
+.more-apps__find { display: flex; align-items: center; gap: 9px; margin-bottom: 16px; padding: 0 12px; border: 1px solid var(--m-border); border-radius: 14px; background: var(--m-chip); color: var(--m-muted); }
+.more-apps__find:focus-within { border-color: color-mix(in srgb, var(--aven-bronze, #a48766) 60%, transparent); }
+.more-apps__find svg { flex: none; width: 17px; height: 17px; }
+.more-apps__find input { flex: 1; min-width: 0; height: 40px; border: 0; background: transparent; color: var(--m-ink); font: 400 14px var(--aven-interface-font); outline: none; }
+.more-apps__group { margin-bottom: 14px; }
+.more-apps__group h3 { margin: 0 0 6px 2px; color: var(--m-muted); font: 600 12px/1.3 var(--aven-interface-font); }
+.more-apps__group header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.more-apps__group header a { color: var(--aven-bronze, #a48766); font-size: 12.5px; text-decoration: none; }
+.more-apps__group header a:hover { text-decoration: underline; }
+.more-apps__group ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.more-apps__apps .more-apps__group ul { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.more-apps__app, .more-apps__project { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 9px; border-radius: 14px; color: inherit; font-size: 13.5px; font-weight: 500; text-decoration: none; transition: background-color .14s ease; }
+.more-apps__app > span:last-child, .more-apps__project b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.more-apps__icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--m-chip); }
+.more-apps__icon svg { width: 18px; height: 18px; stroke-width: 1.6; }
+.more-apps__project { display: grid; grid-template-columns: 10px minmax(0, 1fr); column-gap: 10px; row-gap: 1px; }
+.more-apps__project b { font-weight: 500; }
+.more-apps__project small { grid-column: 2; color: var(--m-muted); font-size: 12px; }
+.more-apps__project > svg { width: 15px; height: 15px; color: var(--aven-bronze, #a48766); }
+.more-apps__project i { width: 8px; height: 8px; border-radius: 50%; background: var(--m-muted); }
+.more-apps__project i[data-status='PLANNING'] { background: #9a8bc4; }
+.more-apps__project i[data-status='IN_PROGRESS'] { background: #7f9fc6; }
+.more-apps__project i[data-status='ON_HOLD'] { background: #c9a05a; }
+.more-apps__project i[data-status='COMPLETED'] { background: #84ad86; }
+:is(.more-apps__app, .more-apps__project):hover { background: var(--dock-hover); }
+:is(.more-apps__app, .more-apps__project).is-active { background: var(--dock-active); font-weight: 600; }
+.more-apps a:focus-visible { outline: 2px solid var(--m-focus); outline-offset: -2px; }
+.more-apps__new { margin-top: auto; padding: 9px 10px; border: 1px dashed var(--m-border); border-radius: 14px; color: var(--m-muted); font-size: 13px; text-align: center; text-decoration: none; }
+.more-apps__new:hover { border-color: color-mix(in srgb, var(--aven-bronze, #a48766) 50%, transparent); color: var(--m-ink); }
+.more-apps__empty { margin: 4px 2px 8px; color: var(--m-muted); font-size: 13px; }
+@media (max-width: 900px) and (min-width: 721px) { .more-apps { grid-template-columns: minmax(0, 1fr) 220px; } }
+@media (prefers-reduced-motion: reduce) { .more-apps { animation: none; } .more-apps__app, .more-apps__project { transition: none; } }
+
 /* Pages that fill the window's height (messages, the whiteboard canvas) end above the dock instead of under it. */
 .workspace-app .msgs { height: calc(100dvh - var(--ds-header-h) - var(--safe-bottom)); }
 .workspace-app :is(.board, .chat) { height: calc(100dvh - 160px - var(--safe-bottom)); }
@@ -111,12 +155,19 @@
   .workspace-app[data-dock] { --dock-bar-h: 58px; --dock-gap: 8px; --safe-left: 0px; --safe-right: 0px; --safe-bottom: calc(var(--dock-bar-h) + var(--dock-gap) * 2 + env(safe-area-inset-bottom)); }
   .dock[data-position] { top: auto; right: auto; bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom)); left: 50%; flex-direction: row; max-width: calc(100vw - 2 * var(--dock-gap) - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: none; height: auto; margin: 0; padding: 4px; transform: translateX(-50%); border-radius: 22px; }
   @media (pointer: coarse) { .dock[data-position] .dock__arrow { display: none; } } /* touch phones swipe; the arrows are for a narrow desktop window */
-  .dock[data-position] .dock__items { --dock-item-w: 60px; --dock-peek: 26px; flex: none; width: calc(var(--dock-visible, 5) * (var(--dock-item-w) + 2px) + var(--dock-peek)); max-width: max-content; flex-direction: row; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; touch-action: pan-x; -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); }
+  .dock[data-position] .dock__items { --dock-item-w: 56px; --dock-peek: 0px; /* four destinations always fit, so nothing peeks */ flex: none; width: calc(var(--dock-visible, 5) * (var(--dock-item-w) + 2px) + var(--dock-peek)); max-width: max-content; flex-direction: row; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; touch-action: pan-x; -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); }
   .dock[data-position] .dock__item { width: var(--dock-item-w); height: calc(var(--dock-bar-h) - 8px); padding: 0 3px; gap: 3px; border-radius: 16px; font-size: 10.5px; }
   .dock[data-position] .dock__item svg { width: 21px; height: 21px; }
   .dock[data-position] .dock__arrow { width: 22px; height: calc(var(--dock-bar-h) - 8px); }
   .dock[data-position] .dock__arrow svg { transform: none; }
   .dock[data-position][data-prev] .dock__items { --fade-a: 10px; } .dock[data-position][data-prev]:not([data-next]) .dock__items { --fade-a: var(--dock-peek); } .dock[data-position][data-next] .dock__items { --fade-b: var(--dock-peek); }
+  .dock[data-position] .dock__items > li:nth-child(n + 5) { display: none; } /* the rest are at the top of More apps */
+  .dock[data-position] .dock__more { --dock-item-w: 56px; width: var(--dock-item-w); height: calc(var(--dock-bar-h) - 8px); padding: 0 3px; gap: 3px; border-radius: 16px; font-size: 10.5px; }
+  .dock[data-position] .more-apps { top: auto; right: auto; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; display: block; width: calc(100vw - 2 * var(--dock-gap)); max-height: calc(100dvh - var(--ds-header-h, 64px) - var(--dock-bar-h) - 4 * var(--dock-gap)); overflow-y: auto; border-radius: 22px; }
+  .dock[data-position] .more-apps__apps, .dock[data-position] .more-apps__side { overflow: visible; padding: 16px 14px; }
+  .dock[data-position] .more-apps__side { border-left: 0; border-top: 1px solid var(--dock-border); }
+  .dock[data-position] .more-apps__apps .more-apps__group ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dock[data-position] .more-apps__find input { font-size: 16px; } /* iOS does not zoom into a 16px field */
   .workspace-topbar__brand { font-size: 23px; }
   .workspace-topbar .workspace-switcher { max-width: 44px; padding: 0 8px; }
   .workspace-topbar .workspace-switcher__chevron { display: none; }
