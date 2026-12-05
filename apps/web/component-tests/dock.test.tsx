@@ -9,6 +9,7 @@ vi.mock('@clerk/nextjs', () => ({ useAuth: () => ({ isLoaded: true, getToken: as
 vi.mock('../app/workspace/favourites', () => ({ useFavourites: () => ({ items: [{ id: 'f1', href: '/workspace/documents/d1', title: 'Launch plan' }] }) }));
 const { DockProvider, WorkspaceDock, useDock, useDockState } = await import('../app/workspace/dock');
 const { DockCard } = await import('../app/workspace/settings/dock-card');
+const { projectInitials } = await import('../app/workspace/more-apps');
 const { dockCore, moreApps } = await import('../app/workspace/workspace-navigation');
 
 function Harness({ saved, children }: { saved?: string | null; children: ReactNode }) {
@@ -52,10 +53,25 @@ describe('dock position setting', () => {
 
 const Dock = ({ unread = 0 }: { unread?: number }) => <Harness><WorkspaceDock unread={unread} workspaceId="w1" canCreate /></Harness>;
 const projects = [{ id: 'p1', name: 'Website Redesign', status: 'IN_PROGRESS' }, { id: 'p2', name: 'Old archive', status: 'ARCHIVED' }, { id: 'p3', name: 'Mobile App Launch', status: 'PLANNING' }];
-const serveProjects = () => vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(projects), { status: 200, headers: { 'content-type': 'application/json' } }));
+// A new Response each time: the list is read again when the panel opens.
+const serveProjects = () => vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify(projects), { status: 200, headers: { 'content-type': 'application/json' } }));
 
 describe('the dock', () => {
+  it('lists every live project after More apps, with a short tile each, and marks the one open', async () => {
+    pathname = '/workspace/projects/p3/tasks';
+    serveProjects();
+    render(<Dock />);
+    const list = await screen.findByRole('list', { name: 'Projects' });
+    expect(within(list).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/workspace/projects/p1', '/workspace/projects/p3']);
+    expect(within(list).getByRole('link', { name: 'Website Redesign' }).title).toBe('Website Redesign · In progress');
+    expect(within(list).getByRole('link', { name: 'Mobile App Launch' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('button', { name: 'More apps' }).compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(['Website Redesign', 'Q4 Marketing Campaign', 'Empty', 'x'].map(projectInitials)).toEqual(['WR', 'Q4', 'EM', 'X']);
+  });
+
   it('holds only the everyday destinations, then More apps; pinned pages are in the panel, not on the dock', () => {
+    respond(false); // no projects to show
     render(<Dock unread={3} />);
     const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
     expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([...dockCore]);
@@ -109,6 +125,19 @@ describe('the dock', () => {
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(more);
+  });
+
+  it('closes on a click anywhere outside, even on something that stops the event, and on its own button; not on a click inside', () => {
+    respond(false);
+    render(<><Dock /><div data-testid="page" ref={(el) => el?.addEventListener('pointerdown', (event) => event.stopPropagation())}>page</div></>);
+    const more = screen.getByRole('button', { name: 'More apps' });
+    fireEvent.click(more);
+    fireEvent.pointerDown(screen.getByRole('searchbox'));
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+    fireEvent.pointerDown(screen.getByTestId('page'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(more); fireEvent.pointerDown(more); fireEvent.click(more);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('moves focus along the dock with the arrow keys, Home and End, ending on More apps', () => {

@@ -2746,6 +2746,7 @@ export const en = {
   'dock.tasks': "Tasks",
   'dock.ai': "AI",
   'dock.more': "More apps",
+  'dock.projectsLabel': "Projects:",
   'dock.find': "Find an app or project",
   'dock.g.everyday': "Every day",
   'dock.g.create': "Create and store",

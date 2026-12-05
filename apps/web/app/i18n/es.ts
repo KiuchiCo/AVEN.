@@ -2746,6 +2746,7 @@ export const es: Dictionary = {
   'dock.tasks': "Tareas",
   'dock.ai': "IA",
   'dock.more': "Más apps",
+  'dock.projectsLabel': "Proyectos:",
   'dock.find': "Buscar una app o un proyecto",
   'dock.g.everyday': "Cada día",
   'dock.g.create': "Crear y guardar",
