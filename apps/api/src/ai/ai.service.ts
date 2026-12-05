@@ -17,6 +17,7 @@ import { memberContext } from '../auth/member-context.js';
 import type { NodeType } from '../graph/graph-rules.js';
 import { ProductivityService } from '../productivity/productivity.service.js';
 import { applyEdits, parseWritingRequest, writingPrompt, allTools, checkToolInput, citedSources, clip, creditsFor, describeAction, documentText, estimateTokens, isWriteTool, monthWindow, parseDecision, parseUserMessage, systemPrompt, toDocumentContent, windowHistory, type SourceRef, type StoredTurn } from './ai-rules.js';
+import { communicationSection } from '../experience/experience-rules.js';
 import { agentSection, generalAgent, systemAgents, type AgentDefinition } from './agents.js';
 import { LlmError, type LlmBlock, type LlmMessage } from './llm.js';
 import { AI_SETTINGS, LLM_PROVIDER, WEB_SEARCH, type AiSettings, type OptionalProvider, type OptionalWebSearch } from './tokens.js';
@@ -201,7 +202,8 @@ export class AiService {
   private async run(context: { identity: AuthenticatedIdentity; workspaceId: string; userId: string; conversationId: string; canWrite: boolean; agent: AgentDefinition; purpose?: string }, messages: LlmMessage[], emit: (event: AiEvent) => void, signal: AbortSignal) {
     const provider = this.provider!;
     const workspace = await this.prisma.workspace.findUnique({ where: { id: context.workspaceId }, select: { name: true } });
-    const system = systemPrompt(workspace?.name ?? 'workspace', new Date(), Boolean(this.web)) + agentSection(context.agent);
+    const experience = await this.prisma.experienceProfile.findUnique({ where: { userId: context.userId }, select: { data: true } });
+    const system = systemPrompt(workspace?.name ?? 'workspace', new Date(), Boolean(this.web)) + agentSection(context.agent) + communicationSection(experience?.data);
     const policy = await this.approvals.policyFor(context.workspaceId);
     // The workspace policy narrows the tools the model is even offered; runTool checks again in case it asks for one anyway.
     const tools = allToolsFor(context.agent.tools, context.canWrite && policy.allowProposals).filter((tool) => (tool.name !== 'search_web' || this.web) && (policy.allowRead || isWriteTool(tool.name)));

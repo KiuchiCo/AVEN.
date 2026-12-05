@@ -2504,3 +2504,64 @@ model MarketplaceInstall {
   @@index([workspaceId, createdAt])
   @@map("marketplace_installs")
 }
+
+/// One person's Adaptive Experience choices (see experience-rules.ts). No relation to User: account deletion removes the row itself.
+model ExperienceProfile {
+  userId    String   @id @db.Uuid
+  data      Json     @db.JsonB
+  /// Goes up with every save; a save naming an older version is refused.
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("experience_profiles")
+}
+
+/// An administrator's variation of website or app copy. Only `published` is ever shown to anyone.
+model ExperienceContent {
+  key              String   @id @db.VarChar(80)
+  slot             String   @db.VarChar(80)
+  /// { selectors, payload } being written, waiting for approval, and live.
+  draft            Json?    @db.JsonB
+  approved         Json?    @db.JsonB
+  published        Json?    @db.JsonB
+  publishedVersion Int      @default(0)
+  disabled         Boolean  @default(false)
+  updatedBy        String   @db.VarChar(255)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("experience_content")
+}
+
+model ExperienceContentVersion {
+  contentKey  String   @db.VarChar(80)
+  version     Int
+  body        Json     @db.JsonB
+  publishedBy String   @db.VarChar(255)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([contentKey, version])
+  @@map("experience_content_versions")
+}
+
+model ExperienceRegistryEntry {
+  kind    String  @db.VarChar(12)
+  key     String  @db.VarChar(40)
+  data    Json    @db.JsonB
+  enabled Boolean @default(true)
+
+  @@id([kind, key])
+  @@map("experience_registry_entries")
+}
+
+/// Counted events only: a name, an audience key and a page. Never a person, an address or free text.
+model ExperienceEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(40)
+  audience  String?  @db.VarChar(40)
+  page      String?  @db.VarChar(80)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt, name])
+  @@map("experience_events")
+}

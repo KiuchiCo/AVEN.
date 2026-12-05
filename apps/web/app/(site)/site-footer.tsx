@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { features } from './site-content';
+import { ExperienceButton } from '../experience/site-experience-button';
+import type { Selection } from '../experience/shared';
 
 const half = Math.ceil(features.length / 2);
 const columns: { title: string; links: [string, string][] }[] = [
@@ -9,13 +11,14 @@ const columns: { title: string; links: [string, string][] }[] = [
   { title: 'Company', links: [['About', '/about'], ['Contact', '/contact'], ['Help Centre', '/help'], ['FAQ', '/faq']] },
 ];
 
-export function SiteFooter() {
+export function SiteFooter({ signedIn, choices }: Readonly<{ signedIn: boolean; choices: Selection | null }>) {
   return (
     <footer className="site-footer">
       <div className="site-wrap site-footer-grid">
         <div className="site-footer-brand">
           <Link href="/" className="site-wordmark">AVEN.</Link>
           <p>Your entire world, organised.</p>
+          <ExperienceButton signedIn={signedIn} initial={choices} />
         </div>
         {columns.map((column) => (
           <nav key={column.title} aria-label={column.title}>

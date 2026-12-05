@@ -1,10 +1,12 @@
 /** English is the source: every other dictionary must have exactly these keys, and the same {placeholders}. */
 import { systemsEn } from './systems-en.ts';
 import { dashEn } from './dash-en.ts';
+import { expEn } from './exp-en.ts';
 
 export const en = {
   ...systemsEn,
   ...dashEn,
+  ...expEn,
   'nav.home': 'Home', 'nav.inbox': 'Inbox', 'nav.calendar': 'Calendar', 'nav.tasks': 'My Tasks', 'nav.labels': 'Task Labels', 'nav.projects': 'Projects', 'nav.documents': 'Documents',
   'nav.messages': 'Messages', 'nav.whiteboards': 'Whiteboards', 'nav.files': 'Files', 'nav.knowledge': 'Knowledge', 'nav.databases': 'Databases', 'nav.intelligence': 'Intelligence',
   'nav.automations': 'Automations', 'nav.analytics': 'Analytics', 'nav.activity': 'Activity', 'nav.people': 'People',

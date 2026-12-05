@@ -3,6 +3,8 @@ import { SiteFooter } from './site-footer';
 import { SiteHeader } from './site-header';
 import { isSignedIn } from './site-auth';
 import { siteUrl } from './site-meta';
+import { getExperience, visitorChoices } from '../experience/server';
+import { PreviewBar } from './preview-bar';
 import './site.css';
 import './site-experience.css';
 
@@ -15,13 +17,14 @@ export const metadata: Metadata = {
 
 /** The public website: its own header, footer and styles, separate from the signed-in app under /workspace. */
 export default async function SiteLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const signedIn = await isSignedIn();
+  const [signedIn, experience, choices] = await Promise.all([isSignedIn(), getExperience([]), visitorChoices()]);
   return (
     <div className="site">
       <a className="site-skip" href="#main">Skip to content</a>
-      <SiteHeader signedIn={signedIn} />
+      {experience?.previewing ? <PreviewBar /> : null}
+      <SiteHeader signedIn={signedIn} priorities={experience?.config.featurePriorities} />
       <main id="main" tabIndex={-1}>{children}</main>
-      <SiteFooter />
+      <SiteFooter signedIn={signedIn} choices={choices.own} />
     </div>
   );
 }

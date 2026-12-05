@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Cta } from '../site-parts';
 import { isSignedIn } from '../site-auth';
+import { ForYou } from '../for-you';
 import { pageMeta } from '../site-meta';
 import { RolesDemo } from '../demos/feature-demos';
 import '../site-features.css';
@@ -47,6 +48,8 @@ export default async function TeamsPage() {
           </div>
         </div>
       </section>
+
+      <ForYou page="/teams" />
 
       <section className="site-section" aria-labelledby="teams-roles">
         <div className="site-wrap site-split">

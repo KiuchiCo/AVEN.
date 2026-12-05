@@ -6,6 +6,8 @@ import { Cta, planHighlights } from '../site-parts';
 import { isSignedIn } from '../site-auth';
 import { PricingBoard } from './pricing-board';
 import './pricing.css';
+import { getExperience } from '../../experience/server';
+import { PageViewed } from '../../experience/site-experience-button';
 import { pageMeta } from '../site-meta';
 
 export const metadata = pageMeta('/pricing', 'Pricing', 'AVEN. plans in Australian dollars: Free (no card needed), Plus and Pro for the whole workspace, Business per person, and Enterprise. Monthly or yearly with two months free.');
@@ -23,7 +25,9 @@ const rows: [string, (plan: PublicPlan) => string][] = [
 ];
 
 export default async function PricingPage() {
-  const [plans, signedIn] = await Promise.all([loadPlans(), isSignedIn()]);
+  const [plans, signedIn, experience] = await Promise.all([loadPlans(), isSignedIn(), getExperience(['pricing.intro'])]);
+  // Wording only: the plans and prices below come from the billing catalogue and are the same for everyone.
+  const note = experience?.content['pricing.intro'];
   const billing = faqGroups.find((group) => group.id === 'plans-billing')!;
   const shown = plans?.filter((plan) => plan.key !== 'ENTERPRISE').map((plan) => ({ ...plan, yearlyPriceCents: plan.yearlyPriceCents ?? null })) ?? [];
   const seatCredits = plans?.find((plan) => plan.key === 'BUSINESS')?.perSeatLimits?.aiCredits;
@@ -49,6 +53,9 @@ export default async function PricingPage() {
           </div>
         </div>
       </section>
+
+      {experience ? <PageViewed audience={experience.config.audience} page="/pricing" /> : null}
+      {note ? <section className="site-section" aria-labelledby="for-you"><div className="site-wrap xp-stack"><h2 className="site-h2" id="for-you">{note.title}</h2><p className="site-body">{note.body}</p></div></section> : null}
 
       <section className="site-section site-pricing-board-section">
         <div className="site-wrap">

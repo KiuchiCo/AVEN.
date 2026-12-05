@@ -11,6 +11,7 @@ import { TaskLabelFilter, TaskLabels } from './task-labels';
 import { TaskBadges } from './task-badges';
 import { Icon, type IconName } from './home-icons';
 import { EmptyState, PageHeader, Panel, PillTabs, Pill, ShowMore, StatCard, StatRow, firstRows, moreRows } from './ui';
+import { useExperienceContent } from './experience-context';
 import { ago } from './relative-time';
 import { connectionError, apiFetch } from './connection-error';
 
@@ -192,6 +193,7 @@ export function MyTaskBoard({ tasks, counts, onMore, savingId, onStatus }: { tas
 
 export function MyTasksWorkspace() {
   const t = useT();
+  const own = useExperienceContent('empty.tasks');
   const { workspace } = useWorkspaceSession();
   const { getToken } = useAuth();
   const quickAdd = useRef<HTMLInputElement>(null);
@@ -341,7 +343,7 @@ export function MyTasksWorkspace() {
             {loading ? <p className="productivity-message">{t('tasks.loading')}</p> : view === 'BOARD' ? <MyTaskBoard tasks={boardTasks} counts={boardCounts} onMore={(column) => void showMore(column)} savingId={savingId} onStatus={(id, status) => void updateStatus(id, status)} /> : groups.length === 0 ? (
               (activeFilters > 0 && filter !== 'COMPLETED') || quick || query.trim() || tab === 'MINE'
                 ? <EmptyState art="search" title={t('tasks.noMatch')} text={t('tasks.noMatchHint')}><button type="button" className="rd-btn rd-btn--soft" onClick={() => { clearFilters(); setTab('ALL'); }}>{t('tasks.clearFilters')}</button></EmptyState>
-                : <EmptyState art="check" title={filter === 'COMPLETED' ? t('tasks.emptyDone') : t('tasks.emptyClear')} text={filter === 'COMPLETED' ? t('tasks.emptyDoneHint') : t('tasks.emptyClearHint')}><button type="button" className="rd-btn rd-btn--soft" onClick={() => quickAdd.current?.focus()}>{t('tasks.add.label')}</button><Link className="rd-btn rd-btn--soft" href="/workspace/projects">{t('tasks.openProjects')} <span aria-hidden="true">→</span></Link></EmptyState>
+                : <EmptyState art="check" title={filter === 'COMPLETED' ? t('tasks.emptyDone') : own?.title ?? t('tasks.emptyClear')} text={filter === 'COMPLETED' ? t('tasks.emptyDoneHint') : own?.body ?? t('tasks.emptyClearHint')}><button type="button" className="rd-btn rd-btn--soft" onClick={() => quickAdd.current?.focus()}>{t('tasks.add.label')}</button><Link className="rd-btn rd-btn--soft" href="/workspace/projects">{t('tasks.openProjects')} <span aria-hidden="true">→</span></Link></EmptyState>
             ) : (
               <div className="rd-groups">{groups.map((group) => <section key={group.key} className={`rd-group${collapsedGroups.includes(group.key) ? ' is-collapsed' : ''}`}><h3><button type="button" className="rd-group__toggle" aria-expanded={!collapsedGroups.includes(group.key)} onClick={() => setCollapsedGroups((current) => (current.includes(group.key) ? current.filter((key) => key !== group.key) : [...current, group.key]))}><Icon name="chevron" size={18} />{group.title}<span>{group.count}</span></button></h3>
                 {!collapsedGroups.includes(group.key) && group.items.map((task) => <article className={`rd-taskrow${dayOf(task) && dayOf(task)! < todayKey && task.status !== 'COMPLETED' ? ' is-overdue' : ''}${task.status === 'COMPLETED' ? ' is-done' : ''}`} key={task.id}>

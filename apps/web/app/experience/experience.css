@@ -1,0 +1,44 @@
+/* Adaptive Experience: the onboarding dialog and the small panels, in the design system's own colours. */
+.xp-dialog { margin: auto; max-width: none; width: min(640px, calc(100vw - 24px)); max-height: min(760px, calc(100dvh - 24px)); padding: 0; border: 1px solid var(--line, #e3ded4); border-radius: 18px; background: var(--surface, #fffdf9); color: var(--ink, #2b2a27); font-family: var(--font-interface), system-ui, sans-serif; }
+.xp-dialog[open] { display: flex; flex-direction: column; }
+.xp-dialog::backdrop { background: rgb(20 18 14 / 55%); }
+.xp-top, .xp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 20px; }
+.xp-top { justify-content: space-between; }
+.xp-top p { margin: 0; font-size: 13px; }
+.xp-dialog progress { width: 100%; height: 4px; border: 0; accent-color: currentColor; }
+.xp-body { flex: 1; overflow-y: auto; padding: 18px 20px; display: grid; gap: 14px; align-content: start; }
+.xp-body h2 { margin: 0; font-family: var(--font-display), serif; font-size: 1.5rem; font-weight: 500; color: inherit; }
+.xp-body p { margin: 0; }
+.xp-body fieldset { border: 0; padding: 0; margin: 0; }
+.xp-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.xp-choices label, .xp-levels label { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line, #d9d3c7); border-radius: 12px; cursor: pointer; }
+.xp-levels { display: grid; gap: 8px; }
+.xp-levels span { font-size: 13px; opacity: .8; }
+.xp-choices label.is-on, .xp-levels label.is-on { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+.xp-body input { accent-color: currentColor; }
+.xp-body select, .xp-body textarea, .xp-panel select, .xp-panel textarea, .xp-panel input[type='text'] { min-height: 40px; padding: 6px 10px; border: 1px solid var(--line, #d9d3c7); border-radius: 10px; background: transparent; color: inherit; font: inherit; max-width: 100%; }
+.xp-select { display: grid; gap: 6px; justify-items: start; }
+.xp-roles { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.xp-roles li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.xp-summary { margin: 0; display: grid; gap: 8px; }
+.xp-summary div { display: grid; grid-template-columns: minmax(90px, 140px) 1fr auto; gap: 10px; align-items: baseline; }
+.xp-summary dt { font-weight: 600; }
+.xp-summary dd { margin: 0; overflow-wrap: anywhere; }
+.xp-actions { justify-content: flex-end; border-top: 1px solid var(--line, #e3ded4); }
+.xp-actions button, .xp-btn { min-height: 44px; padding: 8px 18px; border: 1px solid var(--line, #d9d3c7); border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.xp-actions .xp-main, .xp-btn.is-main { background: var(--ink, #2b2a27); border-color: var(--ink, #2b2a27); color: var(--surface, #fffdf9); }
+.xp-actions .xp-link, .xp-link { border: 0; background: none; color: inherit; font: inherit; padding: 6px 8px; min-height: 32px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.xp-dialog :focus-visible, .xp-panel :focus-visible, .xp-btn:focus-visible, .xp-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.xp-note { font-size: 13px; }
+.xp-stack { display: grid; gap: 14px; }
+.xp-flush > .xp-link { padding-left: 0; }
+.xp-error { color: #a3341f; }
+.xp-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.xp-panel { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--line, #e3ded4); border-radius: 16px; margin-bottom: 16px; }
+.xp-panel h2, .xp-panel h3 { margin: 0; font-size: 1.05rem; }
+.xp-panel p { margin: 0; }
+.xp-panel ul, .xp-panel ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.xp-panel li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.xp-panel li > span:first-child { flex: 1; min-width: 160px; }
+.xp-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.xp-preview-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line, #e3ded4); font-size: 14px; }

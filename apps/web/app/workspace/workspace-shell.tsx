@@ -20,6 +20,8 @@ import { useAuth } from './use-token';
 import { TooltipLayer } from './tooltips';
 import { NavIcon } from './nav-icon';
 import { DockProvider, WorkspaceDock, useDockState } from './dock';
+import { ExperienceProvider } from './experience-context';
+import { ExperienceNotes } from './experience-notes';
 
 const WorkspaceContext = createContext<WorkspaceSession | null>(null);
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
@@ -105,6 +107,7 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
       <NativeEvents />
       <TooltipLayer />
       <DockProvider value={dock}>
+      <ExperienceProvider language={session.user.language}>
       <div className="workspace-app" data-dock={dock.position}>
         <a className="workspace-skip" href="#workspace-content">{t('shell.skip')}</a>
         <div className="workspace-main">
@@ -154,11 +157,13 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
             <TaskSyncBanner />
             <CaptureSync />
             {session.workspace.role === 'GUEST' && <p className="workspace-readonly-banner" role="status">{t('shell.guest')}</p>}
+            {ready && <ExperienceNotes />}
             {ready ? <Fragment key={session.workspace.id}>{children}</Fragment> : <div className="ds-skeleton" aria-busy="true" aria-label={t('shell.loading')}><i /><i /><i /></div>}
           </main>
         </div>
         <WorkspaceDock unread={unread} workspaceId={session.workspace.id} canCreate={session.workspace.role !== 'GUEST'} />
       </div>
+      </ExperienceProvider>
       </DockProvider>
       </TaskSyncProvider>
       </FavouritesProvider>

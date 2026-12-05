@@ -11,7 +11,8 @@ import { useFavourites } from './favourites';
 import { DockProjects, MoreAppsPanel, useProjects } from './more-apps';
 import { NavIcon, type IconName } from './nav-icon';
 import { useAuth } from './use-token';
-import { dockCore, moreApps, workspaceNavigation } from './workspace-navigation';
+import { arrangeDock, dockCore, moreApps, workspaceNavigation } from './workspace-navigation';
+import { useDockOrder } from './experience-context';
 
 /** Where the navigation dock floats. Saved on the account (PATCH /session/me), so it follows the person to every device. */
 export type DockPosition = 'bottom' | 'left' | 'right';
@@ -119,7 +120,9 @@ export function WorkspaceDock({ unread, workspaceId, canCreate }: { unread: numb
   const moreButton = useRef<HTMLButtonElement>(null);
   const closeMore = useCallback((refocus: boolean) => { setOpenOn(null); if (refocus) moreButton.current?.focus(); }, []);
   const current = currentOf(pathname);
-  const onDock = phone ? dockCore.slice(0, phoneCore) : dockCore;
+  const { core, groups } = arrangeDock(...useDockOrder());
+  const coreKey = core.join();
+  const onDock = phone ? core.slice(0, phoneCore) : core;
   const moreCurrent = (current !== undefined && !(onDock as readonly string[]).includes(current)) || pinned.some((item) => pathname === item.href);
 
   // The current page's destination is brought fully into view if it is not already. Along the bottom it lands on a page boundary
@@ -171,7 +174,7 @@ export function WorkspaceDock({ unread, workspaceId, canCreate }: { unread: numb
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => { cancelAnimationFrame(frame); resize.disconnect(); window.removeEventListener('resize', onScroll); el.removeEventListener('scroll', onScroll); el.removeEventListener('wheel', onWheel); };
-  }, [measure, vertical, phone]);
+  }, [measure, vertical, phone, coreKey]);
 
   // On a new page: at once on the first load, smoothly after that.
   const settled = useRef(false);
@@ -227,7 +230,7 @@ export function WorkspaceDock({ unread, workspaceId, canCreate }: { unread: numb
   return <nav ref={nav} className={`dock${keyboard ? ' is-hidden' : ''}`} data-position={position} data-prev={edges.prev || undefined} data-next={edges.next || undefined} aria-label={t('shell.navAria')} onKeyDown={rove}>
     {arrow(-1)}
     <ul ref={list} className="dock__items" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerLeave={pointerUp} onClickCapture={clickCapture}>
-      {dockDestinations.map((item) => {
+      {core.map((href) => destination(href, true)).map((item) => {
         const active = item.href === current;
         return <li key={item.href}><Link className={`dock__item${active ? ' is-active' : ''}`} href={item.href} aria-current={active ? 'page' : undefined} data-tip-side={side} draggable={false} onClick={() => haptic('selection')}>
           <NavIcon name={item.icon} /><span className="dock__label">{t(item.key)}</span>
@@ -240,6 +243,6 @@ export function WorkspaceDock({ unread, workspaceId, canCreate }: { unread: numb
       <NavIcon name="apps" /><span className="dock__label">{t('dock.more')}</span>
     </button>
     <DockProjects list={projects.list} pathname={pathname} show={!phone} onChange={measure} />
-    {open && <MoreAppsPanel id="dock-more-apps" destinations={allDestinations} pathname={pathname} pinned={pinned} projects={projects} canCreate={canCreate} phone={phone} isActive={(href) => href === current} onClose={closeMore} opener={moreButton} />}
+    {open && <MoreAppsPanel core={core} groups={groups} id="dock-more-apps" destinations={allDestinations} pathname={pathname} pinned={pinned} projects={projects} canCreate={canCreate} phone={phone} isActive={(href) => href === current} onClose={closeMore} opener={moreButton} />}
   </nav>;
 }

@@ -1,0 +1,116 @@
+{
+  "none": {
+    "dock": [
+      "/workspace",
+      "/workspace/inbox",
+      "/workspace/tasks",
+      "/workspace/calendar",
+      "/workspace/projects",
+      "/workspace/documents",
+      "/workspace/intelligence",
+      "/workspace/messages"
+    ]
+  },
+  "student": {
+    "dock": [
+      "/workspace",
+      "/workspace/inbox",
+      "/workspace/tasks",
+      "/workspace/documents",
+      "/workspace/calendar",
+      "/workspace/projects",
+      "/workspace/intelligence",
+      "/workspace/messages"
+    ],
+    "empty": {
+      "projects": "Create your first study project",
+      "tasks": "Nothing open. Add your next deadline",
+      "documents": "Start your first subject notes"
+    }
+  },
+  "professional": {
+    "dock": [
+      "/workspace",
+      "/workspace/inbox",
+      "/workspace/tasks",
+      "/workspace/calendar",
+      "/workspace/intelligence",
+      "/workspace/documents",
+      "/workspace/projects",
+      "/workspace/messages"
+    ],
+    "empty": {
+      "projects": "Create your first work project",
+      "tasks": "(standard text: no approved variant)",
+      "documents": "(standard text: no approved variant)"
+    }
+  },
+  "entrepreneur": {
+    "dock": [
+      "/workspace",
+      "/workspace/inbox",
+      "/workspace/projects",
+      "/workspace/intelligence",
+      "/workspace/tasks",
+      "/workspace/calendar",
+      "/workspace/documents",
+      "/workspace/messages"
+    ],
+    "empty": {
+      "projects": "Turn your first idea into a project",
+      "tasks": "(standard text: no approved variant)",
+      "documents": "(standard text: no approved variant)"
+    }
+  },
+  "business_owner": {
+    "dock": [
+      "/workspace",
+      "/workspace/inbox",
+      "/workspace/projects",
+      "/workspace/tasks",
+      "/workspace/documents",
+      "/workspace/messages",
+      "/workspace/calendar",
+      "/workspace/intelligence"
+    ],
+    "empty": {
+      "projects": "Create your first operational project",
+      "tasks": "Nothing open. Add the next job",
+      "documents": "(standard text: no approved variant)"
+    }
+  },
+  "construction": {
+    "dock": [
+      "/workspace",
+      "/workspace/inbox",
+      "/workspace/projects",
+      "/workspace/tasks",
+      "/workspace/calendar",
+      "/workspace/documents",
+      "/workspace/intelligence",
+      "/workspace/messages"
+    ],
+    "empty": {
+      "projects": "Create your first job",
+      "tasks": "Nothing open. Add the next site task",
+      "documents": "Start your first job document"
+    }
+  },
+  "freelancer": {
+    "dock": [
+      "/workspace",
+      "/workspace/inbox",
+      "/workspace/projects",
+      "/workspace/tasks",
+      "/workspace/calendar",
+      "/workspace/documents",
+      "/workspace/intelligence",
+      "/workspace/messages"
+    ],
+    "empty": {
+      "projects": "Create your first client project",
+      "tasks": "(standard text: no approved variant)",
+      "documents": "(standard text: no approved variant)"
+    }
+  }
+}

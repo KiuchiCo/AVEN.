@@ -1,10 +1,12 @@
 import type { Dictionary } from './en';
 import { systemsEs } from './systems-es.ts';
 import { dashEs } from './dash-es.ts';
+import { expEs } from './exp-es.ts';
 
 export const es: Dictionary = {
   ...systemsEs,
   ...dashEs,
+  ...expEs,
   'nav.home': 'Inicio', 'nav.inbox': 'Bandeja de entrada', 'nav.calendar': 'Calendario', 'nav.tasks': 'Mis tareas', 'nav.labels': 'Etiquetas de tareas', 'nav.projects': 'Proyectos', 'nav.documents': 'Documentos',
   'nav.messages': 'Mensajes', 'nav.whiteboards': 'Pizarras', 'nav.files': 'Archivos', 'nav.knowledge': 'Conocimiento', 'nav.databases': 'Bases de datos', 'nav.intelligence': 'Inteligencia',
   'nav.automations': 'Automatizaciones', 'nav.analytics': 'Analítica', 'nav.activity': 'Actividad', 'nav.people': 'Personas',

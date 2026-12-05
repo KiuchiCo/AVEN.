@@ -4,6 +4,7 @@ import { Ecosystem } from '../demos/ecosystem';
 import { features } from '../site-content';
 import { WorkTrail } from '../demos/capability-demos';
 import { isSignedIn } from '../site-auth';
+import { ForYou } from '../for-you';
 import { pageMeta } from '../site-meta';
 
 export const metadata = pageMeta('/product', 'Product overview', 'How AVEN. brings tasks, projects, documents, databases, calendar, files, knowledge, messages, whiteboards, automations and AI into one workspace.');
@@ -39,6 +40,8 @@ export default async function ProductPage() {
           </div>
         </div>
       </section>
+
+      <ForYou page="/product" />
 
       <section className="site-wrap"><Shot src="/site/workspace/home.jpg" alt="The AVEN. home screen" priority /></section>
 
