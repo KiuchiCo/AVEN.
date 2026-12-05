@@ -2379,8 +2379,14 @@ model Dashboard {
   name        String          @db.VarChar(80)
   /// The preset it started from (student, freelancer, …), used by Reset.
   preset      String?         @db.VarChar(24)
-  /// [{ id, widget, x, y, w, h, pinned, hidden }] (see dashboard-rules.ts).
+  /// [{ id, widget, x, y, w, h, pinned, hidden, collapsed, config }] (see dashboard-rules.ts).
   layout      Json            @db.JsonB
+  /// Goes up with every saved arrangement; a save from an older version is refused.
+  version     Int             @default(1)
+  /// 1: saved before widgets had real positions. 2: x and y are what shows.
+  gridVersion Int             @default(1)
+  /// Order in the dashboard switcher.
+  position    Int             @default(0)
   createdById String          @db.Uuid
   createdAt   DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime        @updatedAt @db.Timestamptz(3)

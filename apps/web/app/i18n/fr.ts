@@ -1,8 +1,10 @@
 import type { Dictionary } from './en';
 import { systemsFr } from './systems-fr.ts';
+import { dashFr } from './dash-fr.ts';
 
 export const fr: Dictionary = {
   ...systemsFr,
+  ...dashFr,
   'nav.home': 'Accueil', 'nav.inbox': 'Boîte de réception', 'nav.calendar': 'Calendrier', 'nav.tasks': 'Mes tâches', 'nav.labels': 'Étiquettes de tâches', 'nav.projects': 'Projets', 'nav.documents': 'Documents',
   'nav.messages': 'Messages', 'nav.whiteboards': 'Tableaux blancs', 'nav.files': 'Fichiers', 'nav.knowledge': 'Connaissances', 'nav.databases': 'Bases de données', 'nav.intelligence': 'Intelligence',
   'nav.automations': 'Automatisations', 'nav.analytics': 'Analyses', 'nav.activity': 'Activité', 'nav.people': 'Personnes',
@@ -11,7 +13,7 @@ export const fr: Dictionary = {
 'shell.searchPlaceholder': 'Rechercher ou demander à AVEN…', 'shell.create': 'Créer', 'shell.createHint': 'Commencez par une section', 'shell.createTasks': 'Tâches',
   'shell.plan': 'Forfait {name}', 'shell.pageSearch': 'Recherche', 'shell.pageWorkspace': 'Espace de travail', 'shell.unread': '{n} non lus',
   'home.aria': 'Tableau de bord de l’espace de travail',
-  'home.sub': 'Votre journée en un coup d’œil.', 'home.customise': 'Personnaliser', 'home.done': 'Terminé', 'home.showOn': 'Afficher sur votre tableau de bord', 'home.loading': 'Chargement de votre espace de travail…',
+  'home.sub': 'Votre journée en un coup d’œil.', 'home.customise': 'Afficher ou masquer', 'home.done': 'Terminé', 'home.showOn': 'Afficher sur votre tableau de bord', 'home.loading': 'Chargement de votre espace de travail…',
   'widget.stats': 'Résumé', 'widget.nextUp': 'Tâches prioritaires', 'widget.events': 'Aujourd’hui', 'widget.insights': 'Synthèse IA', 'widget.projects': 'Avancement des projets', 'widget.documents': 'Récents', 'widget.activity': 'Activité récente',
   'home.tile.tasks': 'Tâches', 'home.tile.meetings': 'Réunions', 'home.tile.deadlines': 'Échéances', 'home.tile.projects': 'Projets',
   'home.cap.open': 'Ouvertes', 'home.cap.openOverdue': 'Ouvertes · {n} en retard', 'home.cap.today': 'Aujourd’hui', 'home.cap.thisWeek': 'Cette semaine', 'home.cap.active': 'Actifs',

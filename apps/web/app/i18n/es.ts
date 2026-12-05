@@ -1,8 +1,10 @@
 import type { Dictionary } from './en';
 import { systemsEs } from './systems-es.ts';
+import { dashEs } from './dash-es.ts';
 
 export const es: Dictionary = {
   ...systemsEs,
+  ...dashEs,
   'nav.home': 'Inicio', 'nav.inbox': 'Bandeja de entrada', 'nav.calendar': 'Calendario', 'nav.tasks': 'Mis tareas', 'nav.labels': 'Etiquetas de tareas', 'nav.projects': 'Proyectos', 'nav.documents': 'Documentos',
   'nav.messages': 'Mensajes', 'nav.whiteboards': 'Pizarras', 'nav.files': 'Archivos', 'nav.knowledge': 'Conocimiento', 'nav.databases': 'Bases de datos', 'nav.intelligence': 'Inteligencia',
   'nav.automations': 'Automatizaciones', 'nav.analytics': 'Analítica', 'nav.activity': 'Actividad', 'nav.people': 'Personas',
@@ -11,7 +13,7 @@ export const es: Dictionary = {
 'shell.searchPlaceholder': 'Busca o pregunta a AVEN…', 'shell.create': 'Crear', 'shell.createHint': 'Empieza con una sección', 'shell.createTasks': 'Tareas',
   'shell.plan': 'Plan {name}', 'shell.pageSearch': 'Buscar', 'shell.pageWorkspace': 'Espacio de trabajo', 'shell.unread': '{n} sin leer',
   'home.aria': 'Panel del espacio de trabajo',
-  'home.sub': 'Tu día de un vistazo.', 'home.customise': 'Personalizar', 'home.done': 'Listo', 'home.showOn': 'Mostrar en tu panel', 'home.loading': 'Cargando tu espacio de trabajo…',
+  'home.sub': 'Tu día de un vistazo.', 'home.customise': 'Mostrar u ocultar', 'home.done': 'Listo', 'home.showOn': 'Mostrar en tu panel', 'home.loading': 'Cargando tu espacio de trabajo…',
   'widget.stats': 'Resumen', 'widget.nextUp': 'Tareas prioritarias', 'widget.events': 'Hoy', 'widget.insights': 'Resumen de IA', 'widget.projects': 'Progreso de proyectos', 'widget.documents': 'Reciente', 'widget.activity': 'Actividad reciente',
   'home.tile.tasks': 'Tareas', 'home.tile.meetings': 'Reuniones', 'home.tile.deadlines': 'Fechas límite', 'home.tile.projects': 'Proyectos',
   'home.cap.open': 'Abiertas', 'home.cap.openOverdue': 'Abiertas · {n} vencidas', 'home.cap.today': 'Hoy', 'home.cap.thisWeek': 'Esta semana', 'home.cap.active': 'Activos',

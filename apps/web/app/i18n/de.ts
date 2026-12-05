@@ -1,8 +1,10 @@
 import type { Dictionary } from './en';
 import { systemsDe } from './systems-de.ts';
+import { dashDe } from './dash-de.ts';
 
 export const de: Dictionary = {
   ...systemsDe,
+  ...dashDe,
   'nav.home': 'Start', 'nav.inbox': 'Posteingang', 'nav.calendar': 'Kalender', 'nav.tasks': 'Meine Aufgaben', 'nav.labels': 'Aufgaben-Labels', 'nav.projects': 'Projekte', 'nav.documents': 'Dokumente',
   'nav.messages': 'Nachrichten', 'nav.whiteboards': 'Whiteboards', 'nav.files': 'Dateien', 'nav.knowledge': 'Wissen', 'nav.databases': 'Datenbanken', 'nav.intelligence': 'Intelligenz',
   'nav.automations': 'Automatisierungen', 'nav.analytics': 'Analysen', 'nav.activity': 'Aktivität', 'nav.people': 'Personen',
@@ -11,7 +13,7 @@ export const de: Dictionary = {
 'shell.searchPlaceholder': 'Suchen oder AVEN fragen…', 'shell.create': 'Erstellen', 'shell.createHint': 'Beginne mit einem Bereich', 'shell.createTasks': 'Aufgaben',
   'shell.plan': 'Tarif {name}', 'shell.pageSearch': 'Suche', 'shell.pageWorkspace': 'Arbeitsbereich', 'shell.unread': '{n} ungelesen',
   'home.aria': 'Dashboard des Arbeitsbereichs',
-  'home.sub': 'Dein Tag auf einen Blick.', 'home.customise': 'Anpassen', 'home.done': 'Fertig', 'home.showOn': 'Auf deinem Dashboard anzeigen', 'home.loading': 'Dein Arbeitsbereich wird geladen…',
+  'home.sub': 'Dein Tag auf einen Blick.', 'home.customise': 'Ein- oder ausblenden', 'home.done': 'Fertig', 'home.showOn': 'Auf deinem Dashboard anzeigen', 'home.loading': 'Dein Arbeitsbereich wird geladen…',
   'widget.stats': 'Übersicht', 'widget.nextUp': 'Wichtige Aufgaben', 'widget.events': 'Heute', 'widget.insights': 'KI-Überblick', 'widget.projects': 'Projektfortschritt', 'widget.documents': 'Zuletzt', 'widget.activity': 'Letzte Aktivität',
   'home.tile.tasks': 'Aufgaben', 'home.tile.meetings': 'Termine', 'home.tile.deadlines': 'Fristen', 'home.tile.projects': 'Projekte',
   'home.cap.open': 'Offen', 'home.cap.openOverdue': 'Offen · {n} überfällig', 'home.cap.today': 'Heute', 'home.cap.thisWeek': 'Diese Woche', 'home.cap.active': 'Aktiv',

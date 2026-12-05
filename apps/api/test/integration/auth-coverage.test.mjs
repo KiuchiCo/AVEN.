@@ -44,6 +44,7 @@ const guestAllowed = [
   'PUT /api/v1/workspaces/:workspaceId/pulse/preferences',
   'POST /api/v1/workspaces/:workspaceId/planner/compare',
   'POST /api/v1/workspaces/:workspaceId/command/preview',
+  'POST /api/v1/workspaces/:workspaceId/dashboards/suggest',
   'POST /api/v1/workspaces/:workspaceId/command/:runId/cancel',
   'POST /api/v1/workspaces/:workspaceId/workflows/test',
   'POST /api/v1/workspaces/:workspaceId/workflows/:workflowId/test',

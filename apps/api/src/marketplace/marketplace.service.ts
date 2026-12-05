@@ -6,7 +6,7 @@ import { EntitlementsService } from '../billing/entitlements.service.js';
 import type { Feature } from '../billing/plans.js';
 import { body, id, pick, text } from '../common/parse.js';
 import { DashboardsService } from '../dashboards/dashboards.service.js';
-import { presets } from '../dashboards/dashboard-rules.js';
+import { presets, privateSettings, readLayout } from '../dashboards/dashboard-rules.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { builtInTeams } from '../mission/agent-team-rules.js';
@@ -101,7 +101,7 @@ export class MarketplaceService {
       case 'RECIPE': { const row = await this.workflows.create(identity, workspaceId, { ...payload, enabled: false }); created.push({ type: 'WORKFLOW', id: row.id, name: row.name }); break; }
       case 'AGENT': { const row = await this.agents.create(identity, workspaceId, payload); created.push({ type: 'AGENT', id: row.id, name: row.name }); break; }
       case 'TEAM': { const row = await this.mission.createTeam(identity, workspaceId, payload); created.push({ type: 'AGENT_TEAM', id: row.id, name: row.name }); break; }
-      case 'DASHBOARD': { const row = await this.dashboards.create(identity, workspaceId, { name: payload.name, ...(payload.preset ? { preset: payload.preset } : { layout: payload.layout }) }); created.push({ type: 'DASHBOARD', id: row.id, name: row.name }); break; }
+      case 'DASHBOARD': { const row = await this.dashboards.create(identity, workspaceId, { name: payload.name, ...(payload.preset ? { preset: payload.preset } : { template: payload.layout }) }); created.push({ type: 'DASHBOARD', id: row.id, name: row.name }); break; }
       case 'PACK': { if (depth) throw new BadRequestException('Packs cannot contain packs.'); for (const item of payload.items as string[]) created.push(...(await this.install(identity, workspaceId, item, 1)).created); break; }
     }
     await this.prisma.marketplaceInstall.create({ data: { workspaceId, listingKey: entry.key, version: entry.version, kind: entry.kind, installedById: ctx.userId, created: created as Prisma.InputJsonValue } });
@@ -123,7 +123,7 @@ export class MarketplaceService {
       }
       case 'AGENT': { const row = await this.prisma.aiAgent.findFirst({ where: { id: sourceId, workspaceId: ws } }); if (!row) throw new NotFoundException('Agent not found.'); return { payload: { name: row.name, description: row.description, instructions: row.instructions, tools: row.tools }, requirements: { features: ['aiAgents'] } }; }
       case 'TEAM': { const row = await this.prisma.agentTeam.findFirst({ where: { id: sourceId, workspaceId: ws } }); if (!row) throw new NotFoundException('Team not found.'); if (visibility === 'PUBLIC' && JSON.stringify(row.roles).match(/"agentKey":"[0-9a-f]{8}-/)) throw new BadRequestException('Teams that use this workspace’s own agents can only be shared inside the workspace.'); return { payload: { name: row.name, description: row.description, roles: row.roles, maxSteps: row.maxSteps, timeoutSeconds: row.timeoutSeconds, creditBudget: row.creditBudget, maxRetries: row.maxRetries }, requirements: { features: ['aiAgents'] } }; }
-      case 'DASHBOARD': { const row = await this.prisma.dashboard.findFirst({ where: { id: sourceId, workspaceId: ws, OR: [{ scope: 'WORKSPACE' }, { ownerId: ctx.userId }] } }); if (!row) throw new NotFoundException('Dashboard not found.'); return { payload: { name: row.name, layout: row.layout }, requirements: {} }; }
+      case 'DASHBOARD': { const row = await this.prisma.dashboard.findFirst({ where: { id: sourceId, workspaceId: ws, OR: [{ scope: 'WORKSPACE' }, { ownerId: ctx.userId }] } }); if (!row) throw new NotFoundException('Dashboard not found.'); return { payload: { name: row.name, layout: readLayout(row.layout, row.gridVersion).map((item) => ({ ...item, config: Object.fromEntries(Object.entries(item.config).filter(([name]) => !privateSettings.includes(name))) })) }, requirements: {} }; }
       case 'TEMPLATE': { const row = await this.prisma.projectTemplate.findFirst({ where: { id: sourceId, workspaceId: ws } }); if (!row) throw new NotFoundException('Project template not found.'); return { payload: { name: row.name, description: row.description, taskTemplates: row.taskTemplates, milestoneTemplates: row.milestoneTemplates }, requirements: {} }; }
       default: throw new BadRequestException('Packs are made by AVEN for now.');
     }

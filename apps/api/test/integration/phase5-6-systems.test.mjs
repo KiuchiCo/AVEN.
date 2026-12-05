@@ -15,18 +15,18 @@ describe('dashboards, governance, integration hub and marketplace', { skip }, ()
   test('dashboards: presets, validated layouts, shared ones edited by leads only, duplicate, reset and Home', async () => {
     const mine = (await t.call('member', 'POST', `${ws}/dashboards`, { preset: 'student' })).body;
     assert.ok(mine.layout.some((item) => item.widget === 'learning'));
-    assert.equal((await t.call('member', 'PATCH', `${ws}/dashboards/${mine.id}`, { layout: [{ widget: 'shell' }] })).status, 400);
-    const moved = (await t.call('member', 'PATCH', `${ws}/dashboards/${mine.id}`, { layout: [{ id: 'a', widget: 'tasks', x: 6, y: 0, w: 6, h: 3, pinned: true }, { id: 'b', widget: 'focus', x: 0, y: 0, w: 4, hidden: true }] })).body;
+    assert.equal((await t.call('member', 'PATCH', `${ws}/dashboards/${mine.id}`, { version: 1, layout: [{ widget: 'shell' }] })).status, 400);
+    const moved = (await t.call('member', 'PATCH', `${ws}/dashboards/${mine.id}`, { version: 1, layout: [{ id: 'a', widget: 'tasks', x: 6, y: 0, w: 6, h: 3, pinned: true }, { id: 'b', widget: 'focus', x: 0, y: 0, w: 4, hidden: true }] })).body;
     assert.equal(moved.layout.length, 2);
     assert.equal((await t.call('member', 'POST', `${ws}/dashboards`, { scope: 'WORKSPACE', preset: 'executive' })).status, 403);
     const shared = (await t.call('manager', 'POST', `${ws}/dashboards`, { scope: 'WORKSPACE', preset: 'executive' })).body;
     assert.equal((await t.call('member', 'PATCH', `${ws}/dashboards/${shared.id}`, { name: 'Mine now' })).status, 403);
     const copy = (await t.call('member', 'POST', `${ws}/dashboards/${shared.id}/duplicate`)).body;
     assert.equal(copy.scope, 'PERSONAL');
-    assert.equal((await t.call('member', 'POST', `${ws}/dashboards/${mine.id}/reset`)).body.layout.length, 7);
+    assert.equal((await t.call('member', 'POST', `${ws}/dashboards/${mine.id}/reset`)).body.layout.length, mine.layout.length);
     await t.call('member', 'PUT', `${ws}/dashboards/home`, { dashboardId: mine.id });
     const listed = (await t.call('member', 'GET', `${ws}/dashboards`)).body;
-    assert.equal(listed.homeId, mine.id); assert.ok(listed.presets.length === 8 && listed.widgets.find((w) => w.key === 'governance').available === false);
+    assert.equal(listed.homeId, mine.id); assert.ok(listed.presets.length === 10 && listed.widgets.find((w) => w.key === 'governance').available === false);
     assert.ok(!(await t.call('lead', 'GET', `${ws}/dashboards`)).body.dashboards.some((row) => row.id === mine.id), 'personal dashboards are private');
   });
 
