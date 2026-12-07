@@ -143,7 +143,9 @@ test.describe('dashboard builder', () => {
     await signIn(page);
     const ws = await workspacePath(page); const stamp = Date.now().toString(36);
     const mine = (await api<{ id: string }>(page, 'GET', '/session/me')).id;
-    const project = await api<{ id: string }>(page, 'POST', `${ws}/projects`, { name: `Dash project ${stamp}` });
+    // The shared test workspace sits on the Free plan's 5 projects once other specs have run: reuse one rather than create a sixth.
+    const existing = await api<{ id: string; name: string }[]>(page, 'GET', `${ws}/projects`);
+    const project = existing.length >= 4 ? existing[0] : await api<{ id: string; name: string }>(page, 'POST', `${ws}/projects`, { name: `Dash project ${stamp}` });
     const task = await api<{ id: string }>(page, 'POST', `${ws}/tasks`, { title: `Dash task ${stamp}`, assigneeId: mine, priority: 'URGENT', projectId: project.id });
     await page.reload();
     await widget(page, 'My tasks').getByRole('button', { name: `Mark “Dash task ${stamp}” as completed` }).click({ timeout: 30_000 });
@@ -163,7 +165,7 @@ test.describe('dashboard builder', () => {
     await settings.getByLabel('Title', { exact: true }).fill('Launch');
     expect(await accessibilityProblems(page)).toEqual([]);
     await settings.getByRole('button', { name: 'Save' }).click();
-    await expect(widget(page, 'Launch').getByRole('link', { name: `Dash project ${stamp}` })).toBeVisible();
+    await expect(widget(page, 'Launch').getByRole('link', { name: project.name })).toBeVisible();
     await saved(page);
     await page.getByRole('button', { name: 'Done', exact: true }).click();
 
@@ -187,6 +189,9 @@ test.describe('dashboard builder', () => {
     await signIn(page);
     const ws = await workspacePath(page);
     page.on('dialog', (dialog) => void dialog.accept());
+    // Boards other specs in this shared workspace left behind: this test counts from the one home board.
+    for (const board of (await boards(page, ws)).filter((row) => !row.isHome)) await api(page, 'DELETE', `${ws}/dashboards/${board.id}`);
+    await page.reload();
     await page.getByRole('button', { name: 'New dashboard' }).click({ timeout: 30_000 });
     let create = page.getByRole('dialog', { name: 'New dashboard' });
     await create.getByLabel('Describe the dashboard you want').fill('Build me a dashboard for managing my university semester');

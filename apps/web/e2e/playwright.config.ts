@@ -12,6 +12,12 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   fullyParallel: true,
   reporter: [['list']],
+  // The experience specs rewrite the one test user's profile and read empty screens, so they run first, alone and one after the other; everything else follows.
+  projects: [
+    { name: 'experience-app', testMatch: /experience-app\.spec/ },
+    { name: 'experience', testMatch: /experience\.spec/, dependencies: ['experience-app'] },
+    { name: 'main', testIgnore: /experience/, dependencies: ['experience'] },
+  ],
   use: { baseURL: origin, channel: 'chrome', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   outputDir: './test-results',
   webServer: [
