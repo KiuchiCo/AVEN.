@@ -11,14 +11,16 @@ import { FreshnessService } from '../freshness/freshness.service.js';
 import { IntelligenceService } from '../productivity/intelligence.service.js';
 import { GraphService } from '../graph/graph.service.js';
 import { MemoryService } from '../memory/memory.service.js';
-import { AiBudgetService } from '../systems/ai-budget.service.js';
+import { AiBudgetService, type Meter } from '../systems/ai-budget.service.js';
+import { readApiEnvironment } from '../config/api-environment.js';
 import { PulseService } from '../pulse/pulse.service.js';
 import { memberContext } from '../auth/member-context.js';
 import type { NodeType } from '../graph/graph-rules.js';
 import { ProductivityService } from '../productivity/productivity.service.js';
-import { applyEdits, parseWritingRequest, writingPrompt, allTools, checkToolInput, citedSources, clip, creditsFor, describeAction, documentText, estimateTokens, isWriteTool, monthWindow, parseDecision, parseUserMessage, systemPrompt, toDocumentContent, windowHistory, type SourceRef, type StoredTurn } from './ai-rules.js';
+import { applyEdits, parseWritingRequest, writingPrompt, allTools, checkToolInput, citedSources, clip, describeAction, documentText, isWriteTool, parseDecision, parseUserMessage, systemPrompt, toDocumentContent, windowHistory, type SourceRef, type StoredTurn } from './ai-rules.js';
 import { agentSection, generalAgent, systemAgents, type AgentDefinition } from './agents.js';
 import { LlmError, type LlmBlock, type LlmMessage } from './llm.js';
+import { escalationDue, expertPrompt, expertSystem, GUIDANCE_CHARS, routeTier } from './router.js';
 import { AI_SETTINGS, LLM_PROVIDER, WEB_SEARCH, type AiSettings, type OptionalProvider, type OptionalWebSearch } from './tokens.js';
 
 export type PendingAction = { id: string; tool: string; summary?: string; details?: string[]; input: Record<string, unknown>; status: 'pending' | 'confirmed' | 'declined' | 'failed'; result?: { id: string; title: string; href: string }; error?: string };
@@ -27,7 +29,7 @@ export type AiEvent =
   | { type: 'status'; text: string }
   | { type: 'citations'; sources: SourceRef[] }
   | { type: 'action'; action: PendingAction }
-  | { type: 'done'; messageId: string; creditsUsed: number }
+  | { type: 'done'; messageId: string; creditsUsed: number; tier?: string; escalated?: boolean }
   | { type: 'error'; message: string };
 
 const MAX_STEPS = 6;
@@ -56,15 +58,10 @@ export class AiService {
 
   // ---- status, usage ---------------------------------------------------------------------------------------
 
-  private async creditsUsed(workspaceId: string) {
-    const { start, end } = monthWindow();
-    const total = await this.prisma.aiUsage.aggregate({ where: { workspaceId, createdAt: { gte: start, lt: end } }, _sum: { credits: true } });
-    return total._sum.credits ?? 0;
-  }
-
   async status(identity: AuthenticatedIdentity, workspaceId: string) {
     await requireWorkspaceMember(this.prisma, identity, workspaceId);
-    return { configured: this.provider !== null, provider: this.provider?.name ?? null, model: this.settings.model, creditsUsed: await this.creditsUsed(workspaceId), creditsLimit: await this.entitlements.limit(workspaceId, 'aiCredits'), resetsAt: monthWindow().end };
+    const [allowance, policy] = await Promise.all([this.entitlements.aiAllowance(workspaceId), this.approvals.policyFor(workspaceId)]);
+    return { configured: this.provider !== null, provider: this.provider?.name ?? null, model: this.settings.model, quality: policy.quality, creditsUsed: allowance.used, creditsLimit: allowance.limit, rollover: allowance.rollover, resetsAt: allowance.end };
   }
 
   // ---- conversations ---------------------------------------------------------------------------------------
@@ -132,11 +129,10 @@ export class AiService {
     const membership = await this.prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId, userId } }, select: { role: true } });
     if (membership?.role === 'GUEST') throw new ForbiddenException('Guests cannot use AI writing actions.');
     // The writing assistant and meeting extraction send workspace text to the model, so the same switch that stops the assistant reading the workspace stops them.
-    if (!(await this.approvals.policyFor(workspaceId)).allowRead) throw new ForbiddenException('This workspace’s AI policy does not allow sending workspace content to AVEN Intelligence.');
+    const policy = await this.approvals.policyFor(workspaceId);
+    if (!policy.allowRead) throw new ForbiddenException('This workspace’s AI policy does not allow sending workspace content to AVEN Intelligence.');
     const request = parseWritingRequest(body);
     if (!this.provider) throw new ServiceUnavailableException('AVEN Intelligence needs a model provider. Set GOOGLE_AI_API_KEY for the API and restart it.');
-    const creditLimit = await this.entitlements.limit(workspaceId, 'aiCredits');
-    if (creditLimit !== null && await this.creditsUsed(workspaceId) >= creditLimit) throw new HttpException('This workspace has used its AI credits for the month. They reset at the start of next month.', 402);
     await this.budget.assertCanSpend(workspaceId, userId);
     let prompt = request.text;
     if (request.action === 'ask' || (request.action === 'outline' && !request.text)) {
@@ -145,12 +141,10 @@ export class AiService {
       prompt = request.action === 'ask' ? `Document “${document.title}”:\n${clip(documentText(document.content), 24_000)}\n\nQuestion: ${request.question}` : `Topic: ${document.title}`;
     }
     const messages: LlmMessage[] = [{ role: 'user', content: [{ type: 'text', text: prompt }] }];
-    let answer = ''; let inputTokens = 0; let outputTokens = 0;
-    for await (const event of this.provider.stream({ system: writingPrompt(request.action, request.tone), messages, tools: [], maxTokens: 1500 })) {
-      if (event.type === 'text') answer += event.text; else if (event.type === 'usage') { inputTokens = event.inputTokens; outputTokens = event.outputTokens; }
-    }
-    const credits = await this.recordUsage({ workspaceId, userId, conversationId: null }, inputTokens || estimateTokens(prompt), outputTokens || estimateTokens(answer), 'writing');
-    return { text: answer.trim(), creditsUsed: credits };
+    const meter: Meter = { workspaceId, userId, purpose: 'writing', ...routeTier({ purpose: 'writing', text: prompt, quality: policy.quality, manualTier: policy.manualTier }) };
+    let answer = '';
+    for await (const event of this.budget.metered(this.provider, { system: writingPrompt(request.action, request.tone), messages, tools: [], maxTokens: 1500 }, meter)) if (event.type === 'text') answer += event.text;
+    return { text: answer.trim(), creditsUsed: meter.credits ?? 0 };
   }
 
   // ---- sending a message -----------------------------------------------------------------------------------
@@ -160,13 +154,11 @@ export class AiService {
   static readonly running = new Map<string, AbortController>();
   static abort(runId: string) { const controller = AiService.running.get(runId); controller?.abort(); return Boolean(controller); }
 
-  async prepare(identity: AuthenticatedIdentity, workspaceId: string, conversationId: string, body: unknown, options: { purpose?: string; runId?: string } = {}) {
+  async prepare(identity: AuthenticatedIdentity, workspaceId: string, conversationId: string, body: unknown, options: { purpose?: string; runId?: string; attempt?: number } = {}) {
     const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId);
     const text = parseUserMessage(body);
     if (!this.provider) throw new ServiceUnavailableException('AVEN Intelligence needs a model provider. Set GOOGLE_AI_API_KEY for the API and restart it.');
     const conversation = await this.own(userId, workspaceId, conversationId);
-    const creditLimit = await this.entitlements.limit(workspaceId, 'aiCredits');
-    if (creditLimit !== null && await this.creditsUsed(workspaceId) >= creditLimit) throw new HttpException('This workspace has used its AI credits for the month. They reset at the start of next month.', 402);
     await this.budget.assertCanSpend(workspaceId, userId);
     const membership = await this.prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId, userId } }, select: { role: true } });
     const rows = await this.prisma.aiMessage.findMany({ where: { conversationId }, orderBy: { createdAt: 'asc' }, select: { role: true, kind: true, content: true } });
@@ -178,7 +170,7 @@ export class AiService {
     const agent = await this.agentFor(workspaceId, conversation.agentKey);
     const context = { identity, workspaceId, userId, conversationId, canWrite: membership?.role !== 'GUEST', agent, purpose: options.purpose ?? 'chat' };
     const messages = [...windowHistory(history), { role: 'user' as const, content: [{ type: 'text' as const, text }] }];
-    if (options.runId) return (emit: (event: AiEvent) => void, signal: AbortSignal) => this.run(context, messages, emit, signal);
+    if (options.runId) return (emit: (event: AiEvent) => void, signal: AbortSignal) => this.run({ ...context, runId: options.runId, attempt: options.attempt }, messages, emit, signal);
     // A chat answer is a run too: Mission Control shows it with its state, credits and any proposals waiting for approval.
     const record = await this.prisma.agentRun.create({ data: { workspaceId, userId, kind: 'CHAT', title: text.replace(/\s+/g, ' ').slice(0, 200), agentKey: agent.key, status: 'WORKING', creditBudget: (await this.budget.budget(workspaceId, userId)).perRun, maxSteps: MAX_STEPS, timeoutSeconds: 300, startedAt: new Date(), conversationIds: [conversationId] } });
     return async (emit: (event: AiEvent) => void, signal: AbortSignal) => {
@@ -187,18 +179,18 @@ export class AiService {
       AiService.running.set(record.id, controller);
       let proposals = 0; let steps = 0;
       const finish = async (status: string, error?: string) => {
-        const used = await this.prisma.aiUsage.aggregate({ where: { conversationId, createdAt: { gte: record.createdAt } }, _sum: { credits: true }, _count: true });
+        const used = await this.prisma.aiUsage.aggregate({ where: { conversationId, createdAt: { gte: record.createdAt }, status: { not: 'RELEASED' } }, _sum: { credits: true }, _count: true });
         await this.prisma.agentRun.update({ where: { id: record.id }, data: { status, creditsUsed: used._sum.credits ?? 0, stepsUsed: used._count, finishedAt: new Date(), ...(error ? { error: error.slice(0, 500) } : {}) } }).catch(() => undefined);
       };
       try {
-        await this.run(context, messages, (event) => { if (event.type === 'action') proposals += 1; if (event.type === 'status') steps += 1; emit(event); }, controller.signal);
+        await this.run({ ...context, runId: record.id }, messages, (event) => { if (event.type === 'action') proposals += 1; if (event.type === 'status') steps += 1; emit(event); }, controller.signal);
         await finish(controller.signal.aborted ? 'CANCELLED' : proposals ? 'WAITING_APPROVAL' : 'COMPLETED');
       } catch (error) { await finish('FAILED', error instanceof Error ? error.message : 'failed'); throw error; }
       finally { AiService.running.delete(record.id); void steps; }
     };
   }
 
-  private async run(context: { identity: AuthenticatedIdentity; workspaceId: string; userId: string; conversationId: string; canWrite: boolean; agent: AgentDefinition; purpose?: string }, messages: LlmMessage[], emit: (event: AiEvent) => void, signal: AbortSignal) {
+  private async run(context: { identity: AuthenticatedIdentity; workspaceId: string; userId: string; conversationId: string; canWrite: boolean; agent: AgentDefinition; purpose?: string; runId?: string; attempt?: number }, messages: LlmMessage[], emit: (event: AiEvent) => void, signal: AbortSignal) {
     const provider = this.provider!;
     const workspace = await this.prisma.workspace.findUnique({ where: { id: context.workspaceId }, select: { name: true } });
     const system = systemPrompt(workspace?.name ?? 'workspace', new Date(), Boolean(this.web)) + agentSection(context.agent);
@@ -208,6 +200,12 @@ export class AiService {
     const candidates: SourceRef[] = [];
     const actions: PendingAction[] = [];
     let creditsUsed = 0;
+    // The router picks the tier from the request itself; tool calls with invalid input count as failed attempts, and enough of them
+    // bring in the expert model once, whose advice joins the instructions for the rest of the run.
+    const request = messages.at(-1)?.content.map((block) => (block.type === 'text' ? block.text : '')).join('') ?? '';
+    const route = routeTier({ purpose: context.purpose ?? 'chat', text: request, quality: policy.quality, manualTier: policy.manualTier, historyTurns: messages.length - 1 });
+    const { escalateAfter, expertCallsPerRun } = readApiEnvironment().aiRouting;
+    const failures: string[] = []; const evidence: string[] = []; let expertUsed = 0; let guidance = '';
 
     for (let step = 0; step < MAX_STEPS; step += 1) {
       const blocks: LlmBlock[] = [];
@@ -217,27 +215,26 @@ export class AiService {
       let outputTokens = 0;
       let streamed = '';
       let stopReason = '';
+      const meter: Meter = { workspaceId: context.workspaceId, userId: context.userId, conversationId: context.conversationId, purpose: context.purpose ?? 'chat', ...route, runId: context.runId ?? null, attempt: context.attempt ?? null };
       try {
-        for await (const event of provider.stream({ system, messages, tools, maxTokens: this.settings.maxOutputTokens, signal })) {
+        for await (const event of this.budget.metered(provider, { system: guidance ? `${system}\n\n## Guidance from a senior reviewer\nEarlier steps in this run failed AVEN’s checks. Follow this advice:\n${guidance}` : system, messages, tools, maxTokens: this.settings.maxOutputTokens, signal }, meter)) {
           if (event.type === 'text') { pending += event.text; streamed += event.text; emit({ type: 'delta', text: event.text }); }
           else if (event.type === 'tool_use') { if (pending) { blocks.push({ type: 'text', text: pending }); pending = ''; } blocks.push({ type: 'tool_use', id: event.id, name: event.name, input: event.input, ...(event.signature ? { signature: event.signature } : {}) }); calls.push(event); }
           else if (event.type === 'usage') { inputTokens = event.inputTokens; outputTokens = event.outputTokens; }
           else if (event.type === 'stop') stopReason = event.reason;
         }
       } catch (error) {
-        // Charge only if the model actually produced something. A request the provider rejected up front costs nothing.
-        if (streamed || calls.length || inputTokens || outputTokens) {
-          if (!inputTokens && !outputTokens) { inputTokens = estimateTokens(system + JSON.stringify(messages)); outputTokens = estimateTokens(streamed); }
-          creditsUsed += await this.recordUsage(context, inputTokens, outputTokens);
-        }
+        // The meter has already charged what the model produced (nothing, if the provider refused the request up front).
+        creditsUsed += meter.credits ?? 0;
         if (signal.aborted) {
-          if (streamed) await this.prisma.aiMessage.create({ data: { conversationId: context.conversationId, role: 'assistant', kind: 'text', content: [{ type: 'text', text: streamed }], model: provider.model, inputTokens, outputTokens } });
+          if (streamed) await this.prisma.aiMessage.create({ data: { conversationId: context.conversationId, role: 'assistant', kind: 'text', content: [{ type: 'text', text: streamed }], model: meter.model ?? provider.model, inputTokens, outputTokens } });
           return;
         }
         throw error;
       }
       if (pending) blocks.push({ type: 'text', text: pending });
-      creditsUsed += await this.recordUsage(context, inputTokens, outputTokens);
+      creditsUsed += meter.credits ?? 0;
+      const model = meter.model ?? provider.model;
       // The model ran out of room. With nothing written that is an error to say plainly (a blank answer would look like a failure of AVEN); with text, the member is told it stops short.
       if (stopReason === 'max_tokens' && !calls.length) {
         if (!streamed.trim()) throw new LlmError('The assistant used up its length limit before it could answer. Try a shorter question, or ask an administrator to raise AI_MAX_OUTPUT_TOKENS.', 'request');
@@ -247,36 +244,57 @@ export class AiService {
       if (!calls.length) {
         const answer = blocks.filter((block) => block.type === 'text').map((block) => (block as { text: string }).text).join('');
         const sources = citedSources(candidates, answer);
-        const saved = await this.prisma.aiMessage.create({ data: { conversationId: context.conversationId, role: 'assistant', kind: 'text', content: (blocks.length ? blocks : [{ type: 'text', text: '(No answer was returned.)' }]) as unknown as Prisma.InputJsonValue, citations: sources as unknown as Prisma.InputJsonValue, pendingActions: actions as unknown as Prisma.InputJsonValue, model: provider.model, inputTokens, outputTokens } });
+        const saved = await this.prisma.aiMessage.create({ data: { conversationId: context.conversationId, role: 'assistant', kind: 'text', content: (blocks.length ? blocks : [{ type: 'text', text: '(No answer was returned.)' }]) as unknown as Prisma.InputJsonValue, citations: sources as unknown as Prisma.InputJsonValue, pendingActions: actions as unknown as Prisma.InputJsonValue, model, inputTokens, outputTokens } });
         await this.prisma.aiConversation.update({ where: { id: context.conversationId }, data: { updatedAt: new Date() } });
         if (sources.length) emit({ type: 'citations', sources });
-        emit({ type: 'done', messageId: saved.id, creditsUsed });
+        emit({ type: 'done', messageId: saved.id, creditsUsed, tier: meter.tier, escalated: expertUsed > 0 });
         return;
       }
 
       const results: LlmBlock[] = [];
       for (const call of calls) {
         emit({ type: 'status', text: statusText[call.name] ?? 'Working…' });
-        results.push(await this.runTool(context, call, candidates, actions, emit));
+        const bad = !context.agent.tools.includes(call.name) || !checkToolInput(call.name, call.input).ok;
+        const result = await this.runTool(context, call, candidates, actions, emit);
+        if (bad) { await this.budget.markFailed({ id: meter.id }, 'invalid-tool-input'); failures.push(`invalid-tool-input:${call.name}`.slice(0, 40)); evidence.push(`invalid ${call.name} call: ${result.type === 'tool_result' ? result.content.slice(0, 600) : ''}`); }
+        results.push(result);
+      }
+      const reason = escalationDue({ failures, threshold: escalateAfter, quality: policy.quality, expertUsed, expertCap: expertCallsPerRun });
+      if (reason) {
+        expertUsed += 1;
+        // Advice is optional: if the budget or the provider says no, the run carries on without it.
+        try {
+          await this.budget.assertCanSpend(context.workspaceId, context.userId, creditsUsed);
+          const advice = await this.consult({ workspaceId: context.workspaceId, userId: context.userId, conversationId: context.conversationId, purpose: context.purpose ?? 'chat', runId: context.runId ?? null, attempt: context.attempt ?? null }, reason, request, guidance ? [`earlier advice that did not work: ${guidance.slice(0, 1000)}`, ...evidence] : evidence, signal);
+          creditsUsed += advice.credits; guidance = advice.guidance || guidance;
+        } catch { /* carry on without advice */ }
+        failures.length = 0; evidence.length = 0;
       }
       const assistantTurn: LlmMessage = { role: 'assistant', content: blocks };
       const resultTurn: LlmMessage = { role: 'user', content: results };
       await this.prisma.$transaction([
-        this.prisma.aiMessage.create({ data: { conversationId: context.conversationId, role: 'assistant', kind: 'text', content: blocks as unknown as Prisma.InputJsonValue, model: provider.model, inputTokens, outputTokens } }),
+        this.prisma.aiMessage.create({ data: { conversationId: context.conversationId, role: 'assistant', kind: 'text', content: blocks as unknown as Prisma.InputJsonValue, model, inputTokens, outputTokens } }),
         this.prisma.aiMessage.create({ data: { conversationId: context.conversationId, role: 'user', kind: 'tool_result', content: results as unknown as Prisma.InputJsonValue } }),
       ]);
       messages = [...messages, assistantTurn, resultTurn];
     }
     const text = 'I couldn’t finish that within the allowed number of steps. Try asking a narrower question.';
     const saved = await this.prisma.aiMessage.create({ data: { conversationId: context.conversationId, role: 'assistant', kind: 'text', content: [{ type: 'text', text }], pendingActions: actions as unknown as Prisma.InputJsonValue, model: provider.model } });
-    emit({ type: 'delta', text }); emit({ type: 'done', messageId: saved.id, creditsUsed });
+    emit({ type: 'delta', text }); emit({ type: 'done', messageId: saved.id, creditsUsed, tier: route.tier, escalated: expertUsed > 0 });
   }
 
-  private async recordUsage(context: { workspaceId: string; userId: string; conversationId: string | null; purpose?: string }, inputTokens: number, outputTokens: number, purpose = context.purpose ?? 'chat') {
-    const credits = creditsFor(inputTokens, outputTokens);
-    await this.prisma.aiUsage.create({ data: { workspaceId: context.workspaceId, userId: context.userId, conversationId: context.conversationId, model: this.provider!.model, inputTokens, outputTokens, credits, purpose } });
-    return credits;
+  /**
+   * Asks the expert model (Opus) once, without tools, why earlier attempts failed and what to do instead. Its answer is advice that the
+   * model doing the work is given next; the expert never acts in the workspace itself. Charged on the expert tier, with the reason recorded.
+   */
+  async consult(meter: Omit<Meter, 'tier' | 'escalation'>, reason: string, task: string, failures: string[], signal?: AbortSignal) {
+    if (!this.provider) return { guidance: '', credits: 0 };
+    const expert: Meter = { ...meter, tier: 'expert', escalation: reason };
+    let guidance = '';
+    for await (const event of this.budget.metered(this.provider, { system: expertSystem, messages: [{ role: 'user', content: [{ type: 'text', text: expertPrompt(task, failures) }] }], tools: [], maxTokens: 4000, signal }, expert)) if (event.type === 'text') guidance += event.text;
+    return { guidance: guidance.trim().slice(0, GUIDANCE_CHARS), credits: expert.credits ?? 0 };
   }
+
 
   // ---- tools -----------------------------------------------------------------------------------------------
 

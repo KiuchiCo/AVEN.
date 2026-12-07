@@ -1968,6 +1968,7 @@ body {
 .workspace-settings-card dt { color: var(--h-8a8176); font-size: 11px; }
 .workspace-settings-card dd { margin: 0; color: var(--h-3c3934); font-size: 12px; font-weight: 600; text-transform: capitalize; }
 .workspace-settings-toggles { display: grid; gap: 14px; }
+.assistant__usage { margin: 4px 0 0; font-size: 12px; opacity: 0.75; }
 .workspace-settings-card .workspace-settings-toggle { display: flex; align-items: flex-start; gap: 12px; font-weight: 400; cursor: pointer; }
 .workspace-settings-card .workspace-settings-toggle input { width: 16px; height: 16px; margin-top: 2px; padding: 0; accent-color: var(--aven-bronze); }
 .workspace-settings-toggle strong { display: block; color: var(--aven-charcoal); font-size: 13px; }

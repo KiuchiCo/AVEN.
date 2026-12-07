@@ -9,7 +9,8 @@ import { useWorkspaceApi } from '../use-api';
 
 type Status = 'PROPOSED' | 'DEFERRED' | 'APPLIED' | 'REJECTED' | 'FAILED' | 'UNDONE';
 type Record_ = { id: string; tool: string; summary: string; initiator: string; conversationId: string | null; targetType: string | null; targetId: string | null; before: Record<string, unknown> | null; after: Record<string, unknown>; status: Status; error: string | null; createdAt: string; decidedAt: string | null; proposedBy: string | null; decidedBy: string | null; mine: boolean; canUndo: boolean };
-type Policy = { allowRead: boolean; allowProposals: boolean; allowWebhookSteps: boolean; allowAiSteps: boolean; canEdit: boolean };
+type Policy = { allowRead: boolean; allowProposals: boolean; allowWebhookSteps: boolean; allowAiSteps: boolean; quality: 'ECONOMY' | 'BALANCED' | 'HIGHEST' | 'MANUAL'; manualTier: 'fast' | 'standard' | null; canEdit: boolean };
+const qualities = ['ECONOMY', 'BALANCED', 'HIGHEST', 'MANUAL'] as const;
 const switches = ['allowRead', 'allowProposals', 'allowWebhookSteps', 'allowAiSteps'] as const;
 // Fields a person may adjust before approving; the server re-checks each one.
 const editable: Record<string, Record<string, readonly string[] | 'text' | 'date'>> = {
@@ -122,6 +123,17 @@ export function ApprovalsWorkspace() {
                   <span><strong>{t(`ap.p.${key}` as Key)}</strong><small>{t(`ap.p.${key}Hint` as Key)}</small></span>
                 </label>
               ))}
+              <label className="dc-form">{t('ai.quality')}
+                <select value={policy.quality} disabled={!policy.canEdit || busy} onChange={(event) => { const quality = event.target.value as Policy['quality']; void act(async () => { setPolicy(await call<Policy>('/ai-policy', { method: 'PUT', body: { quality } })); }); }}>
+                  {qualities.map((quality) => <option key={quality} value={quality}>{t(`ai.quality.${quality}` as Key)}</option>)}
+                </select>
+              </label>
+              {policy.quality === 'MANUAL' ? <label className="dc-form">{t('ai.manualModel')}
+                <select value={policy.manualTier ?? 'standard'} disabled={!policy.canEdit || busy} onChange={(event) => { const manualTier = event.target.value; void act(async () => { setPolicy(await call<Policy>('/ai-policy', { method: 'PUT', body: { manualTier } })); }); }}>
+                  <option value="fast">{t('ai.tier.fast')}</option><option value="standard">{t('ai.tier.standard')}</option>
+                </select>
+              </label> : null}
+              <p className="dc-muted">{t(`ai.quality.${policy.quality}Hint` as Key)}</p>
               {policy.canEdit ? null : <p className="dc-muted">{t('ap.policyAdmins')}</p>}
               <h3 className="ap-fixed-title">{t('ap.always')}</h3>
               <ul className="ap-fixed"><li>{t('ap.fixed1')}</li><li>{t('ap.fixed2')}</li><li>{t('ap.fixed3')}</li><li>{t('ap.fixed4')}</li></ul>

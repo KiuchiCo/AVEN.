@@ -1,3 +1,4 @@
+import { manualTiers, qualities, type AiTier, type Quality } from '../ai/router.js';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -9,14 +10,14 @@ import { hiddenLinksFor } from '../productivity/project-rules.js';
 import { snapshot, unchanged, undoWindowMs } from './approval-rules.js';
 import { SystemEventsService } from '../systems/system-events.service.js';
 
-export type Policy = { allowRead: boolean; allowProposals: boolean; allowWebhookSteps: boolean; allowAiSteps: boolean; allowMemory: boolean; maxCreditsPerRun: number; memberMonthlyCredits: number | null };
+export type Policy = { allowRead: boolean; allowProposals: boolean; allowWebhookSteps: boolean; allowAiSteps: boolean; allowMemory: boolean; maxCreditsPerRun: number; memberMonthlyCredits: number | null; quality: Quality; manualTier: AiTier | null };
 const switches = ['allowRead', 'allowProposals', 'allowWebhookSteps', 'allowAiSteps', 'allowMemory'] as const;
-const defaults: Policy = { allowRead: true, allowProposals: true, allowWebhookSteps: true, allowAiSteps: true, allowMemory: true, maxCreditsPerRun: 40, memberMonthlyCredits: null };
+const defaults: Policy = { allowRead: true, allowProposals: true, allowWebhookSteps: true, allowAiSteps: true, allowMemory: true, maxCreditsPerRun: 40, memberMonthlyCredits: null, quality: 'BALANCED', manualTier: null };
 
 /** The workspace's AI policy; a workspace that never changed it gets the defaults. Used by AVEN Intelligence and the automation runner. */
-export async function aiPolicyFor(prisma: PrismaService, workspaceId: string): Promise<Policy> {
+export async function aiPolicyFor(prisma: PrismaService | Prisma.TransactionClient, workspaceId: string): Promise<Policy> {
   const row = await prisma.workspaceAiPolicy.findUnique({ where: { workspaceId } });
-  return row ? { allowRead: row.allowRead, allowProposals: row.allowProposals, allowWebhookSteps: row.allowWebhookSteps, allowAiSteps: row.allowAiSteps, allowMemory: row.allowMemory, maxCreditsPerRun: row.maxCreditsPerRun, memberMonthlyCredits: row.memberMonthlyCredits } : defaults;
+  return row ? { allowRead: row.allowRead, allowProposals: row.allowProposals, allowWebhookSteps: row.allowWebhookSteps, allowAiSteps: row.allowAiSteps, allowMemory: row.allowMemory, maxCreditsPerRun: row.maxCreditsPerRun, memberMonthlyCredits: row.memberMonthlyCredits, quality: (qualities as readonly string[]).includes(row.quality) ? row.quality as Quality : 'BALANCED', manualTier: row.manualTier === 'fast' || row.manualTier === 'standard' ? row.manualTier : null } : defaults;
 }
 
 /** The workspace's AI action policy, the record of every proposed AI change, and safe undo. Every check runs on the server. */
@@ -41,6 +42,8 @@ export class ApprovalsService {
     for (const key of switches) if (key in body) { if (typeof body[key] !== 'boolean') throw new BadRequestException(`${key} must be true or false.`); data[key] = body[key] as boolean; }
     if ('maxCreditsPerRun' in body) { if (!Number.isInteger(body.maxCreditsPerRun) || (body.maxCreditsPerRun as number) < 1 || (body.maxCreditsPerRun as number) > 1000) throw new BadRequestException('maxCreditsPerRun must be a whole number from 1 to 1000.'); data.maxCreditsPerRun = body.maxCreditsPerRun as number; }
     if ('memberMonthlyCredits' in body) { const cap = body.memberMonthlyCredits; if (cap !== null && (!Number.isInteger(cap) || (cap as number) < 0 || (cap as number) > 10_000_000)) throw new BadRequestException('memberMonthlyCredits must be a whole number, or null for no personal cap.'); data.memberMonthlyCredits = cap as number | null; }
+    if ('quality' in body) { if (!(qualities as readonly unknown[]).includes(body.quality)) throw new BadRequestException(`quality must be one of ${qualities.join(', ')}.`); data.quality = body.quality as Quality; }
+    if ('manualTier' in body) { if (body.manualTier !== null && !(manualTiers as readonly unknown[]).includes(body.manualTier)) throw new BadRequestException(`manualTier must be ${manualTiers.join(' or ')}, or null.`); data.manualTier = body.manualTier as AiTier | null; }
     if (!Object.keys(data).length) throw new BadRequestException('Change at least one setting.');
     await this.prisma.workspaceAiPolicy.upsert({ where: { workspaceId }, create: { workspaceId, ...defaults, ...data, updatedById: userId }, update: { ...data, updatedById: userId } });
     await this.prisma.workspaceActivity.create({ data: { workspaceId, actorId: userId, entityType: 'WORKSPACE', entityId: workspaceId, message: `changed the AI action policy (${Object.entries(data).map(([key, value]) => typeof value === 'boolean' ? `${key} ${value ? 'on' : 'off'}` : `${key} ${value ?? 'none'}`).join(', ')})` } });

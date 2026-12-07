@@ -3,6 +3,14 @@ import { parsePlanOverrides, type PlanOverrides } from '../billing/plans.js';
 
 export type CalendarOAuth = { clientId: string; clientSecret: string; authUrl: string; tokenUrl: string; apiBase: string };
 
+export type AiTier = 'fast' | 'standard' | 'expert';
+export type AiRouting = {
+  models: Record<AiTier, string>; weights: Record<AiTier, number>; escalateAfter: number; expertCallsPerRun: number; rolloverPercent: number;
+  tokensPerCredit: number; minimumCredits: number; chargePartial: boolean; timeoutSeconds: number; fallback: boolean;
+  /** Provider list price per million tokens [input, output] in US dollars, for cost estimates only; null when not known. */
+  prices: Record<AiTier, [number, number] | null>;
+};
+
 export type ApiEnvironment = {
   apiPort: number;
   webOrigins: string[];
@@ -39,6 +47,8 @@ export type ApiEnvironment = {
   aiBaseUrl: string;
   aiMonthlyCredits: number;
   aiMaxOutputTokens: number;
+  /** The router's model per tier, credit weight per tier, escalation threshold, Opus consultations per run and credit rollover. */
+  aiRouting: AiRouting;
   workflowAllowPrivateWebhooks: boolean;
   emailApiKey?: string;
   emailFrom?: string;
@@ -188,6 +198,51 @@ export function readApiEnvironment(source: EnvironmentSource = process.env): Api
   } catch { errors.push('AI_BASE_URL must be an HTTPS URL (HTTP is only allowed for localhost)'); }
   const aiMonthlyCredits = byteSetting('AI_MONTHLY_CREDITS', 200, 100_000_000);
   const aiMaxOutputTokens = byteSetting('AI_MAX_OUTPUT_TOKENS', 2048, 32_000);
+  // The only place model identifiers live. Gemini has one configured model, so every tier uses it unless its own variable is set.
+  const tierModel = (name: string, anthropicDefault: string) => {
+    const value = source[name]?.trim() || (aiProvider === 'anthropic' ? anthropicDefault : aiModel);
+    if (value.length > 100 || !/^[\w.:-]+$/.test(value)) errors.push(`${name} must be a model identifier`);
+    return value;
+  };
+  const decimalSetting = (name: string, fallback: number, min: number, max: number) => {
+    const raw = source[name]?.trim();
+    if (!raw) return fallback;
+    const value = Number(raw);
+    if (!/^\d+(\.\d+)?$/.test(raw) || value < min || value > max) { errors.push(`${name} must be a number from ${min} to ${max}`); return fallback; }
+    return value;
+  };
+  const tierModels = { fast: tierModel('AI_MODEL_FAST', 'claude-haiku-5-5'), standard: aiModel, expert: tierModel('AI_MODEL_EXPERT', 'claude-opus-5-5') };
+  // Anthropic list prices for the default models (US$ per million tokens). Any other model needs its AI_PRICE_* set to be costed.
+  const listPrices: Record<string, [number, number]> = { 'claude-haiku-5-5': [0.1, 0.5], 'claude-sonnet-5-5': [2, 10], 'claude-opus-5-5': [4, 20] };
+  const price = (name: string, model: string): [number, number] | null => {
+    const raw = source[name]?.trim();
+    if (!raw) return listPrices[model] ?? null;
+    const match = /^(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)$/.exec(raw);
+    if (!match) { errors.push(`${name} must be “input,output” in US dollars per million tokens`); return null; }
+    return [Number(match[1]), Number(match[2])];
+  };
+  const flag = (name: string, fallback: boolean) => {
+    const raw = source[name]?.trim();
+    if (raw && raw !== 'true' && raw !== 'false') errors.push(`${name} must be true or false`);
+    return raw ? raw === 'true' : fallback;
+  };
+  const aiRouting: AiRouting = {
+    models: tierModels,
+    tokensPerCredit: byteSetting('AI_TOKENS_PER_CREDIT', 1000, 1_000_000),
+    minimumCredits: byteSetting('AI_MINIMUM_CREDITS', 1, 1000),
+    // Whether a call that failed or was cancelled after writing part of an answer is charged for what it used.
+    chargePartial: flag('AI_CHARGE_PARTIAL', true),
+    timeoutSeconds: byteSetting('AI_REQUEST_TIMEOUT_SECONDS', 300, 3600),
+    // Whether a fast or expert call that fails before writing anything is tried once on the standard model.
+    fallback: flag('AI_MODEL_FALLBACK', true),
+    prices: { fast: price('AI_PRICE_FAST', tierModels.fast), standard: price('AI_PRICE_STANDARD', tierModels.standard), expert: price('AI_PRICE_EXPERT', tierModels.expert) },
+    // Credits per 1,000 tokens on each tier. Standard stays at 1, today's rate; the others are pending the owner's approval (docs/ai-router.md).
+    weights: { fast: decimalSetting('AI_CREDIT_WEIGHT_FAST', 1, 0.01, 100), standard: decimalSetting('AI_CREDIT_WEIGHT_STANDARD', 1, 0.01, 100), expert: decimalSetting('AI_CREDIT_WEIGHT_EXPERT', 2, 0.01, 100) },
+    escalateAfter: decimalSetting('AI_ESCALATE_AFTER', 3, 1, 10),
+    expertCallsPerRun: decimalSetting('AI_EXPERT_CALLS_PER_RUN', 2, 0, 5),
+    rolloverPercent: decimalSetting('AI_CREDIT_ROLLOVER_PERCENT', 0, 0, 100),
+  };
+  for (const [key, name] of [['escalateAfter', 'AI_ESCALATE_AFTER'], ['expertCallsPerRun', 'AI_EXPERT_CALLS_PER_RUN'], ['rolloverPercent', 'AI_CREDIT_ROLLOVER_PERCENT']] as const) if (!Number.isInteger(aiRouting[key])) { errors.push(`${name} must be a whole number`); aiRouting[key] = Math.floor(aiRouting[key]); }
 
   // For local development and tests only: lets webhooks reach localhost. Never enable in production.
   const workflowAllowPrivateWebhooks = source.WORKFLOW_ALLOW_PRIVATE_WEBHOOKS === 'true';
@@ -253,7 +308,7 @@ export function readApiEnvironment(source: EnvironmentSource = process.env): Api
   if (isProduction && (!clerkIssuer || (!clerkSecretKey && !clerkJwtKey))) errors.push('production requires CLERK_ISSUER and a Clerk verification key');
   if (errors.length) throw new Error(`Invalid API environment: ${errors.join('; ')}.`);
 
-  return { stripeManagedPayments, aiProvider: aiProvider === 'anthropic' ? 'anthropic' : 'gemini', apiPort, webOrigins, databaseUrl, clerkSecretKey, clerkJwtKey, clerkIssuer, isProduction, trustProxy, apns, rateLimitStore: rateLimitRaw === 'postgres' ? 'postgres' : 'memory', realtimeBus: realtimeRaw === 'postgres' ? 'postgres' : 'memory', monitoring: { errorTrackingDsn, errorTrackingEnvironment: source.ERROR_TRACKING_ENVIRONMENT?.trim() || source.NODE_ENV || 'production', release: source.APP_RELEASE?.trim() || undefined, metricsToken }, storageDriver: storageDriver === 's3' ? 's3' : 'local', s3, storageDir, maxUploadBytes, storageQuotaBytes, aiApiKey, push, webSearch, embeddings, aiModel, aiBaseUrl, aiMonthlyCredits, aiMaxOutputTokens, workflowAllowPrivateWebhooks, emailApiKey, emailFrom, contactInbox, emailBaseUrl, webBaseUrl: webOrigins[0] ?? 'http://localhost:3000', billingPlanOverrides: parsedOverrides.overrides, calendar, stripeSecretKey, stripeWebhookSecret, stripeBaseUrl, stripePrices, stripeYearlyPrices };
+  return { stripeManagedPayments, aiProvider: aiProvider === 'anthropic' ? 'anthropic' : 'gemini', apiPort, webOrigins, databaseUrl, clerkSecretKey, clerkJwtKey, clerkIssuer, isProduction, trustProxy, apns, rateLimitStore: rateLimitRaw === 'postgres' ? 'postgres' : 'memory', realtimeBus: realtimeRaw === 'postgres' ? 'postgres' : 'memory', monitoring: { errorTrackingDsn, errorTrackingEnvironment: source.ERROR_TRACKING_ENVIRONMENT?.trim() || source.NODE_ENV || 'production', release: source.APP_RELEASE?.trim() || undefined, metricsToken }, storageDriver: storageDriver === 's3' ? 's3' : 'local', s3, storageDir, maxUploadBytes, storageQuotaBytes, aiApiKey, push, webSearch, embeddings, aiModel, aiBaseUrl, aiMonthlyCredits, aiMaxOutputTokens, aiRouting, workflowAllowPrivateWebhooks, emailApiKey, emailFrom, contactInbox, emailBaseUrl, webBaseUrl: webOrigins[0] ?? 'http://localhost:3000', billingPlanOverrides: parsedOverrides.overrides, calendar, stripeSecretKey, stripeWebhookSecret, stripeBaseUrl, stripePrices, stripeYearlyPrices };
 }
 
 

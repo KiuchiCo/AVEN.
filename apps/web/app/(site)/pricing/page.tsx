@@ -93,7 +93,7 @@ export default async function PricingPage() {
               <p className="site-note">Upper limits at 2 credits a question, not averages: you get fewer when the assistant reads documents or looks things up. Typical figures will be published once there is enough real use to measure.</p>
               <ul className="site-pricing-facts">
                 <li>Shared: everyone in the workspace uses one allowance.{seatCredits ? ` On Business, each paid seat adds ${seatCredits.toLocaleString('en-AU')}; guests share it but don’t add to it.` : ''}</li>
-                <li>Monthly: credits refresh on the 1st of each month, and unused credits don’t carry over.</li>
+                <li>Monthly: credits refresh on your billing day (on the 1st on Free), and unused credits don’t carry over.</li>
                 <li>If they run out, only the AI features pause, until the 1st or until you upgrade. Everything else keeps working. Settings shows how many are left.</li>
               </ul>
             </div>

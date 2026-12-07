@@ -6,14 +6,31 @@ import type { LlmBlock, LlmMessage, LlmTool } from './llm.js';
 
 export const TOKENS_PER_CREDIT = 1000;
 
-/** One credit per 1,000 tokens (input + output) per model call, at least one. */
-export function creditsFor(inputTokens: number, outputTokens: number) {
-  return Math.max(1, Math.ceil((Math.max(0, inputTokens) + Math.max(0, outputTokens)) / TOKENS_PER_CREDIT));
+/** One credit per 1,000 tokens (input + output) per model call, times the tier's weight (AI_CREDIT_WEIGHT_*), at least one. */
+export function creditsFor(inputTokens: number, outputTokens: number, weight = 1, tokensPerCredit = TOKENS_PER_CREDIT, minimum = 1) {
+  return Math.max(minimum, Math.ceil(((Math.max(0, inputTokens) + Math.max(0, outputTokens)) / tokensPerCredit) * weight - 1e-9));
 }
 
 /** The calendar month (UTC) the allowance applies to. */
 export function monthWindow(now = new Date()) {
   return { start: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)), end: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)) };
+}
+
+/**
+ * The month the AI allowance applies to. A paid workspace's month follows its billing cycle: it starts on the day (and time) of the
+ * current period's end, clamped to the month's last day (a cycle on the 31st resets on 30 April). Yearly plans still reset monthly.
+ * Free workspaces, and paid ones without a period from the payment provider, use the UTC calendar month.
+ * Credits are counted inside this window, so a reset is nothing more than the window moving on: no job, nothing to repeat.
+ */
+export function creditWindow(periodEnd: Date | null | undefined, now = new Date()) {
+  if (!periodEnd) return monthWindow(now);
+  const at = (year: number, month: number) => {
+    const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month, Math.min(periodEnd.getUTCDate(), last), periodEnd.getUTCHours(), periodEnd.getUTCMinutes(), periodEnd.getUTCSeconds(), periodEnd.getUTCMilliseconds()));
+  };
+  const year = now.getUTCFullYear(); const month = now.getUTCMonth();
+  const here = at(year, month);
+  return here <= now ? { start: here, end: at(year, month + 1) } : { start: at(year, month - 1), end: here };
 }
 
 // ---- request input -------------------------------------------------------------------------------------------

@@ -59,7 +59,7 @@ export class GeminiProvider implements LlmProvider {
   constructor(private readonly settings: Settings) { this.model = settings.model; }
 
   async *stream(request: LlmRequest): AsyncGenerator<LlmEvent> {
-    const url = `${this.settings.baseUrl.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(this.settings.model)}:streamGenerateContent?alt=sse`;
+    const url = `${this.settings.baseUrl.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(request.model ?? this.settings.model)}:streamGenerateContent?alt=sse`;
     const body = {
       systemInstruction: { parts: [{ text: request.system }] },
       contents: geminiContents(request.messages),

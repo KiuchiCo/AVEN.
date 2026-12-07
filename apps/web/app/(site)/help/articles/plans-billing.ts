@@ -152,7 +152,7 @@ export const plansBilling: HelpArticle[] = [
           ['Projects or databases', 'Creating another is refused.', 'Everything inside the ones you have.'],
           ['Automations', 'Creating another is refused.', 'Existing automations keep running.'],
           ['Members', 'Inviting another non-guest is refused.', 'Inviting guests.'],
-          ['AI credits', 'New assistant questions, writing help and AI steps are refused until the 1st of next month (UTC).', 'Everything that does not use AI, including search and briefings.'],
+          ['AI credits', 'New assistant questions, writing help and AI steps are refused until the next monthly reset (your billing day, or the 1st on Free).', 'Everything that does not use AI, including search and briefings.'],
         ]),
         tip('See how close you are in **Settings → General → Plan and usage**, which shows each limit and how much is used.'),
       ),

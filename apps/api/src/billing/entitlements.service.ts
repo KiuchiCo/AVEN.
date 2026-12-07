@@ -1,9 +1,9 @@
 import { HttpException, Injectable } from '@nestjs/common';
-import { monthWindow } from '../ai/ai-rules.js';
+import { creditWindow } from '../ai/ai-rules.js';
 import { readApiEnvironment } from '../config/api-environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { buildCatalog, limitMessage, resolveEntitlements, withinLimit, type Entitlements, type Feature, type LimitKey, type Plan, type PlanKey } from './plans.js';
+import { ACTIVE_STATUSES, buildCatalog, limitMessage, resolveEntitlements, withinLimit, type Entitlements, type Feature, type LimitKey, type Plan, type PlanKey } from './plans.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 export type CountedResource = 'projects' | 'databases' | 'workflows' | 'customAgents';
@@ -91,10 +91,36 @@ export class EntitlementsService {
     }
   }
 
-  async aiCreditsUsed(workspaceId: string): Promise<number> {
-    const { start, end } = monthWindow();
-    const total = await this.prisma.aiUsage.aggregate({ where: { workspaceId, createdAt: { gte: start, lt: end } }, _sum: { credits: true } });
+  /** The month the AI allowance is counted in: the billing cycle's for a paid plan, the calendar month otherwise (see creditWindow). */
+  async creditWindow(workspaceId: string, db: Db = this.prisma, now = new Date()) {
+    const subscription = await db.subscription.findUnique({ where: { workspaceId }, select: { planKey: true, status: true, currentPeriodEnd: true } });
+    const paid = subscription && subscription.planKey !== 'FREE' && ACTIVE_STATUSES.includes(subscription.status);
+    return { ...creditWindow(paid ? subscription.currentPeriodEnd : null, now), periodEnd: paid ? subscription.currentPeriodEnd : null };
+  }
+
+  /** Credits charged or held in a window. Reservations count, so calls running at once cannot overspend; released ones are 0. */
+  async aiCreditsUsed(workspaceId: string, window?: { start: Date; end: Date }, db: Db = this.prisma): Promise<number> {
+    const { start, end } = window ?? await this.creditWindow(workspaceId, db);
+    const total = await db.aiUsage.aggregate({ where: { workspaceId, createdAt: { gte: start, lt: end } }, _sum: { credits: true } });
     return total._sum.credits ?? 0;
+  }
+
+  /**
+   * This window's AI allowance: the plan's credits (pooled per paid seat on Business), plus any rollover from last window when
+   * AI_CREDIT_ROLLOVER_PERCENT is above 0 (off by default), and what has been used. null limit means unlimited.
+   */
+  async aiAllowance(workspaceId: string, db: Db = this.prisma, now = new Date()) {
+    const window = await this.creditWindow(workspaceId, db, now);
+    const [entitlements, used] = await Promise.all([this.forWorkspace(workspaceId, db), this.aiCreditsUsed(workspaceId, window, db)]);
+    const base = entitlements.limits.aiCredits;
+    const percent = readApiEnvironment().aiRouting.rolloverPercent;
+    let rollover = 0;
+    if (base !== null && percent > 0) {
+      // shortcut: last window's unused credits are measured against today's plan, so a mid-cycle plan change rolls over against the new plan; record the allowance per window if that matters.
+      const previous = creditWindow(window.periodEnd, new Date(window.start.getTime() - 1));
+      rollover = Math.floor(Math.max(0, base - await this.aiCreditsUsed(workspaceId, previous, db)) * percent / 100);
+    }
+    return { limit: base === null ? null : base + rollover, base, rollover, used, start: window.start, end: window.end };
   }
 
   /** Current use of everything a plan limits. */

@@ -83,6 +83,7 @@ export const intelligence: HelpArticle[] = [
     sections: [
       section('How credits are counted',
         p('One credit covers 1,000 tokens (pieces of words) sent to and from the model, per model call, and every call uses at least one. Longer conversations and longer documents use more, because more text is sent each time.'),
+        p('AVEN picks a model for each request. If attempts keep failing, it may ask a stronger expert model for advice; those calls use credits too. A call that produces nothing is not charged.'),
       ),
       section('What uses credits',
         table('Credit use by feature', ['Feature', 'Uses credits?'], [
@@ -94,7 +95,7 @@ export const intelligence: HelpArticle[] = [
         ]),
       ),
       section('Allowance and reset',
-        p('The allowance belongs to the workspace and is shared by everyone in it: 200 a month on Free, 2,000 on Plus, 10,000 on Pro and 5,000 per seat on Business by default. It resets on the 1st of each month (UTC). Unused credits don’t carry over.'),
+        p('The allowance belongs to the workspace and is shared by everyone in it: 200 a month on Free, 2,000 on Plus, 10,000 on Pro and 5,000 per seat on Business by default. It resets monthly: on your billing day on a paid plan (yearly plans too), and on the 1st (UTC) on Free. Unused credits don’t carry over.'),
       ),
       section('Watching usage',
         p('**Settings → General → Plan and usage** shows credits used this month. On Pro and above, **Analytics** charts credits used each day.'),

@@ -186,7 +186,7 @@ export const troubleshooting: HelpArticle[] = [
         steps('**Settings → General → Plan and usage** shows this month’s total.', 'On Pro and above, **Analytics** shows credits per day: a spike often points to an automation.', 'Check **Automations** for workflows with AI steps on a schedule.'),
       ),
       section('What to do',
-        list('Wait for the reset on the 1st of the month (UTC).', 'The owner can upgrade to a plan with more credits; Business adds 5,000 per seat.', 'Turn off or adjust automations with AI steps.'),
+        list('Wait for the monthly reset: your billing day on a paid plan, the 1st (UTC) on Free.', 'The owner can upgrade to a plan with more credits; Business adds 5,000 per seat.', 'Turn off or adjust automations with AI steps.'),
       ),
     ],
   },

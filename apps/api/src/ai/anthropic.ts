@@ -42,7 +42,7 @@ export class AnthropicProvider implements LlmProvider {
         method: 'POST',
         signal: request.signal ? AbortSignal.any([request.signal, AbortSignal.timeout(STREAM_TIMEOUT_MS)]) : AbortSignal.timeout(STREAM_TIMEOUT_MS), // a stalled provider must not hold the answer open for ever
         headers: { 'content-type': 'application/json', 'x-api-key': this.settings.apiKey, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: this.settings.model, max_tokens: request.maxTokens, system: request.system, messages: request.messages, tools: request.tools.length ? request.tools : undefined, stream: true }),
+        body: JSON.stringify({ model: request.model ?? this.settings.model, max_tokens: request.maxTokens, system: request.system, messages: request.messages, tools: request.tools.length ? request.tools : undefined, stream: true }),
       });
     } catch (error) {
       if ((error as Error).name === 'AbortError') throw error;

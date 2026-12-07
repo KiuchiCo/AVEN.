@@ -18,10 +18,10 @@ const confirmLabels: Record<string, Key> = { create_task: 'as.createTask', updat
 
 type Source = { type: string; id: string; title: string; href: string; note?: string };
 type Action = { id: string; tool: string; summary?: string; details?: string[]; input: { title?: string }; status: 'pending' | 'confirmed' | 'declined' | 'failed'; result?: { id: string; title: string; href: string }; error?: string };
-type ChatMessage = { id: string; role: 'user' | 'assistant'; text: string; citations: Source[]; actions: Action[] };
+type ChatMessage = { id: string; role: 'user' | 'assistant'; text: string; citations: Source[]; actions: Action[]; usage?: { creditsUsed: number; tier?: string; escalated?: boolean } };
 type Conversation = { id: string; title: string; agentKey: string };
 type Status = { configured: boolean; model: string; creditsUsed: number; creditsLimit: number | null; resetsAt: string };
-type StreamEvent = { type: 'delta'; text: string } | { type: 'status'; text: string } | { type: 'citations'; sources: Source[] } | { type: 'action'; action: Action } | { type: 'done'; messageId: string } | { type: 'error'; message: string };
+type StreamEvent = { type: 'delta'; text: string } | { type: 'status'; text: string } | { type: 'citations'; sources: Source[] } | { type: 'action'; action: Action } | { type: 'done'; messageId: string; creditsUsed: number; tier?: string; escalated?: boolean } | { type: 'error'; message: string };
 
 export function AssistantChat() {
   const t = useT();
@@ -64,7 +64,8 @@ export function AssistantChat() {
       .catch((reason) => { if (live) setError(reason instanceof Error ? reason.message : 'Could not load the assistant.'); });
     return () => { live = false; };
   }, [call]);
-  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }); }, [messages, working]);
+  // Only a conversation scrolls to its latest message; an empty one must not jump the page past the menu on a phone.
+  useEffect(() => { if (messages.length || working) bottom.current?.scrollIntoView({ block: 'end' }); }, [messages, working]);
 
   async function open(id: string) {
     setActiveId(id); setError('');
@@ -97,7 +98,7 @@ export function AssistantChat() {
       const apply = (item: StreamEvent) => {
         if (item.type === 'status') setWorking(item.text);
         else if (item.type === 'error') setError(item.message);
-        else setMessages((current) => current.map((message) => message.id !== reply.id ? message : item.type === 'delta' ? { ...message, text: message.text + item.text } : item.type === 'citations' ? { ...message, citations: item.sources } : item.type === 'action' ? { ...message, actions: [...message.actions, item.action] } : message));
+        else setMessages((current) => current.map((message) => message.id !== reply.id ? message : item.type === 'done' ? { ...message, usage: item } : item.type === 'delta' ? { ...message, text: message.text + item.text } : item.type === 'citations' ? { ...message, citations: item.sources } : item.type === 'action' ? { ...message, actions: [...message.actions, item.action] } : message));
       };
       for (;;) {
         const { done, value } = await reader.read();
@@ -164,6 +165,7 @@ export function AssistantChat() {
           {messages.length === 0 && <div className="assistant__empty"><p>{t('as.tryAsking')}</p><ul>{[t('as.ex1'), t('as.ex2'), t('as.ex3'), t('as.ex4')].map((example) => <li key={example}><button type="button" onClick={() => setDraft(example)}>{example}</button></li>)}</ul></div>}
           {messages.map((message) => <article key={message.id} className={`assistant__message assistant__message--${message.role}`}>
             {message.text ? <p>{message.text}</p> : message.role === 'assistant' && busy && !message.actions.length ? <p className="assistant__working">{working || t('as.thinking')}</p> : null}
+            {message.usage && <p className="assistant__usage">{t('as.usage', { credits: message.usage.creditsUsed, model: t(message.usage.tier === 'fast' ? 'ai.tier.fast' : 'ai.tier.standard') })}{message.usage.escalated ? ` · ${t('as.escalated')}` : ''}</p>}
             {message.citations.length > 0 && <div className="assistant__sources"><span>{t('as.sources')}</span>{message.citations.map((source) => source.type === 'web' && /^https?:\/\//i.test(source.href)
               ? <a key={`${source.type}-${source.id}`} href={source.href} target="_blank" rel="noopener noreferrer">{source.title}</a>
               : <Link key={`${source.type}-${source.id}`} href={source.href} className={source.note ? 'assistant__source--noted' : undefined}>{source.title}{source.note ? <small>{source.note}</small> : null}</Link>)}</div>}

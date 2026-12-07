@@ -16,7 +16,8 @@ export type LlmEvent =
   | { type: 'usage'; inputTokens: number; outputTokens: number }
   | { type: 'stop'; reason: string };
 
-export type LlmRequest = { system: string; messages: LlmMessage[]; tools: LlmTool[]; maxTokens: number; signal?: AbortSignal };
+/** model: the router's choice for this call; providers fall back to their configured model. */
+export type LlmRequest = { system: string; messages: LlmMessage[]; tools: LlmTool[]; maxTokens: number; signal?: AbortSignal; model?: string };
 
 export interface LlmProvider {
   readonly name: string;

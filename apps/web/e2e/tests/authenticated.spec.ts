@@ -109,7 +109,14 @@ test.describe('working journeys', () => {
     const more = dock.getByRole('button', { name: 'More apps' });
     const panel = page.getByRole('dialog', { name: 'More apps' });
     await expect(app).toHaveAttribute('data-dock', 'bottom');
-    await expect.poll(() => dock.getByRole('link').evaluateAll((links) => links.map((link) => link.textContent?.trim()))).toEqual(['Home', 'Inbox', 'Tasks', 'Calendar', 'Projects', 'Documents', 'AI', 'Messages']);
+    await expect.poll(() => dock.locator('.dock__items').getByRole('link').evaluateAll((links) => links.map((link) => link.textContent?.trim()))).toEqual(['Home', 'Inbox', 'Tasks', 'Calendar', 'Projects', 'Documents', 'AI', 'Messages']);
+    // After More apps: a line, then the projects.
+    const projects = dock.getByRole('list', { name: 'Projects' });
+    await expect(projects.getByRole('link', { name: /^E2E project / }).first()).toBeInViewport();
+    expect((await projects.boundingBox())!.x).toBeGreaterThan((await more.boundingBox())!.x + (await more.boundingBox())!.width);
+    expect((await projects.getByRole('link').first().boundingBox())!.width).toBeLessThanOrEqual(90); // a long name is cut, not widening its tile
+    await expect(dock).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath('dock-projects-bottom.png') });
     await expect(dock.getByRole('button', { name: 'Show more destinations' })).toBeHidden(); // it all fits: nothing to scroll
     await expect(more).toBeInViewport({ ratio: 1 }); await expect(more).toHaveAttribute('aria-expanded', 'false');
 
@@ -135,7 +142,7 @@ test.describe('working journeys', () => {
     await expect(more).not.toHaveClass(/is-active/);
     await dock.getByRole('link', { name: 'Projects', exact: true }).focus(); await page.keyboard.press('ArrowRight');
     await expect(dock.getByRole('link', { name: 'Documents', exact: true })).toBeFocused();
-    await page.keyboard.press('End'); await expect(more).toBeFocused();
+    await page.keyboard.press('End'); await expect(projects.getByRole('link').last()).toBeFocused();
     await more.click(); await panel.getByRole('link', { name: '+ New project' }).click();
     await page.waitForURL(/\/workspace\/projects\?new=1$/); await expect(page.getByRole('dialog', { name: 'New project' })).toBeVisible();
     await page.keyboard.press('Escape'); await page.waitForURL(/\/workspace\/projects$/); await expect(page.getByRole('dialog', { name: 'New project' })).toBeHidden();
@@ -147,6 +154,8 @@ test.describe('working journeys', () => {
     await expect(page.getByRole('radio', { name: /^Left/ })).toBeChecked();
     await page.reload(); await expect(page.locator('.workspace-app')).toHaveAttribute('data-dock', 'left'); // from the account, not this page
     expect(await sidewaysOverflow(page), 'sideways overflow in px').toBeLessThanOrEqual(1);
+    await expect(dock).toBeInViewport({ ratio: 1 }); await expect(dock.getByRole('list', { name: 'Projects' })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('dock-projects-left.png') });
     await more.click(); await expect(panel).toBeInViewport({ ratio: 1 });
     expect((await panel.boundingBox())!.x).toBeGreaterThan((await dock.boundingBox())!.x + (await dock.boundingBox())!.width); // beside the dock, not over it
     await page.screenshot({ path: testInfo.outputPath('more-apps-left.png') });

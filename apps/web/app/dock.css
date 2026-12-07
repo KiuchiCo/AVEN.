@@ -133,6 +133,28 @@
 @media (max-width: 900px) and (min-width: 721px) { .more-apps { grid-template-columns: minmax(0, 1fr) 220px; } }
 @media (prefers-reduced-motion: reduce) { .more-apps { animation: none; } .more-apps__app, .more-apps__project { transition: none; } }
 
+/* ---- Projects on the dock: after More apps, a straight line, then every project (DockProjects in workspace/more-apps.tsx) --------------- */
+.dock[data-position='bottom']:has(.dock__projects) { width: max-content; max-width: calc(100vw - 2 * var(--dock-gap) - 24px); }
+.dock__projects { --dock-item-w: 88px; display: flex; flex: 0 1 auto; align-items: center; align-self: stretch; gap: 8px; min-width: 0; margin-left: 6px; padding-left: 14px; border-left: 1px solid color-mix(in srgb, var(--m-ink) 34%, transparent); }
+.dock__projects-label { flex: none; color: var(--m-ink); font: 600 12.5px var(--aven-interface-font); }
+.dock__projects ul { display: flex; gap: 2px; min-width: 0; margin: 0; padding: 0; list-style: none; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.dock__projects ul::-webkit-scrollbar { display: none; }
+.dock__projects ul[data-more] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), rgb(0 0 0 / 20%)); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), rgb(0 0 0 / 20%)); }
+.dock__projects li { flex: none; }
+.dock__tile { --tile: var(--m-muted); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: color-mix(in srgb, var(--tile) 34%, var(--m-card-solid)); color: var(--m-ink); font: 700 10.5px/1 var(--aven-interface-font); font-style: normal; }
+.dock__tile[data-status='PLANNING'] { --tile: #9a8bc4; }
+.dock__tile[data-status='IN_PROGRESS'] { --tile: #7f9fc6; }
+.dock__tile[data-status='ON_HOLD'] { --tile: #c9a05a; }
+.dock__tile[data-status='COMPLETED'] { --tile: #84ad86; }
+/* A side dock runs the same way downwards: the line across, then the projects in whatever height is left. */
+.dock:is([data-position='left'], [data-position='right']) .dock__items { flex-shrink: 1; }
+.dock:is([data-position='left'], [data-position='right']) .dock__projects { flex: 0 100 auto; flex-direction: column; align-self: stretch; min-height: 96px; margin: 6px 0 0; padding: 8px 0 0; border-left: 0; border-top: 1px solid color-mix(in srgb, var(--m-ink) 34%, transparent); gap: 6px; }
+.dock:is([data-position='left'], [data-position='right']) .dock__projects-label { font-size: 11px; }
+.dock:is([data-position='left'], [data-position='right']) .dock__projects ul { flex-direction: column; align-items: center; min-height: 0; }
+.dock:is([data-position='left'], [data-position='right']) .dock__projects ul[data-more] { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); }
+/* Narrow windows and phones keep projects in More apps: there is no room for them beside the apps. */
+@media (max-width: 900px) { .dock .dock__projects { display: none; } .dock[data-position='bottom']:has(.dock__projects) { width: auto; max-width: none; } }
+
 /* Pages that fill the window's height (messages, the whiteboard canvas) end above the dock instead of under it. */
 .workspace-app .msgs { height: calc(100dvh - var(--ds-header-h) - var(--safe-bottom)); }
 .workspace-app :is(.board, .chat) { height: calc(100dvh - 160px - var(--safe-bottom)); }

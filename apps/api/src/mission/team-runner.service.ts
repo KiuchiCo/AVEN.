@@ -5,9 +5,18 @@ import { AiService } from '../ai/ai.service.js';
 import { clip } from '../ai/ai-rules.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { reportJobFailure } from '../observability/error-reporter.js';
+import { aiPolicyFor } from '../approvals/approvals.service.js';
+import { asksForExpert, attemptsBeforeExpert, escalationDue, failureCode, GUIDANCE_CHARS, VerificationError, withFailure, withGuidance } from '../ai/router.js';
+import { readApiEnvironment } from '../config/api-environment.js';
 import { AiBudgetService } from '../systems/ai-budget.service.js';
 import { SystemEventsService } from '../systems/system-events.service.js';
 import { extractPlan, plannerPrompt, specialistPrompt, synthesisPrompt, type PlanStep, type Role } from './agent-team-rules.js';
+
+/** The role's prompt with what went wrong last time and the expert's advice, within the message limit (the prompt gives way, not the advice). */
+function compose(prompt: string, failure: string, guidance: string) {
+  const add = (text: string) => { const failed = failure ? withFailure(text, failure) : text; return guidance ? withGuidance(failed, guidance.slice(0, GUIDANCE_CHARS)) : failed; };
+  return add(prompt.slice(0, Math.max(1000, 7900 - add('').length)));
+}
 
 class Stop extends Error { constructor(readonly status: string, message: string) { super(message); } }
 
@@ -39,6 +48,7 @@ export class TeamRunner implements OnModuleInit, OnModuleDestroy {
     this.ticking = true;
     try {
       await this.prisma.$executeRaw`UPDATE agent_runs SET status = 'QUEUED', "lockedAt" = NULL WHERE kind = 'TEAM' AND status IN ('PLANNING', 'WORKING') AND "lockedAt" < ${new Date(Date.now() - 10 * 60_000)}`;
+      await this.budget.releaseStale();
       for (let index = 0; index < 3; index += 1) {
         const claimed = await this.prisma.$queryRaw<{ id: string }[]>`UPDATE agent_runs SET status = 'PLANNING', "lockedAt" = now(), "startedAt" = COALESCE("startedAt", now()) WHERE id = (SELECT id FROM agent_runs WHERE kind = 'TEAM' AND status = 'QUEUED' ORDER BY "createdAt" LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id`;
         if (!claimed.length) break;
@@ -68,25 +78,67 @@ export class TeamRunner implements OnModuleInit, OnModuleDestroy {
       if (fresh.creditsUsed >= fresh.creditBudget) throw new Stop('FAILED', `The run reached its credit budget of ${fresh.creditBudget}.`);
       await this.budget.assertCanSpend(run.workspaceId, run.userId, fresh.creditsUsed).catch((error: Error) => { throw new Stop('FAILED', error.message); });
     };
-    /** One role answers one prompt in its own conversation; retried on failure up to maxRetries. Returns text, credits and proposal count. */
-    const ask = async (role: Role, prompt: string) => {
-      let attempt = 0;
+    const { escalateAfter, expertCallsPerRun } = readApiEnvironment().aiRouting;
+    const { quality } = await aiPolicyFor(this.prisma, run.workspaceId);
+    // The expert cap is per run, so consultations before a pause or restart count too.
+    let expertUsed = await this.prisma.aiUsage.count({ where: { runId, escalation: { not: null } } });
+    /**
+     * One role answers one prompt in its own conversation. An attempt succeeds only when its answer passes the check (not empty, and
+     * `verify` if given). A failed check is told to the next attempt, and gets enough attempts to reach AI_ESCALATE_AFTER even when the
+     * team allows fewer retries; then the expert model is consulted and its advice goes into one more attempt. Provider outages and
+     * spending limits never count as failures. The run's credit budget bounds all of it.
+     * A step succeeds only when its check passes; otherwise the run fails. One exception: a plan that stays unreadable falls back to
+     * every specialist working on the whole request, which the log says. Returns text, credits and proposal count.
+     */
+    const ask = async (role: Role, prompt: string, verify?: (text: string) => string | null) => {
+      let attempt = 0; let guidance = ''; let last: { text: string; credits: number; proposals: number; conversationId: string } | null = null;
+      let previous = '';
+      const failures: string[] = []; const notes: string[] = [];
       for (;;) {
         await guard();
         try {
           const conversation = await this.ai.create(identity, run.workspaceId, { agentKey: role.agentKey });
           await save({ conversationIds: { push: conversation.id } });
-          const go = await this.ai.prepare(identity, run.workspaceId, conversation.id, { text: prompt.slice(0, 7900) }, { purpose: 'agent-team', runId });
+          const go = await this.ai.prepare(identity, run.workspaceId, conversation.id, { text: compose(prompt, previous, guidance) }, { purpose: 'agent-team', runId, attempt: attempt + 1 });
           let text = ''; let proposals = 0;
           const timeout = new AbortController();
           const timer = setTimeout(() => timeout.abort(), Math.max(10, run.timeoutSeconds) * 1000);
           try { await go((event) => { if (event.type === 'delta') text += event.text; if (event.type === 'action') proposals += 1; }, timeout.signal); } finally { clearTimeout(timer); }
           const used = await this.prisma.aiUsage.aggregate({ where: { conversationId: conversation.id }, _sum: { credits: true } });
           const credits = used._sum.credits ?? 0;
-          await save({ creditsUsed: { increment: credits }, stepsUsed: { increment: 1 } });
-          return { text: text.trim(), credits, proposals, conversationId: conversation.id };
+          await save({ creditsUsed: { increment: credits } });
+          last = { text: text.trim(), credits, proposals, conversationId: conversation.id };
+          const problem = asksForExpert(last.text) ? 'model-asked' : !last.text && !proposals ? 'empty-answer' : verify?.(last.text) ?? null;
+          if (problem) { await this.budget.markFailed({ conversationId: conversation.id }, problem); throw new VerificationError(`the answer did not pass AVEN’s check (${problem})`, problem); }
+          await save({ stepsUsed: { increment: 1 } });
+          return last;
         } catch (error) {
-          if (error instanceof Stop || attempt >= run.maxRetries) throw error;
+          if (error instanceof Stop) throw error;
+          const code = failureCode(error);
+          if (code) {
+            failures.push(code);
+            previous = `${code}: ${error instanceof Error ? error.message.slice(0, 200) : 'failed'}${error instanceof VerificationError && last?.text ? `\nThat answer began: ${clip(last.text, 400)}` : ''}`;
+            notes.push(previous);
+          }
+          const reason = code ? escalationDue({ failures, threshold: escalateAfter, quality, expertUsed, expertCap: expertCallsPerRun, guided: guidance !== '' }) : null;
+          if (reason) {
+            await guard();
+            expertUsed += 1;
+            const evidence = guidance ? [`earlier advice that did not work: ${clip(guidance, 1000)}`, ...notes] : notes;
+            const advice = await this.ai.consult({ workspaceId: run.workspaceId, userId: run.userId, purpose: 'agent-team', runId, attempt: attempt + 1 }, reason, prompt, evidence).catch(() => null);
+            if (advice) {
+              guidance = advice.guidance || guidance;
+              await save({ creditsUsed: { increment: advice.credits } });
+              await log({ role: 'Expert reviewer', agentKey: null, kind: 'NOTE', status: 'ESCALATED', summary: `${role.label}: ${failures.length} attempt${failures.length === 1 ? '' : 's'} failed AVEN’s checks (${reason}), so the expert model was consulted; its advice goes into the next attempt.`, credits: advice.credits });
+            }
+            failures.length = 0; notes.length = 0;
+            // The consultation earns the attempt that follows it, even past maxRetries.
+            attempt += 1; await save({ retries: { increment: 1 } });
+            continue;
+          }
+          // Only a failed check earns extra attempts; provider trouble keeps the team's own retry limit.
+          const allowed = code && expertUsed < expertCallsPerRun ? Math.max(run.maxRetries, attemptsBeforeExpert(escalateAfter, quality) - 1) : run.maxRetries;
+          if (attempt >= allowed) { if (error instanceof VerificationError && error.code === 'unreadable-plan' && last) { await save({ stepsUsed: { increment: 1 } }); return last; } throw error; }
           attempt += 1; await save({ retries: { increment: 1 } });
           await log({ role: role.label, agentKey: role.agentKey, kind: 'NOTE', status: 'RETRYING', summary: `Attempt ${attempt} failed (${error instanceof Error ? error.message.slice(0, 200) : 'error'}); trying again.` });
         }
@@ -99,7 +151,7 @@ export class TeamRunner implements OnModuleInit, OnModuleDestroy {
       const synthesiser = state.roles.find((role) => role.kind === 'SYNTHESISER')!;
       if (!state.steps.length) {
         await save({ status: 'PLANNING' });
-        const answer = await ask(planner, plannerPrompt(run.request, specialists, Math.max(1, run.maxSteps - 2)));
+        const answer = await ask(planner, plannerPrompt(run.request, specialists, Math.max(1, run.maxSteps - 2)), (text) => extractPlan(text, specialists, run.request, Math.max(1, run.maxSteps - 2)).fallback ? 'unreadable-plan' : null);
         const plan = extractPlan(answer.text, specialists, run.request, Math.max(1, run.maxSteps - 2));
         state = { ...state, steps: plan.steps, fallback: plan.fallback };
         await save({ plan: state as unknown as Prisma.InputJsonValue });

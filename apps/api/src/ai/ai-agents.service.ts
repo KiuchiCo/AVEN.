@@ -3,7 +3,7 @@ import { EntitlementsService } from '../billing/entitlements.service.js';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { PrismaService } from '../database/prisma.service.js';
-import { isWriteTool, monthWindow } from './ai-rules.js';
+import { isWriteTool } from './ai-rules.js';
 import { generalAgent, parseAgentInput, systemAgents, type AgentInput } from './agents.js';
 
 
@@ -15,7 +15,7 @@ export class AiAgentsService {
   async list(identity: AuthenticatedIdentity, workspaceId: string) {
     const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId);
     const role = (await this.prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId, userId } }, select: { role: true } }))?.role;
-    const { start, end } = monthWindow();
+    const { start, end } = await this.entitlements.creditWindow(workspaceId);
     const [custom, conversations, usage] = await Promise.all([
       this.prisma.aiAgent.findMany({ where: { workspaceId }, orderBy: { name: 'asc' } }),
       this.prisma.aiConversation.findMany({ where: { workspaceId }, select: { id: true, agentKey: true } }),

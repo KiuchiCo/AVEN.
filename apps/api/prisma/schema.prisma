@@ -1046,12 +1046,28 @@ model AiUsage {
   credits        Int
   /// What the credits were spent on: chat, writing, agent-team, command, document, learning, workflow.
   purpose        String          @default("chat") @db.VarChar(24)
+  /// RESERVED while the call runs (holds an estimate), then SETTLED with the measured credits, or RELEASED (0 credits) if nothing was produced.
+  status         String          @default("SETTLED") @db.VarChar(10)
+  /// The router's tier for the call: fast, standard or expert.
+  tier           String?         @db.VarChar(10)
+  /// The agent run the call belonged to, and which attempt it was. No foreign key: usage outlives deleted runs.
+  runId          String?         @db.Uuid
+  attempt        Int?
+  /// Why the expert model was consulted (a short code such as after-3:empty-answer). Never prompt text.
+  escalation     String?         @db.VarChar(60)
+  /// Why the router chose the tier, how long the call took and why it failed (codes only, never content).
+  reason         String?         @db.VarChar(40)
+  durationMs     Int?
+  failure        String?         @db.VarChar(40)
   createdAt      DateTime        @default(now()) @db.Timestamptz(3)
   workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   conversation   AiConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, createdAt])
+  @@index([status, createdAt])
+  @@index([conversationId])
+  @@index([runId])
   @@map("ai_usage")
 }
 
@@ -1752,6 +1768,10 @@ model WorkspaceAiPolicy {
   maxCreditsPerRun  Int       @default(40)
   /// Optional cap per person per month, inside the workspace allowance. Null means no personal cap.
   memberMonthlyCredits Int?
+  /// How the router picks models: ECONOMY, BALANCED, HIGHEST or MANUAL.
+  quality           String    @default("BALANCED") @db.VarChar(10)
+  /// The tier every call uses under MANUAL: fast or standard.
+  manualTier        String?   @db.VarChar(10)
   updatedById       String?   @db.Uuid
   updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
   workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)

@@ -61,6 +61,8 @@ test.describe('intelligence systems', () => {
     test.setTimeout(120_000);
     await signIn(page);
     const ws = await workspacePath(page); const stamp = Date.now().toString(36);
+    // One run shares one Free workspace (5 projects), so clear what authenticated.spec.ts left before adding more.
+    for (const old of (await api<{ id: string; name: string }[]>(page, 'GET', `${ws}/projects`)).filter((item) => /^(Meeting|Radar|Client) project /.test(item.name))) await api(page, 'DELETE', `${ws}/projects/${old.id}`).catch(() => undefined);
     const project = await api<{ id: string }>(page, 'POST', `${ws}/projects`, { name: `Recovery ${stamp}` });
     const late = await api<{ id: string }>(page, 'POST', `${ws}/tasks`, { title: `Late blocker ${stamp}`, projectId: project.id, dueAt: '2020-01-01T12:00:00.000Z' });
     const waiting = await api<{ id: string }>(page, 'POST', `${ws}/tasks`, { title: `Waiting ${stamp}`, projectId: project.id, dueAt: '2019-12-01T12:00:00.000Z' });

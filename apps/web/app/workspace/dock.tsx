@@ -8,7 +8,7 @@ import type { Key } from '../i18n/en';
 import { haptic } from '../mobile/native';
 import { apiFetch } from './connection-error';
 import { useFavourites } from './favourites';
-import { MoreAppsPanel } from './more-apps';
+import { DockProjects, MoreAppsPanel, useProjects } from './more-apps';
 import { NavIcon, type IconName } from './nav-icon';
 import { useAuth } from './use-token';
 import { dockCore, moreApps, workspaceNavigation } from './workspace-navigation';
@@ -64,6 +64,8 @@ const currentOf = (pathname: string) => [...allDestinations.keys()].filter((href
 
 /** At most this many whole destinations show along a bottom dock; when they do not all fit, the next one peeks in, faded, at the edge. */
 const maxVisible = 8;
+/** The width held for the projects after More apps before the apps give up places: the label and about two projects. */
+const projectsRoom = 260;
 /** The distance from one destination to the next along the dock. */
 const stride = (list: HTMLElement) => { const [first, second] = list.querySelectorAll<HTMLElement>(':scope > li'); return second && first ? second.offsetLeft - first.offsetLeft : first?.offsetWidth ?? 90; };
 
@@ -89,7 +91,8 @@ const isPhone = () => window.matchMedia(phoneQuery).matches;
 /**
  * AVEN's navigation: one floating dock with the everyday destinations, and a More apps button at its end that opens every other app,
  * grouped, beside the workspace's projects and pinned pages. In a window too narrow for the dock it scrolls: swipe, use a trackpad or mouse
- * wheel, drag it with the mouse, or use the arrows at its ends; More apps always stays in view. The current page is highlighted (on More apps
+ * wheel, drag it with the mouse, or use the arrows at its ends; More apps always stays in view. After it, a line and then every project
+ * (DockProjects), except on phones. The current page is highlighted (on More apps
  * when it is one of the apps in there). It runs along the bottom (default), or down the left or right side (from Settings); on phones it is
  * always a compact bar along the bottom with four destinations and More apps. Arrow keys move between destinations.
  */
@@ -108,6 +111,11 @@ export function WorkspaceDock({ unread, workspaceId, canCreate }: { unread: numb
   const pinned = favourites?.items ?? [];
   const [openOn, setOpenOn] = useState<string | null>(null); // the page the panel was opened on: following a link closes it
   const open = openOn === pathname;
+  // One read for the dock and the panel: on load, on opening the panel, and on moving to or from the Projects list or a project (where
+  // they are made, renamed and archived; a project's own tabs do not count). Phones have no strip, so they read only for the panel.
+  const [opened, setOpened] = useState(0);
+  const area = pathname.startsWith('/workspace/projects') ? pathname.split('/').slice(0, 4).join('/') : '';
+  const projects = useProjects(workspaceId, phone && !opened ? null : `${area}:${opened}`);
   const moreButton = useRef<HTMLButtonElement>(null);
   const closeMore = useCallback((refocus: boolean) => { setOpenOn(null); if (refocus) moreButton.current?.focus(); }, []);
   const current = currentOf(pathname);
@@ -133,7 +141,11 @@ export function WorkspaceDock({ unread, workspaceId, canCreate }: { unread: numb
       const peek = parseFloat(style.getPropertyValue('--dock-peek')) || 0;
       const edge = parseFloat(getComputedStyle(el.parentElement as HTMLElement).getPropertyValue('--dock-gap')) || 14;
       const room = window.innerWidth - 2 * edge - (phone ? 0 : 24); // the widest the dock may be: a phone's whole width, else a margin either side
-      const chrome = (el.parentElement as HTMLElement).offsetWidth - el.offsetWidth; // padding, border and arrows
+      // Padding, border, arrows and More apps; of the projects after them only a minimum is held back, as they scroll in what is left.
+      const strip = (el.parentElement as HTMLElement).querySelector<HTMLElement>(':scope > .dock__projects');
+      const row = strip?.querySelector('ul'); // its own content width: the strip itself may already be squeezed
+      const wanted = strip && row && strip.offsetWidth ? strip.offsetWidth - row.clientWidth + row.scrollWidth : 0;
+      const chrome = (el.parentElement as HTMLElement).offsetWidth - el.offsetWidth - (strip ? strip.offsetWidth - Math.min(wanted, projectsRoom) : 0);
       const fit = Math.max(3, Math.min(maxVisible, Math.floor((room - chrome - peek + gap) / (item + gap))));
       if (el.style.getPropertyValue('--dock-visible') !== String(fit)) { el.style.setProperty('--dock-visible', String(fit)); reveal('auto'); } // a new width: keep the current page whole
     }
@@ -224,9 +236,10 @@ export function WorkspaceDock({ unread, workspaceId, canCreate }: { unread: numb
       })}
     </ul>
     {arrow(1)}
-    <button ref={moreButton} type="button" className={`dock__item dock__more${moreCurrent || open ? ' is-active' : ''}`} aria-expanded={open} aria-controls="dock-more-apps" aria-haspopup="dialog" data-tip-side={side} onClick={() => { haptic('selection'); setOpenOn(open ? null : pathname); }}>
+    <button ref={moreButton} type="button" className={`dock__item dock__more${moreCurrent || open ? ' is-active' : ''}`} aria-expanded={open} aria-controls="dock-more-apps" aria-haspopup="dialog" data-tip-side={side} onClick={() => { haptic('selection'); setOpenOn(open ? null : pathname); if (!open) setOpened((count) => count + 1); }}>
       <NavIcon name="apps" /><span className="dock__label">{t('dock.more')}</span>
     </button>
-    {open && <MoreAppsPanel id="dock-more-apps" destinations={allDestinations} pathname={pathname} pinned={pinned} workspaceId={workspaceId} canCreate={canCreate} phone={phone} isActive={(href) => href === current} onClose={closeMore} opener={moreButton} />}
+    <DockProjects list={projects.list} pathname={pathname} show={!phone} onChange={measure} />
+    {open && <MoreAppsPanel id="dock-more-apps" destinations={allDestinations} pathname={pathname} pinned={pinned} projects={projects} canCreate={canCreate} phone={phone} isActive={(href) => href === current} onClose={closeMore} opener={moreButton} />}
   </nav>;
 }

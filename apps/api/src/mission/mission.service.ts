@@ -43,7 +43,7 @@ export class MissionService {
       workflowRuns: workflowRuns.map((run) => ({ ...run, canCancel: ['QUEUED', 'WAITING'].includes(run.status) })),
       queue: Object.fromEntries(queue.map((row) => [row.status, row._count])),
       approvalsWaiting: approvals,
-      credits: { ...budget, ...(usage ? { byPerson: usage.byPerson, byPurpose: usage.byPurpose } : {}) },
+      credits: { ...budget, ...(usage ? { byPerson: usage.byPerson, byPurpose: usage.byPurpose, byTier: usage.byTier, escalations: usage.escalations } : {}) },
       scope: ctx.isAdmin ? 'workspace' : 'you',
     };
   }
