@@ -45,7 +45,7 @@ test('TRUST_PROXY accepts a count or a list of proxy addresses, and production r
   assert.deepEqual(readApiEnvironment({ ...base, TRUST_PROXY: 'loopback, 10.0.0.0/8, fd00::/8, 192.168.1.5' }).trustProxy, ['loopback', '10.0.0.0/8', 'fd00::/8', '192.168.1.5']);
   for (const bad of ['10.0.0.0/33', 'banana', '1.2.3.4/8/9', 'fd00::/129']) assert.throws(() => readApiEnvironment({ ...base, TRUST_PROXY: bad }), /TRUST_PROXY/, bad);
   assert.equal(readApiEnvironment({ ...base, TRUST_PROXY: 'true' }).trustProxy, true, 'allowed for local testing');
-  assert.throws(() => readApiEnvironment({ ...base, NODE_ENV: 'production', CLERK_ISSUER: 'https://x.clerk.accounts.dev', CLERK_SECRET_KEY: 'k', TRUST_PROXY: 'true' }), /TRUST_PROXY=true/);
+  assert.throws(() => readApiEnvironment({ ...base, WEB_ORIGIN: 'https://aven.example', NODE_ENV: 'production', CLERK_ISSUER: 'https://x.clerk.accounts.dev', CLERK_SECRET_KEY: 'k', TRUST_PROXY: 'true' }), /TRUST_PROXY=true/);
 });
 
 test('production refuses the development database passwords', () => {

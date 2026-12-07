@@ -1,11 +1,12 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { ProjectLinkGuard } from './project-link.guard.js';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { CurrentIdentity } from '../auth/current-identity.decorator.js';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { KnowledgeService } from './knowledge.service.js';
 
 @Controller('workspaces/:workspaceId/knowledge')
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, ProjectLinkGuard)
 export class KnowledgeController {
   constructor(private readonly knowledge: KnowledgeService) {}
 

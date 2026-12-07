@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { viewerOf, visibleTaskWhere } from './project-rules.js';
 import { depthOf, duplicateTitle, MAX_BULK, MAX_FOLDER_DEPTH, subtreeHeight, wouldCycle } from './document-library-rules.js';
 
 const input = (value: unknown): Record<string, unknown> => {
@@ -33,8 +34,8 @@ export class DocumentLibraryService {
   private allFolders(workspaceId: string) { return this.prisma.documentFolder.findMany({ where: { workspaceId }, select: { id: true, parentId: true, name: true, createdAt: true, updatedAt: true, createdBy: { select: { id: true, displayName: true } } }, orderBy: { name: 'asc' } }); }
 
   async listFolders(identity: AuthenticatedIdentity, workspaceId: string) {
-    await this.member(identity, workspaceId);
-    const [folders, docCounts] = await Promise.all([this.allFolders(workspaceId), this.prisma.document.groupBy({ by: ['folderId'], where: { workspaceId, folderId: { not: null } }, _count: { _all: true } })]);
+    const userId = await this.member(identity, workspaceId);
+    const [folders, docCounts] = await Promise.all([this.allFolders(workspaceId), this.prisma.document.groupBy({ by: ['folderId'], where: { workspaceId, ...visibleTaskWhere(await viewerOf(this.prisma, workspaceId, userId)), folderId: { not: null } }, _count: { _all: true } })]);
     const docs = new Map(docCounts.map((row) => [row.folderId, row._count._all]));
     const kids = new Map<string | null, number>();
     for (const folder of folders) kids.set(folder.parentId, (kids.get(folder.parentId) ?? 0) + 1);

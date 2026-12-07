@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { DocumentEvents } from './document-events.js';
 import { TextSessions } from './text-sessions.js';
 import { streamMaxLifetimeMs, streamRecheckMs } from '../common/stream-recheck.js';
+import { ProjectLinkGuard } from './project-link.guard.js';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { CurrentIdentity } from '../auth/current-identity.decorator.js';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
@@ -10,7 +11,7 @@ import { ProductivityService } from './productivity.service.js';
 import { DocumentLibraryService } from './document-library.service.js';
 
 @Controller('workspaces/:workspaceId/documents')
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, ProjectLinkGuard)
 export class DocumentsController {
   constructor(private readonly productivity: ProductivityService, private readonly events: DocumentEvents, private readonly textSessions: TextSessions, private readonly library: DocumentLibraryService) {}
 

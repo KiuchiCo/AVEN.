@@ -1,11 +1,12 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
+import { ProjectLinkGuard } from '../productivity/project-link.guard.js';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { CurrentIdentity } from '../auth/current-identity.decorator.js';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { FreshnessService } from './freshness.service.js';
 
 @Controller('workspaces/:workspaceId')
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, ProjectLinkGuard)
 export class FreshnessController {
   constructor(private readonly freshness: FreshnessService) {}
   @Get('knowledge-review') review(@CurrentIdentity() who: AuthenticatedIdentity, @Param('workspaceId', new ParseUUIDPipe()) ws: string) { return this.freshness.review(who, ws); }

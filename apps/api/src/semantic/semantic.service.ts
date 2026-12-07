@@ -55,8 +55,8 @@ export class SemanticService {
     // A file attached to a task or project the person cannot see is not shown to them, though files are otherwise open to every member.
     const hidden = await hiddenIdsFor(this.prisma as never, workspaceId, viewer);
     const [documents, knowledge, tasks, files] = await Promise.all([
-      this.prisma.document.findMany({ where: { workspaceId, id: { in: ids('DOCUMENT') } }, select: { id: true, title: true, updatedAt: true } }),
-      this.prisma.knowledgeItem.findMany({ where: { workspaceId, archivedAt: null, id: { in: ids('KNOWLEDGE') } }, select: { id: true, title: true, updatedAt: true } }),
+      this.prisma.document.findMany({ where: { workspaceId, id: { in: ids('DOCUMENT') }, ...visibleTaskWhere(viewer) }, select: { id: true, title: true, updatedAt: true } }),
+      this.prisma.knowledgeItem.findMany({ where: { workspaceId, archivedAt: null, id: { in: ids('KNOWLEDGE') }, ...visibleTaskWhere(viewer) }, select: { id: true, title: true, updatedAt: true } }),
       this.prisma.task.findMany({ where: { workspaceId, id: { in: ids('TASK') }, ...visibleTaskWhere(viewer) }, select: { id: true, title: true, updatedAt: true } }),
       this.prisma.storedFile.findMany({ where: { workspaceId, deletedAt: null, id: { in: ids('FILE') }, ...(hidden.length ? { NOT: { attachments: { some: { OR: [{ taskId: { in: hidden } }, { projectId: { in: hidden } }] } } } } : {}) }, select: { id: true, name: true, updatedAt: true } }),
     ]);

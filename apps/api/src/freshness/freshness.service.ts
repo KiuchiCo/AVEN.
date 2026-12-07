@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { PrismaService } from '../database/prisma.service.js';
-import { hiddenLinksFor } from '../productivity/project-rules.js';
+import { hiddenLinksFor, viewerOf, visibleTaskWhere } from '../productivity/project-rules.js';
 import { conflictWith, freshnessOf, type Signal } from './freshness-rules.js';
 
 type Item = { id: string; title: string; content: string; createdAt: Date; updatedAt: Date; reviewedAt: Date | null; reviewEveryDays: number | null; supersededById: string | null; stewardId: string | null; reviewedById: string | null; projectId: string | null; documentId: string | null; taskId: string | null };
@@ -19,7 +19,7 @@ export class FreshnessService {
   async review(identity: AuthenticatedIdentity, workspaceId: string) {
     const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId);
     // shortcut: checks the 500 most recently updated items, page this if a workspace keeps far more knowledge.
-    const items = await this.prisma.knowledgeItem.findMany({ where: { workspaceId, archivedAt: null }, orderBy: { updatedAt: 'desc' }, take: 500, select });
+    const items = await this.prisma.knowledgeItem.findMany({ where: { workspaceId, archivedAt: null, ...visibleTaskWhere(await viewerOf(this.prisma, workspaceId, userId)) }, orderBy: { updatedAt: 'desc' }, take: 500, select });
     const signals = await this.signalsFor(workspaceId, userId, items, items);
     const names = await this.names([...new Set(items.flatMap((item) => [item.stewardId, item.reviewedById]).filter((id): id is string => Boolean(id)))]);
     const now = new Date();
@@ -32,7 +32,7 @@ export class FreshnessService {
     const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId);
     const item = await this.prisma.knowledgeItem.findFirst({ where: { id: itemId, workspaceId }, select });
     if (!item) throw new NotFoundException('Knowledge item not found in this workspace.');
-    const others = await this.prisma.knowledgeItem.findMany({ where: { workspaceId, archivedAt: null, id: { not: itemId } }, orderBy: { updatedAt: 'desc' }, take: 500, select });
+    const others = await this.prisma.knowledgeItem.findMany({ where: { workspaceId, archivedAt: null, id: { not: itemId }, ...visibleTaskWhere(await viewerOf(this.prisma, workspaceId, userId)) }, orderBy: { updatedAt: 'desc' }, take: 500, select });
     const signals = await this.signalsFor(workspaceId, userId, [item], [item, ...others]);
     return this.view(item, new Date(), signals.get(item.id) ?? [], await this.names([item.stewardId, item.reviewedById].filter((id): id is string => Boolean(id))), others);
   }

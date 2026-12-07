@@ -1,5 +1,6 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
+import { ProjectLinkGuard } from '../productivity/project-link.guard.js';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { CurrentIdentity } from '../auth/current-identity.decorator.js';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
@@ -8,7 +9,7 @@ import { ExportService } from './export.service.js';
 
 /** Download a document the signed-in person can open as a PDF (on the paper they choose) or a Word file. */
 @Controller('workspaces/:workspaceId/documents/:documentId/export')
-@UseGuards(ClerkAuthGuard, RateLimitGuard.strict(30))
+@UseGuards(ClerkAuthGuard, ProjectLinkGuard, RateLimitGuard.strict(30))
 export class DocumentExportController {
   constructor(private readonly exports: ExportService) {}
 

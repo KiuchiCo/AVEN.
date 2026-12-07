@@ -18,10 +18,11 @@ export class WorkspaceInvitationsService {
   constructor(private readonly prisma: PrismaService, private readonly email: TransactionalEmail, private readonly entitlements: EntitlementsService, private readonly billing: BillingService, private readonly files: FilesService) {}
 
   async list(identity: AuthenticatedIdentity, workspaceId: string) {
-    await this.membership(identity, workspaceId);
+    const actor = await this.membership(identity, workspaceId);
     const [members, invitations] = await Promise.all([
       this.prisma.workspaceMember.findMany({ where: { workspaceId }, orderBy: { createdAt: 'asc' }, select: { userId: true, role: true, createdAt: true, user: { select: { email: true, displayName: true } } } }),
-      this.prisma.workspaceInvite.findMany({ where: { workspaceId, status: 'PENDING', expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' }, select: { id: true, email: true, role: true, expiresAt: true, createdAt: true } }),
+      // Invitee addresses are for the people who may invite: owners and administrators.
+      actor.role === 'OWNER' || actor.role === 'ADMINISTRATOR' ? this.prisma.workspaceInvite.findMany({ where: { workspaceId, status: 'PENDING', expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' }, select: { id: true, email: true, role: true, expiresAt: true, createdAt: true } }) : Promise.resolve([]),
     ]);
     return { members: members.map(({ user, ...member }) => ({ ...member, email: user.email, displayName: user.displayName })), invitations };
   }

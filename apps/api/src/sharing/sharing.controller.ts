@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { ProjectLinkGuard } from '../productivity/project-link.guard.js';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { CurrentIdentity } from '../auth/current-identity.decorator.js';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
@@ -13,7 +14,7 @@ const document = () => Param('documentId', new ParseUUIDPipe());
 const share = () => Param('shareId', new ParseUUIDPipe());
 
 @Controller('workspaces/:workspaceId/documents/:documentId/shares')
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, ProjectLinkGuard)
 export class DocumentSharesController {
   constructor(private readonly sharing: SharingService) {}
   @Get() list(@CurrentIdentity() who: Who, @workspace() ws: string, @document() doc: string) { return this.sharing.list(who, ws, doc); }

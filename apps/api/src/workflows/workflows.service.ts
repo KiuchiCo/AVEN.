@@ -6,6 +6,7 @@ import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { readApiEnvironment } from '../config/api-environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { viewerOf, visibleTaskWhere } from '../productivity/project-rules.js';
 import { WorkflowRunner } from './workflow-runner.service.js';
 import { nextScheduledRun, parseWorkflow, type Step, type Trigger } from './workflow-rules.js';
 
@@ -104,7 +105,7 @@ export class WorkflowsService {
     const taskId = body && typeof body === 'object' && !Array.isArray(body) ? (body as { taskId?: unknown }).taskId : undefined;
     if (taskId !== undefined && taskId !== null && taskId !== '') {
       if (typeof taskId !== 'string' || !uuid.test(taskId)) throw new BadRequestException('Choose a valid task.');
-      if (!await this.prisma.task.findFirst({ where: { id: taskId, workspaceId }, select: { id: true } })) throw new NotFoundException('Task not found in this workspace.');
+      if (!await this.prisma.task.findFirst({ where: { id: taskId, workspaceId, ...visibleTaskWhere(await viewerOf(this.prisma, workspaceId, userId)) }, select: { id: true } })) throw new NotFoundException('Task not found in this workspace.');
     }
     const run = await this.prisma.workflowRun.create({ data: { workflowId, workspaceId, trigger: { type: 'manual', startedBy: userId, ...(taskId ? { taskId } : {}) } }, select: { id: true, status: true } });
     this.runner.kick();

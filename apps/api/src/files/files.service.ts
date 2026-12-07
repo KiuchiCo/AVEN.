@@ -6,7 +6,7 @@ import type { Readable } from 'node:stream';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { requireWorkspaceMember } from '../auth/workspace-access.js';
-import { viewerOf, visibleProjectWhere, visibleTaskWhere } from '../productivity/project-rules.js';
+import { hiddenIdsFor, viewerOf, visibleProjectWhere, visibleTaskWhere } from '../productivity/project-rules.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { cleanFileName, downloadHeaders, formatBytes, normalizeMimeType, reconcileMime, storageRetryDelayMs, uniqueName } from './file-rules.js';
@@ -37,6 +37,12 @@ export class FilesService {
     private readonly entitlements: EntitlementsService,
   ) {}
 
+  /** A file attached to a task or project of a team-only project the reader is outside is hidden from them, in lists, downloads and versions. */
+  private async outsideFiles(workspaceId: string, userId: string): Promise<Prisma.StoredFileWhereInput> {
+    const hidden = await hiddenIdsFor(this.prisma as never, workspaceId, await viewerOf(this.prisma, workspaceId, userId));
+    return hidden.length ? { NOT: { attachments: { some: { OR: [{ taskId: { in: hidden } }, { projectId: { in: hidden } }] } } } } : {};
+  }
+
   private member(identity: AuthenticatedIdentity, workspaceId: string, write = false) {
     return requireWorkspaceMember(this.prisma, identity, workspaceId, write);
   }
@@ -44,9 +50,9 @@ export class FilesService {
   // ---- browsing -------------------------------------------------------------------------------------------
 
   async list(identity: AuthenticatedIdentity, workspaceId: string, query: { folderId?: string; q?: string; deleted?: string }) {
-    await this.member(identity, workspaceId);
+    const seen = await this.outsideFiles(workspaceId, await this.member(identity, workspaceId));
     if (query.deleted === 'true') {
-      const files = await this.prisma.storedFile.findMany({ where: { workspaceId, deletedAt: { not: null } }, orderBy: { deletedAt: 'desc' }, take: 200, select: fileSelect });
+      const files = await this.prisma.storedFile.findMany({ where: { workspaceId, ...seen, deletedAt: { not: null } }, orderBy: { deletedAt: 'desc' }, take: 200, select: fileSelect });
       return { folder: null, path: [], folders: [], files };
     }
     const search = query.q?.trim();
@@ -54,7 +60,7 @@ export class FilesService {
       if (search.length < 2 || search.length > 100) throw new BadRequestException('Search must be between 2 and 100 characters.');
       const [folders, files] = await Promise.all([
         this.prisma.fileFolder.findMany({ where: { workspaceId, name: { contains: search, mode: 'insensitive' } }, orderBy: { name: 'asc' }, take: 50, select: { id: true, name: true, parentId: true, createdAt: true } }),
-        this.prisma.storedFile.findMany({ where: { workspaceId, deletedAt: null, name: { contains: search, mode: 'insensitive' } }, orderBy: { updatedAt: 'desc' }, take: 100, select: fileSelect }),
+        this.prisma.storedFile.findMany({ where: { workspaceId, ...seen, deletedAt: null, name: { contains: search, mode: 'insensitive' } }, orderBy: { updatedAt: 'desc' }, take: 100, select: fileSelect }),
       ]);
       return { folder: null, path: [], folders, files };
     }
@@ -62,7 +68,7 @@ export class FilesService {
     const path = folderId ? await this.breadcrumbs(workspaceId, folderId) : [];
     const [folders, files] = await Promise.all([
       this.prisma.fileFolder.findMany({ where: { workspaceId, parentId: folderId }, orderBy: { name: 'asc' }, select: { id: true, name: true, parentId: true, createdAt: true } }),
-      this.prisma.storedFile.findMany({ where: { workspaceId, folderId, deletedAt: null }, orderBy: { name: 'asc' }, select: fileSelect }),
+      this.prisma.storedFile.findMany({ where: { workspaceId, ...seen, folderId, deletedAt: null }, orderBy: { name: 'asc' }, select: fileSelect }),
     ]);
     return { folder: path.at(-1) ?? null, path, folders, files };
   }
@@ -177,8 +183,8 @@ export class FilesService {
   }
 
   async download(identity: AuthenticatedIdentity, workspaceId: string, fileId: string, query: { version?: string; inline?: string }) {
-    await this.member(identity, workspaceId);
-    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, deletedAt: null }, select: { id: true, name: true, mimeType: true, storageKey: true, sizeBytes: true, version: true } });
+    const seen = await this.outsideFiles(workspaceId, await this.member(identity, workspaceId));
+    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, ...seen, deletedAt: null }, select: { id: true, name: true, mimeType: true, storageKey: true, sizeBytes: true, version: true } });
     if (!file) throw new NotFoundException('File not found in this workspace.');
     let target = { storageKey: file.storageKey, mimeType: file.mimeType, sizeBytes: file.sizeBytes };
     if (query.version !== undefined && Number(query.version) !== file.version) {
@@ -236,8 +242,8 @@ export class FilesService {
   }
 
   async versions(identity: AuthenticatedIdentity, workspaceId: string, fileId: string) {
-    await this.member(identity, workspaceId);
-    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, deletedAt: null }, select: { id: true, version: true, sizeBytes: true, updatedAt: true, createdBy: { select: { displayName: true } } } });
+    const seen = await this.outsideFiles(workspaceId, await this.member(identity, workspaceId));
+    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, ...seen, deletedAt: null }, select: { id: true, version: true, sizeBytes: true, updatedAt: true, createdBy: { select: { displayName: true } } } });
     if (!file) throw new NotFoundException('File not found in this workspace.');
     const old = await this.prisma.fileVersion.findMany({ where: { fileId, workspaceId }, orderBy: { version: 'desc' }, select: { version: true, sizeBytes: true, createdAt: true, createdBy: { select: { displayName: true } } } });
     return [{ version: file.version, sizeBytes: file.sizeBytes, createdAt: file.updatedAt, createdBy: file.createdBy, current: true }, ...old.map((item) => ({ ...item, current: false }))];
@@ -391,7 +397,7 @@ export class FilesService {
   private async reachable(workspaceId: string, userId: string, target: { taskId: string } | { documentId: string } | { projectId: string }) {
     const viewer = await viewerOf(this.prisma, workspaceId, userId);
     const found = 'taskId' in target ? await this.prisma.task.findFirst({ where: { id: target.taskId, workspaceId, ...visibleTaskWhere(viewer) }, select: { id: true } })
-      : 'documentId' in target ? await this.prisma.document.findFirst({ where: { id: target.documentId, workspaceId }, select: { id: true } })
+      : 'documentId' in target ? await this.prisma.document.findFirst({ where: { id: target.documentId, workspaceId, ...visibleTaskWhere(viewer) }, select: { id: true } })
       : await this.prisma.project.findFirst({ where: { id: target.projectId, workspaceId, ...visibleProjectWhere(viewer) }, select: { id: true } });
     return Boolean(found);
   }

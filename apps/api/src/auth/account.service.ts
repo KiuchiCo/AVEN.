@@ -7,7 +7,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import { reportIntegrationFailure } from '../observability/error-reporter.js';
 import { metrics } from '../observability/metrics.js';
 import { withTimeout } from '../observability/with-timeout.js';
-import { visibleTaskWhere } from '../productivity/project-rules.js';
+import { hiddenIdsFor, visibleTaskWhere } from '../productivity/project-rules.js';
 import type { AuthenticatedIdentity } from './auth.types.js';
 
 /** Most rows of any one kind that go into an export; `truncated` says when a list was cut. */
@@ -56,6 +56,31 @@ export class AccountService {
     ]);
     const dashboards = await this.prisma.dashboard.findMany({ where: { ownerId: user.id, ...inMine }, select: { workspaceId: true, name: true, layout: true, createdAt: true } });
     const experience = await this.prisma.experienceProfile.findUnique({ where: { userId: user.id }, select: { data: true, createdAt: true, updatedAt: true } });
+    // Newer systems: only what is about the person (their own memory, briefing settings, plans, focus time, commands, study progress, AI runs).
+    const [personalMemory, pulse, workPreferences, schedulePlans, focusSessions, commandRuns, agentRuns, learningCards, nativeDevices] = await Promise.all([
+      this.prisma.memoryItem.findMany({ where: { ownerId: user.id, scope: 'PERSONAL', ...inMine }, take, select: { workspaceId: true, kind: true, subject: true, content: true, status: true, createdAt: true } }),
+      Promise.all([this.prisma.pulsePreference.findMany({ where: { userId: user.id, ...inMine }, select: { workspaceId: true, frequency: true, categories: true } }), this.prisma.pulseDigest.count({ where: { userId: user.id, ...inMine } })]),
+      this.prisma.workPreference.findMany({ where: { userId: user.id, ...inMine }, select: { workspaceId: true, timeZone: true, dayStart: true, dayEnd: true, workDays: true, focusBlockMinutes: true, protectFocus: true, defaultTaskMinutes: true } }),
+      this.prisma.schedulePlan.findMany({ where: { userId: user.id, ...inMine }, take: 100, select: { workspaceId: true, name: true, strategy: true, status: true, horizonStart: true, horizonEnd: true, createdAt: true } }),
+      this.prisma.focusSession.findMany({ where: { userId: user.id, ...inMine }, take, select: { workspaceId: true, startedAt: true, endedAt: true, minutes: true, notes: true, outcome: true } }),
+      this.prisma.commandRun.findMany({ where: { userId: user.id, ...inMine }, take, select: { workspaceId: true, text: true, intent: true, status: true, createdAt: true } }),
+      this.prisma.agentRun.findMany({ where: { userId: user.id, ...inMine }, take: 200, select: { workspaceId: true, kind: true, title: true, agentKey: true, status: true, request: true, result: true, createdAt: true } }),
+      this.prisma.learningCardState.count({ where: { userId: user.id, ...inMine } }),
+      this.prisma.nativePushDevice.count({ where: { userId: user.id } }),
+    ]);
+    // Everything else the person authored: whiteboards, decisions, meetings, Intake they submitted, checklist items, study progress.
+    // Calendar events and database records carry no author column, so they cannot be attributed to one person and are left out (stated in the export).
+    const hiddenProjects = new Set((await Promise.all(memberships.map((member) => hiddenIdsFor(this.prisma as never, member.workspace.id, { userId: user.id, role: member.role })))).flat());
+    const [whiteboards, decisions, meetingRows, captures, checklistItems, learningReviews] = await Promise.all([
+      this.prisma.whiteboard.findMany({ where: { createdById: user.id, ...inMine }, take, select: { workspaceId: true, name: true, content: true, createdAt: true } }),
+      this.prisma.decision.findMany({ where: { OR: [{ createdById: user.id }, { ownerId: user.id }], ...inMine }, take, select: { workspaceId: true, title: true, details: true, rationale: true, status: true, createdAt: true } }),
+      this.prisma.meetingRecord.findMany({ where: { createdById: user.id, ...inMine }, take, select: { workspaceId: true, projectId: true, title: true, notes: true, createdAt: true } }),
+      this.prisma.captureItem.findMany({ where: { submitterId: user.id, ...inMine }, take, select: { workspaceId: true, projectId: true, channel: true, title: true, content: true, status: true, createdAt: true } }),
+      this.prisma.taskChecklistItem.findMany({ where: { createdById: user.id, ...inMine, task: taskScope }, take, select: { taskId: true, title: true, completedAt: true, createdAt: true } }),
+      this.prisma.learningReview.count({ where: { userId: user.id, ...inMine } }),
+    ]);
+    const meetings = meetingRows.filter((row) => !(row.projectId && hiddenProjects.has(row.projectId))).map(({ projectId: _project, ...row }) => row);
+    const capturesShown = captures.filter((row) => !(row.projectId && hiddenProjects.has(row.projectId))).map(({ projectId: _project, ...row }) => row);
     const cut = <T>(rows: T[]) => ({ items: rows.slice(0, EXPORT_ROWS), truncated: rows.length > EXPORT_ROWS });
     return {
       exportedAt: new Date().toISOString(),
@@ -64,7 +89,7 @@ export class AccountService {
       workspaces: memberships.map((member) => ({ id: member.workspace.id, name: member.workspace.name, role: member.role, joinedAt: member.createdAt })),
       tasksCreated: cut(tasksCreated), tasksAssigned: cut(tasksAssigned), documents: cut(documents), knowledgeItems: cut(knowledge),
       taskComments: cut(taskComments), documentComments: cut(documentComments), messages: cut(messages), aiConversations: conversations,
-      favourites, dashboards, experience, files: cut(files), calendarConnections, pushDevices, activityEntries: activityCount,
+      favourites, dashboards, experience, whiteboards: cut(whiteboards), decisions: cut(decisions), meetings: cut(meetings), intakeSubmitted: cut(capturesShown), checklistItems: cut(checklistItems), studyReviews: learningReviews, notIncluded: 'Calendar events and database records record no author, so they cannot be attributed to one person. Other people\'s words and secrets are never included.', personalMemory: cut(personalMemory), pulse: { preferences: pulse[0], digests: pulse[1] }, workPreferences, schedulePlans, focusSessions: cut(focusSessions), commandRuns: cut(commandRuns), agentRuns: cut(agentRuns), studyCards: learningCards, nativePushDevices: nativeDevices, files: cut(files), calendarConnections, pushDevices, activityEntries: activityCount,
     };
   }
 
@@ -104,6 +129,10 @@ export class AccountService {
       await transaction.aiConversation.deleteMany({ where: { userId: user.id } });
       await transaction.activityReceipt.deleteMany({ where: { userId: user.id } });
       await transaction.taskFollower.deleteMany({ where: { userId: user.id } });
+      // Personal data of the newer systems (device tokens, personal memory, briefings, plans, focus, commands, study progress, AI runs).
+      await transaction.nativePushDevice.deleteMany({ where: { userId: user.id } });
+      await transaction.memoryItem.deleteMany({ where: { ownerId: user.id, scope: 'PERSONAL' } });
+      for (const model of [transaction.pulsePreference, transaction.pulseFeedback, transaction.pulseDigest, transaction.workPreference, transaction.schedulePlan, transaction.focusSession, transaction.commandRun, transaction.learningCardState, transaction.learningReview, transaction.dashboardHome, transaction.channelMessageReaction, transaction.agentRun] as unknown as { deleteMany: (args: { where: { userId: string } }) => Promise<unknown> }[]) await model.deleteMany({ where: { userId: user.id } });
       await transaction.projectMember.deleteMany({ where: { userId: user.id } });
       await transaction.workspaceInvite.deleteMany({ where: { email: user.email } });
       await transaction.user.update({ where: { id: user.id }, data: { email: anonymousEmail, displayName: 'Deleted user', identityIssuer: null, identitySubject: null, emailNotifications: false, notifyTeamActivity: false, notifyTaskUpdates: false, emailEnabledAt: null, timeZone: null, language: null, dashboardHiddenWidgets: [] } });

@@ -3,7 +3,7 @@ import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { FavouriteKind } from '../generated/prisma/client.js';
-import { viewerOf, visibleProjectWhere } from '../productivity/project-rules.js';
+import { viewerOf, visibleProjectWhere, visibleTaskWhere } from '../productivity/project-rules.js';
 
 export const MAX_FAVOURITES = 30;
 const kinds = ['PROJECT', 'DOCUMENT', 'DATABASE', 'WHITEBOARD'] as const;
@@ -23,7 +23,7 @@ export class FavouritesService {
   private async title(workspaceId: string, userId: string, kind: FavouriteKind, id: string): Promise<string | null> {
     switch (kind) {
       case 'PROJECT': return (await this.prisma.project.findFirst({ where: { id, workspaceId, ...visibleProjectWhere(await viewerOf(this.prisma, workspaceId, userId)) }, select: { name: true } }))?.name ?? null;
-      case 'DOCUMENT': return (await this.prisma.document.findFirst({ where: { id, workspaceId }, select: { title: true } }))?.title ?? null;
+      case 'DOCUMENT': return (await this.prisma.document.findFirst({ where: { id, workspaceId, ...visibleTaskWhere(await viewerOf(this.prisma, workspaceId, userId)) }, select: { title: true } }))?.title ?? null;
       case 'DATABASE': return (await this.prisma.workspaceDatabase.findFirst({ where: { id, workspaceId }, select: { name: true } }))?.name ?? null;
       case 'WHITEBOARD': return (await this.prisma.whiteboard.findFirst({ where: { id, workspaceId }, select: { name: true } }))?.name ?? null;
     }
@@ -35,7 +35,7 @@ export class FavouritesService {
     const rows = await this.prisma.favourite.findMany({ where: { userId, workspaceId }, orderBy: { createdAt: 'asc' }, take: MAX_FAVOURITES });
     const [projects, documents, databases, boards] = await Promise.all([
       this.prisma.project.findMany({ where: { workspaceId, id: { in: rows.filter((r) => r.kind === 'PROJECT').map((r) => r.entityId) } }, select: { id: true, name: true } }),
-      this.prisma.document.findMany({ where: { workspaceId, id: { in: rows.filter((r) => r.kind === 'DOCUMENT').map((r) => r.entityId) } }, select: { id: true, title: true } }),
+      this.prisma.document.findMany({ where: { workspaceId, ...visibleTaskWhere(await viewerOf(this.prisma, workspaceId, userId)), id: { in: rows.filter((r) => r.kind === 'DOCUMENT').map((r) => r.entityId) } }, select: { id: true, title: true } }),
       this.prisma.workspaceDatabase.findMany({ where: { workspaceId, id: { in: rows.filter((r) => r.kind === 'DATABASE').map((r) => r.entityId) } }, select: { id: true, name: true } }),
       this.prisma.whiteboard.findMany({ where: { workspaceId, id: { in: rows.filter((r) => r.kind === 'WHITEBOARD').map((r) => r.entityId) } }, select: { id: true, name: true } }),
     ]);

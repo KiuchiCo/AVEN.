@@ -137,7 +137,7 @@ export class AiService {
     await this.budget.assertCanSpend(workspaceId, userId);
     let prompt = request.text;
     if (request.action === 'ask' || (request.action === 'outline' && !request.text)) {
-      const document = request.documentId ? await this.prisma.document.findFirst({ where: { id: request.documentId, workspaceId }, select: { title: true, content: true } }) : null;
+      const document = request.documentId ? await this.prisma.document.findFirst({ where: { id: request.documentId, workspaceId, ...visibleTaskWhere(await viewerOf(this.prisma, workspaceId, userId)) }, select: { title: true, content: true } }) : null;
       if (!document) throw new NotFoundException('That document was not found in this workspace.');
       prompt = request.action === 'ask' ? `Document “${document.title}”:\n${clip(documentText(document.content), 24_000)}\n\nQuestion: ${request.question}` : `Topic: ${document.title}`;
     }
@@ -359,7 +359,7 @@ export class AiService {
         return { text: JSON.stringify(projects.map((project) => ({ id: project.id, name: project.name, status: project.status, due: isoDay(project.dueAt), tasksTotal: project._count.tasks, tasksCompleted: project.tasks.length }))), sources: projects.map((project) => ({ type: 'project' as const, id: project.id, title: project.name, href: `/workspace/projects/${project.id}` })) };
       }
       case 'get_document': {
-        const document = await this.prisma.document.findFirst({ where: { id: input.documentId as string, workspaceId }, select: { id: true, title: true, content: true, updatedAt: true } });
+        const document = await this.prisma.document.findFirst({ where: { id: input.documentId as string, workspaceId, ...visibleTaskWhere(await viewerOf(this.prisma, workspaceId, context.userId)) }, select: { id: true, title: true, content: true, updatedAt: true } });
         if (!document) throw new NotFoundException('That document was not found in this workspace.');
         return { text: JSON.stringify({ title: document.title, updated: isoDay(document.updatedAt), text: clip(documentText(document.content), 8000) }), sources: [{ type: 'document', id: document.id, title: document.title, href: `/workspace/documents/${document.id}` }] };
       }
@@ -385,8 +385,9 @@ export class AiService {
   // ---- confirming proposed actions -------------------------------------------------------------------------
 
   async decide(identity: AuthenticatedIdentity, workspaceId: string, conversationId: string, actionId: string, body: unknown) {
-    const decision = parseDecision(body);
-    const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId, decision === 'confirm');
+    let userId = await requireWorkspaceMember(this.prisma, identity, workspaceId, false);
+    const decision = parseDecision(body); // after membership, so a stranger gets the same answer as for every other route
+    if (decision === 'confirm') userId = await requireWorkspaceMember(this.prisma, identity, workspaceId, true);
     await this.own(userId, workspaceId, conversationId);
     // Re-checked at approval time, not only when proposed: the policy may have changed, or the task may have been edited since.
     if (decision === 'confirm') await this.approvals.checkBeforeApply(workspaceId, actionId);
