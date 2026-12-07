@@ -20,7 +20,7 @@ One path for every model call: **router → `AiBudgetService.metered` → provid
 | Chat runs and the expert consultation | `apps/api/src/ai/ai.service.ts` |
 | Verified attempts for agent teams | `apps/api/src/mission/team-runner.service.ts` |
 
-Callers on the router: chat, writing actions, agent teams, document suggestions and workflow AI steps. (Commands and learning only check the budget; they do not call a model.)
+Callers on the router: chat, writing actions, agent teams, document suggestions, workflow AI steps and the multi-step command planner (`POST /command/plan`, purpose `command`). Typed commands and learning do not call a model. Models never execute anything: chat and agent teams only propose (a person approves in Approvals), workflow AI steps and the command planner get no tools, and the command planner's output is validated against the 12 fixed command patterns, previewed, and run only after a person confirms.
 
 ## Routing
 
@@ -77,19 +77,41 @@ AVEN does not run code, so there are no type-check, lint or test steps inside th
 - Mission Control (administrators): credits, calls, failures, tokens, average time and a list-price cost estimate per model, expert consultations, and use by person and purpose.
 - Logs and the ledger hold codes and counts only, never prompts or document text.
 
-## Decisions awaiting approval
+## Decisions awaiting the owner (not decided by engineering)
 
-1. Credit weights. Fast is 1 today, so routing to Haiku saves AVEN money but not the member. Price-ratio weights would be about 0.05 (fast) and 2 (expert).
-2. Charging attempts that fail AVEN's checks.
-3. Rollover (off).
-4. Escalation after 3 attempts, 2 consultations per run.
-5. Quality set per workspace, not per person.
-6. Clamping at zero means AVEN absorbs any overshoot.
+Seven items; the first six were already open, the seventh is cross-provider fallback.
+
+Each is a server setting or a policy; the code works with today's defaults. The owner picks, then (where it is a setting) sets it in the API environment and restarts.
+
+1. **Credit weights per tier.** Today fast = 1, main = 1, expert = 2 credits per 1,000 tokens (`AI_CREDIT_WEIGHT_FAST`, `_STANDARD`, `_EXPERT`). Price-ratio weights (about 0.05 fast, 2 expert) would make members pay less when routed to the fast model; with 1, AVEN keeps the saving. Also decide `AI_TOKENS_PER_CREDIT` and `AI_MINIMUM_CREDITS` (1,000 and 1), because a 0.05 weight is rounded up to the minimum. Publish no price or allowance change until this is chosen.
+2. **Charging attempts that fail AVEN's checks.** Today they are charged (the provider charged AVEN). Owner decides charge or absorb. Absorbing needs a code change, not a setting.
+3. **Rollover.** `AI_CREDIT_ROLLOVER_PERCENT` is 0 (off). Owner picks 0 to 100.
+4. **Escalation limits.** `AI_ESCALATE_AFTER` (3 attempts) and `AI_EXPERT_CALLS_PER_RUN` (2 consultations). Owner trades quality against expert-model cost.
+5. **Quality scope.** Set per workspace (Approvals, AI policy), not per person. A per-person choice is a product change.
+6. **Overshoot.** A call that used more than was left is clamped at zero, so AVEN absorbs the overshoot. Owner decides whether that is acceptable.
+7. **Falling back to another provider.** Not built, on purpose: it needs a decision. Today a failed fast or expert call is retried once on the main model of the same provider. If the owner wants the other provider (for example Gemini when Anthropic is down), the owner must decide (a) whether members' data may be sent to the second provider (a privacy and contract decision), (b) which model and credit weight apply there, and (c) provide both API keys. Then engineering adds one setting that names the fallback provider.
+
+Separately, an Anthropic API key (`ANTHROPIC_API_KEY`, `AI_PROVIDER=anthropic`) is needed before any Claude tier can run.
+
+## Cost and abuse guards (what exists, tested in `a4-ai-guards`)
+- Input: a member message is limited to 8,000 characters (refused before it is stored or sent). The history sent to the model is the last 40 turns and at most 100,000 characters (the oldest turns go first); tool results are cut at 12,000 characters.
+- Output: one limit for every chat call (`AI_MAX_OUTPUT_TOKENS`), 4,000 for the expert's advice, 1,500 for writing help. There is no separate output limit per tier; the owner can ask for one.
+- Per run: 6 model rounds in one answer, the expert at most `AI_EXPERT_CALLS_PER_RUN` times, the AI policy's credit limit per run, and the step, credit and time limits of a team run.
+- Concurrency and rate: 2 answers at once per person and 6 per workspace (per API instance), and the AI, Command and Mission routes allow 90 or 120 requests a minute per account, refusing (not allowing) when the limit store is down. There is no per-minute limit per workspace: the workspace is bounded by its credits and the 6 at once.
+- Cancel: a stopped stream charges what was written, or nothing if nothing was written, and leaves no hold (`a4-ai-hardening`).
+- Failure messages: an unknown or badly formed tool call, a cut-off answer, an empty answer, a provider timeout, 429, overload and 5xx each give the person a plain message, charge nothing unless text was produced, and leave no run open.
+
+## How this is tested (stand-in providers, no live call)
+
+- `apps/api/test/ai-router.test.mjs` (unit): routing, escalation rules, weights, billing window, model ids.
+- `apps/api/test/integration/ai-router.test.mjs`: reserve, settle once, release, estimate from text, stale holds, parallel reservations on one workspace, billing window and Business pooling, expert escalation and cap, fallback by error kind, below-zero clamp, Mission Control figures.
+- `apps/api/test/integration/a4-ai-hardening.test.mjs`: a consumer that stops reading mid-answer is charged for what was produced, and a call cancelled before output is not; `AI_CHARGE_PARTIAL=false`; fallback happens once, never after text was written, and can be turned off; the request timeout; one hold settled or released from many places at once; the per-person cap under parallel calls, the per-run ceiling (402) and the no-provider refusal (503); Business seat pooling; workflow AI steps send no tools, are charged and are plan-gated; an agent team's tool call is only a proposal (the run waits for approval and no task is created).
+- Chat proposals, confirm-once and prompt injection: `test/integration/ai.test.mjs` and `approvals.test.mjs`.
 
 ## Not built
 
 - Editing model IDs, weights or thresholds in the app: they are server environment settings.
-- Switching to a different provider when one is down (only the tier fallback above).
+- Switching to a different provider when one is down. Fallback is between tiers of the same provider only; with one key the other provider is never tried. A cross-provider setting would need both providers' keys and model ids.
 - Per-subscription usage across all workspaces (no platform admin console exists).
 - Recognising a double-submitted message as the same request.
 - Verification of answers beyond the checks above.

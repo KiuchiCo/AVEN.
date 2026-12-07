@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { aiPolicyFor } from '../approvals/approvals.service.js';
+import { routeTier } from '../ai/router.js';
+import { LlmError } from '../ai/llm.js';
+import { LLM_PROVIDER, type OptionalProvider } from '../ai/tokens.js';
+import { AiBudgetService, type Meter } from '../systems/ai-budget.service.js';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { memberContext, type MemberContext } from '../auth/member-context.js';
 import { ApprovalsService } from '../approvals/approvals.service.js';
@@ -14,7 +19,7 @@ import { visibleProjectWhere, visibleTaskWhere } from '../productivity/project-r
 import { PulseService } from '../pulse/pulse.service.js';
 import { RadarService } from '../radar/radar.service.js';
 import { SchedulingService } from '../scheduling/scheduling.service.js';
-import { parseCommand, resolve, type Candidate } from './command-rules.js';
+import { extractCommands, isRecognised, multiStepSystem, parseCommand, resolve, type Candidate } from './command-rules.js';
 
 export type PlanStep = { id: string; kind: 'read' | 'write' | 'link'; action: string; label: string; preview: string; input?: Record<string, unknown>; result?: unknown; href?: string };
 /** Extra steps other systems add (scenarios, learning), registered by their modules so the command bar reaches them without import cycles. */
@@ -28,7 +33,7 @@ export type CommandHandler = { plan: (ctx: MemberContext, entity: Candidate | nu
 export class CommandService {
   static readonly handlers = new Map<string, CommandHandler>();
 
-  constructor(private readonly prisma: PrismaService, private readonly productivity: ProductivityService, private readonly graph: GraphService, private readonly memory: MemoryService, private readonly pulse: PulseService, private readonly radar: RadarService, private readonly scheduling: SchedulingService, private readonly focus: FocusService, private readonly approvals: ApprovalsService) {}
+  constructor(private readonly prisma: PrismaService, private readonly productivity: ProductivityService, private readonly graph: GraphService, private readonly memory: MemoryService, private readonly pulse: PulseService, private readonly radar: RadarService, private readonly scheduling: SchedulingService, private readonly focus: FocusService, private readonly approvals: ApprovalsService, @Inject(LLM_PROVIDER) private readonly provider: OptionalProvider, private readonly budget: AiBudgetService) {}
 
   private async candidates(ctx: MemberContext): Promise<Candidate[]> {
     const ws = ctx.workspaceId;
@@ -50,11 +55,9 @@ export class CommandService {
     ];
   }
 
-  async preview(identity: AuthenticatedIdentity, workspaceId: string, input: unknown) {
-    const ctx = await memberContext(this.prisma, identity, workspaceId);
-    const raw = text(body(input).text, 'Command', 500)!;
+  /** Reads only: turns one typed command into plan steps for what the person can see. Nothing is stored or changed here. */
+  private async buildPlan(identity: AuthenticatedIdentity, workspaceId: string, ctx: MemberContext, raw: string, all: Candidate[]) {
     const parsed = parseCommand(raw, new Date());
-    const all = await this.candidates(ctx);
     const target = { create_task: ['PROJECT'], focus: ['TASK'], risks: ['PROJECT'], blockers: ['TASK'], study: ['DOCUMENT', 'KNOWLEDGE'], simulate: ['TASK'], open: undefined } as Record<string, Candidate['type'][] | undefined>;
     const inProject = parsed.extra.project ?? null;
     const resolution = parsed.intent === 'create_task' ? (inProject ? resolve(inProject, all, ['PROJECT']) : { best: null, score: 0, alternatives: [] }) : parsed.intent in target ? resolve(parsed.subject, all, target[parsed.intent]) : { best: null, score: 0, alternatives: [] };
@@ -103,9 +106,52 @@ export class CommandService {
       }
     }
     const context = entity && entity.type !== 'PERSON' ? await this.graph.contextText(ctx, entity.type, entity.id).then((value) => value.text.split('\n').slice(0, 8)).catch(() => []) : [];
+    return { parsed, entity, resolution, steps, context };
+  }
+
+  async preview(identity: AuthenticatedIdentity, workspaceId: string, input: unknown) {
+    const ctx = await memberContext(this.prisma, identity, workspaceId);
+    const raw = text(body(input).text, 'Command', 500)!;
+    const { parsed, entity, resolution, steps, context } = await this.buildPlan(identity, workspaceId, ctx, raw, await this.candidates(ctx));
     const run = await this.prisma.commandRun.create({ data: { workspaceId, userId: ctx.userId, text: raw, intent: parsed.intent, entities: (entity ? [{ ...entity, score: resolution.score }] : []) as Prisma.InputJsonValue, plan: steps as unknown as Prisma.InputJsonValue } });
     return { id: run.id, intent: parsed.intent, understood: { subject: parsed.subject, when: parsed.when, whenText: parsed.whenText }, entity: entity ? { ...entity, score: resolution.score } : null, alternatives: resolution.alternatives, context, steps, needsConfirmation: steps.some((item) => item.kind === 'write') };
   }
+
+  /**
+   * "Reorganise my week" style requests. The model only proposes a list of ordinary commands. Each one must match one of the fixed
+   * command patterns (anything else is refused and shown as refused), and is planned by the same code and the same permissions as a typed
+   * command. The result is a single preview: nothing runs until the person confirms it through execute(), which uses the existing services.
+   */
+  async proposePlan(identity: AuthenticatedIdentity, workspaceId: string, input: unknown) {
+    const ctx = await memberContext(this.prisma, identity, workspaceId, true);
+    const raw = text(body(input).text, 'Request', 500)!;
+    if (!this.provider) throw new ServiceUnavailableException('AVEN Intelligence needs a model provider to plan several steps. You can still type single commands.');
+    await this.budget.assertCanSpend(workspaceId, ctx.userId);
+    const policy = await aiPolicyFor(this.prisma, workspaceId);
+    if (!policy.allowProposals) throw new BadRequestException('This workspace’s AI policy does not allow AI to propose changes.');
+    const meter: Meter = { workspaceId, userId: ctx.userId, purpose: 'command', ...routeTier({ purpose: 'command', text: raw, quality: policy.quality, manualTier: policy.manualTier }) };
+    let answer = '';
+    try {
+      for await (const event of this.budget.metered(this.provider, { system: multiStepSystem, messages: [{ role: 'user', content: [{ type: 'text', text: raw }] }], tools: [], maxTokens: 600 }, meter)) if (event.type === 'text') answer += event.text;
+    } catch (error) { if (error instanceof LlmError) throw new ServiceUnavailableException(error.message); throw error; }
+    const proposed = extractCommands(answer);
+    if (!proposed.length) throw new BadRequestException('The model did not suggest any steps. Try rephrasing, or type a single command.');
+    const all = await this.candidates(ctx);
+    const commands: { text: string; accepted: boolean; reason?: string }[] = [];
+    const steps: PlanStep[] = [];
+    for (const line of proposed) {
+      if (!isRecognised(line)) { commands.push({ text: line, accepted: false, reason: 'Not one of the commands AVEN understands.' }); continue; }
+      try {
+        const built = await this.buildPlan(identity, workspaceId, ctx, line, all);
+        if (built.steps.every((item) => item.action === 'search' && item.kind === 'link' && built.parsed.intent !== 'search')) { commands.push({ text: line, accepted: false, reason: 'Nothing you can see matches it.' }); continue; }
+        commands.push({ text: line, accepted: true });
+        for (const item of built.steps) steps.push({ ...item, id: `s${steps.length + 1}`, label: `${line}: ${item.label}`.slice(0, 200) });
+      } catch (error) { commands.push({ text: line, accepted: false, reason: error instanceof Error ? error.message.slice(0, 160) : 'Refused.' }); }
+    }
+    const run = await this.prisma.commandRun.create({ data: { workspaceId, userId: ctx.userId, text: raw, intent: 'multi', entities: commands as unknown as Prisma.InputJsonValue, plan: steps as unknown as Prisma.InputJsonValue } });
+    return { id: run.id, intent: 'multi', commands, steps, credits: meter.credits ?? 0, needsConfirmation: steps.some((item) => item.kind === 'write'), note: 'AI suggested these steps. Nothing has changed: review them, skip any you do not want, then confirm.' };
+  }
+
 
   /** Runs the plan's change steps in order, as the person, and logs each result. Skipped steps are recorded as skipped. */
   async execute(identity: AuthenticatedIdentity, workspaceId: string, runId: string, input: unknown) {

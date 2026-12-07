@@ -4,6 +4,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { SystemEventsService, type SystemEventInput } from '../systems/system-events.service.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { eventMatches, eventTriggers, type Trigger } from './workflow-rules.js';
+import { hiddenLinksFor } from '../productivity/project-rules.js';
 import { workflowContext } from './workflow-context.js';
 
 export const MAX_RUNS_PER_HOUR = 60;
@@ -24,9 +25,18 @@ export class WorkflowTriggersService implements OnModuleInit {
   async enqueueForEvent(event: SystemEventInput) {
     if (workflowContext.getStore() || !eventTriggers[event.type]) return;
     try {
-      const workflows = await this.prisma.workflow.findMany({ where: { workspaceId: event.workspaceId, enabled: true, ...(event.type === 'webhook.received' ? { id: event.entityId } : {}) }, select: { id: true, trigger: true } });
+      const workflows = await this.prisma.workflow.findMany({ where: { workspaceId: event.workspaceId, enabled: true, ...(event.type === 'webhook.received' ? { id: event.entityId } : {}) }, select: { id: true, trigger: true, createdById: true } });
       const hourAgo = new Date(Date.now() - 3_600_000);
+      // Events carry titles and names. A workflow runs as its owner, so one whose owner cannot see the project, task or private event behind an event is not started by it.
+      const subject = event.entityType === 'EVENT' ? await this.prisma.calendarEvent.findUnique({ where: { id: event.entityId }, select: { privateToId: true, projectId: true, taskId: true } }) : null;
+      const behind = event.entityType === 'PROJECT' ? [event.entityId] : subject ? [subject.projectId, subject.taskId].filter((id): id is string => Boolean(id)) : [];
+      const hiddenFor = new Map<string, ReadonlySet<string>>();
       for (const workflow of workflows) {
+        if (subject?.privateToId && subject.privateToId !== workflow.createdById) continue;
+        if (behind.length) {
+          if (!hiddenFor.has(workflow.createdById)) hiddenFor.set(workflow.createdById, await hiddenLinksFor(this.prisma, event.workspaceId, workflow.createdById).catch(() => new Set(behind)));
+          if (behind.some((id) => hiddenFor.get(workflow.createdById)!.has(id))) continue;
+        }
         if (!eventMatches(workflow.trigger as unknown as Trigger, event.type, event.data ?? {})) continue;
         if (await this.prisma.workflowRun.count({ where: { workflowId: workflow.id, createdAt: { gte: hourAgo } } }) >= MAX_RUNS_PER_HOUR) continue;
         await this.prisma.workflowRun.create({ data: { workflowId: workflow.id, workspaceId: event.workspaceId, trigger: { type: eventTriggers[event.type], entityType: event.entityType, entityId: event.entityId, ...(event.data ?? {}) } as Prisma.InputJsonValue } });

@@ -208,7 +208,7 @@ export class ProductivityService {
     const ownerId = body.ownerId ? await this.ownerField(body.ownerId, workspaceId) : actorId;
     const tasks = parseTemplateTasks(template.taskTemplates);
     const milestones = parseTemplateMilestones(template.milestoneTemplates);
-    return this.entitlements.addWithinLimit(workspaceId, 'projects', async (transaction) => {
+    const made = await this.entitlements.addWithinLimit(workspaceId, 'projects', async (transaction) => {
       const project = await transaction.project.create({ data: { workspaceId, createdById: actorId, ownerId, name, description, startAt, dueAt, status: 'PLANNING' } });
       const createdTasks: { id: string }[] = [];
       const today = new Date();
@@ -221,6 +221,8 @@ export class ProductivityService {
       await transaction.workspaceActivity.create({ data: { workspaceId, actorId, entityType: 'PROJECT', entityId: project.id, message: `created project “${name}” from the “${template.name}” template` } });
       return { ...project, taskCount: tasks.length, milestoneCount: milestones.length };
     });
+    await this.systemEvents?.emit({ workspaceId, type: 'project.created', entityType: 'PROJECT', entityId: made.id, actorId, data: { name: made.name.slice(0, 160), status: made.status } });
+    return made;
   }
 
   async deleteProjectTemplate(identity: AuthenticatedIdentity, workspaceId: string, templateId: string) {
@@ -360,6 +362,7 @@ export class ProductivityService {
       data: { workspaceId, createdById: userId, ownerId, name, description, status, dueAt, startAt, visibility, budgetTotalCents },
     }));
     await this.recordActivity(workspaceId, userId, 'PROJECT', project.id, `created project “${project.name}”`);
+    await this.systemEvents?.emit({ workspaceId, type: 'project.created', entityType: 'PROJECT', entityId: project.id, actorId: userId, data: { name: project.name.slice(0, 160), status: project.status } });
     return project;
   }
 

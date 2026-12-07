@@ -86,7 +86,7 @@ export class MissionService {
       this.runner.kick();
     } else {
       if (!canCancel(run.status)) throw new ConflictException('This run has already finished.');
-      await this.prisma.agentRun.update({ where: { id: run.id }, data: { cancelRequested: true, ...(['QUEUED', 'PAUSED'].includes(run.status) || run.kind !== 'TEAM' ? { status: 'CANCELLED', finishedAt: new Date() } : {}) } });
+      await this.prisma.agentRun.update({ where: { id: run.id }, data: { cancelRequested: true, ...(['QUEUED', 'PAUSED', 'WAITING_APPROVAL', 'WAITING_INPUT'].includes(run.status) || run.kind !== 'TEAM' ? { status: 'CANCELLED', finishedAt: new Date() } : {}) } });
       if (run.kind === 'CHAT') AiService.abort(run.id);
     }
     await this.prisma.workspaceActivity.create({ data: { workspaceId, actorId: ctx.userId, entityType: 'AI_RUN', entityId: run.id, message: `${action === 'cancel' ? 'cancelled' : action === 'pause' ? 'paused' : 'resumed'} the AI run “${run.title.slice(0, 120)}”` } });

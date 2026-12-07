@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { AiModule } from '../ai/ai.module.js';
 import { ApprovalsModule } from '../approvals/approvals.module.js';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { CurrentIdentity } from '../auth/current-identity.decorator.js';
@@ -21,9 +22,10 @@ export class CommandController {
   constructor(private readonly command: CommandService) {}
   @Post('preview') preview(@CurrentIdentity() who: Who, @ws() id: string, @Body() body: unknown) { return this.command.preview(who, id, body); }
   @Get('history') history(@CurrentIdentity() who: Who, @ws() id: string) { return this.command.history(who, id); }
+  @Post('plan') plan(@CurrentIdentity() who: Who, @ws() id: string, @Body() body: unknown) { return this.command.proposePlan(who, id, body); }
   @Post(':runId/execute') execute(@CurrentIdentity() who: Who, @ws() id: string, @Param('runId', new ParseUUIDPipe()) runId: string, @Body() body: unknown) { return this.command.execute(who, id, runId, body); }
   @Post(':runId/cancel') cancel(@CurrentIdentity() who: Who, @ws() id: string, @Param('runId', new ParseUUIDPipe()) runId: string) { return this.command.cancel(who, id, runId); }
 }
 
-@Module({ imports: [ProductivityModule, GraphModule, MemoryModule, PulseModule, RadarModule, SchedulingModule, FocusModule, ApprovalsModule], controllers: [CommandController], providers: [CommandService, ClerkAuthGuard], exports: [CommandService] })
+@Module({ imports: [AiModule, ProductivityModule, GraphModule, MemoryModule, PulseModule, RadarModule, SchedulingModule, FocusModule, ApprovalsModule], controllers: [CommandController], providers: [CommandService, ClerkAuthGuard], exports: [CommandService] })
 export class CommandModule {}
