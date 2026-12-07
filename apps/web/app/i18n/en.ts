@@ -2,11 +2,19 @@
 import { systemsEn } from './systems-en.ts';
 import { dashEn } from './dash-en.ts';
 import { expEn } from './exp-en.ts';
+import { a2En } from './a2-en.ts';
+import { a3En } from './a3-en.ts';
+import { a4En } from './a4-en.ts';
+import { a5En } from './a5-en.ts';
 
 export const en = {
   ...systemsEn,
   ...dashEn,
   ...expEn,
+  ...a2En,
+  ...a3En,
+  ...a4En,
+  ...a5En,
   'nav.home': 'Home', 'nav.inbox': 'Inbox', 'nav.calendar': 'Calendar', 'nav.tasks': 'My Tasks', 'nav.labels': 'Task Labels', 'nav.projects': 'Projects', 'nav.documents': 'Documents',
   'nav.messages': 'Messages', 'nav.whiteboards': 'Whiteboards', 'nav.files': 'Files', 'nav.knowledge': 'Knowledge', 'nav.databases': 'Databases', 'nav.intelligence': 'Intelligence',
   'nav.automations': 'Automations', 'nav.analytics': 'Analytics', 'nav.activity': 'Activity', 'nav.people': 'People',

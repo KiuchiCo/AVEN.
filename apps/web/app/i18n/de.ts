@@ -2,11 +2,19 @@ import type { Dictionary } from './en';
 import { systemsDe } from './systems-de.ts';
 import { dashDe } from './dash-de.ts';
 import { expDe } from './exp-de.ts';
+import { a2De } from './a2-de.ts';
+import { a3De } from './a3-de.ts';
+import { a4De } from './a4-de.ts';
+import { a5De } from './a5-de.ts';
 
 export const de: Dictionary = {
   ...systemsDe,
   ...dashDe,
   ...expDe,
+  ...a2De,
+  ...a3De,
+  ...a4De,
+  ...a5De,
   'nav.home': 'Start', 'nav.inbox': 'Posteingang', 'nav.calendar': 'Kalender', 'nav.tasks': 'Meine Aufgaben', 'nav.labels': 'Aufgaben-Labels', 'nav.projects': 'Projekte', 'nav.documents': 'Dokumente',
   'nav.messages': 'Nachrichten', 'nav.whiteboards': 'Whiteboards', 'nav.files': 'Dateien', 'nav.knowledge': 'Wissen', 'nav.databases': 'Datenbanken', 'nav.intelligence': 'Intelligenz',
   'nav.automations': 'Automatisierungen', 'nav.analytics': 'Analysen', 'nav.activity': 'Aktivität', 'nav.people': 'Personen',
