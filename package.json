@@ -24,7 +24,8 @@
     "db:validate": "npm run db:validate --workspace @aven/api",
     "db:migrate:dev": "npm run db:migrate:dev --workspace @aven/api",
     "db:migrate:deploy": "npm run db:migrate:deploy --workspace @aven/api",
-    "test:integration": "npm run test:integration --workspace @aven/api"
+    "test:integration": "npm run test:integration --workspace @aven/api",
+    "check:env": "node scripts/check-env.mjs"
   },
   "overrides": {
     "effect": "3.22.5"

@@ -1,3 +1,4 @@
+import { registerJob, markJobRun } from '../observability/job-health.js';
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { LLM_PROVIDER, type OptionalProvider } from '../ai/tokens.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -38,7 +39,7 @@ export class TeamRunner implements OnModuleInit, OnModuleDestroy {
   onModuleInit() {
     if (process.env.NODE_ENV === 'test' || process.env.WORKFLOWS_DISABLED === 'true') return;
     this.timer = setInterval(() => { void this.tick().catch((error) => reportJobFailure('agent-teams', error)); }, 5000);
-    this.timer.unref();
+    this.timer.unref(); registerJob('agent-teams', 5000);
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
   kick() { if (process.env.NODE_ENV !== 'test') void this.tick().catch(() => undefined); }
@@ -54,7 +55,7 @@ export class TeamRunner implements OnModuleInit, OnModuleDestroy {
         if (!claimed.length) break;
         await this.execute(claimed[0].id);
       }
-    } finally { this.ticking = false; }
+    } finally { this.ticking = false; markJobRun('agent-teams'); }
   }
 
   /** Runs one claimed run to its end, a pause, or a stop. Exposed so tests can drive it without the timer. */

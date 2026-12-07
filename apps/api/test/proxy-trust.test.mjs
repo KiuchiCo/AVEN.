@@ -49,7 +49,7 @@ test('TRUST_PROXY accepts a count or a list of proxy addresses, and production r
 });
 
 test('production refuses the development database passwords', () => {
-  const prod = { NODE_ENV: 'production', CLERK_ISSUER: 'https://x.clerk.accounts.dev', CLERK_SECRET_KEY: 'k' };
+  const prod = { NODE_ENV: 'production', CLERK_ISSUER: 'https://x.clerk.accounts.dev', CLERK_SECRET_KEY: 'k', WEB_ORIGIN: 'https://app.example.com', API_PUBLIC_URL: 'https://api.example.com' };
   for (const password of ['aven-local-only', 'aven_ci', 'postgres', 'password']) assert.throws(() => readApiEnvironment({ ...prod, DATABASE_URL: `postgresql://aven:${password}@db:5432/aven` }), /development password/, password);
   assert.doesNotThrow(() => readApiEnvironment({ ...prod, DATABASE_URL: 'postgresql://aven:v3ry-l0ng-and-random@db:5432/aven' }));
   assert.doesNotThrow(() => readApiEnvironment({ DATABASE_URL: 'postgresql://aven:aven-local-only@localhost:5432/aven' }), 'fine for local development');

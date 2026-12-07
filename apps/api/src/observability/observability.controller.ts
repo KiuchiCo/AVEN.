@@ -1,3 +1,4 @@
+import { refreshJobMetrics } from './job-health.js';
 import { BadRequestException, Body, Controller, Get, Header, Headers, HttpCode, Post, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { timingSafeEqual } from 'node:crypto';
 import { RateLimitGuard } from '../common/rate-limit.guard.js';
@@ -19,6 +20,7 @@ export class ObservabilityController {
   read(@Headers('authorization') authorization?: string) {
     const given = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
     if (!this.token || !given || !same(given, this.token)) throw new UnauthorizedException('A valid metrics token is required.');
+    refreshJobMetrics();
     return metrics.render();
   }
 

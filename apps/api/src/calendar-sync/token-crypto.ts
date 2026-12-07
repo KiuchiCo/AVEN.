@@ -16,6 +16,17 @@ export function decryptToken(key: Buffer, stored: string): string {
   return Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]).toString('utf8');
 }
 
+/**
+ * Reads a stored token with the current key, or with an older one during a key rotation. Returns the text and whether an older key was needed (so it can be rewritten
+ * with the current one). Throws one generic error when no key fits, never anything about the token.
+ */
+export function decryptWithAnyKey(keys: Buffer[], stored: string): { plain: string; legacy: boolean } {
+  for (let index = 0; index < keys.length; index += 1) {
+    try { return { plain: decryptToken(keys[index], stored), legacy: index > 0 }; } catch { /* try the next key */ }
+  }
+  throw new Error('The stored token cannot be read with the configured key(s).');
+}
+
 /** The state is signed with a key derived from the token key, so one secret is never used for two different jobs (encrypting tokens and signing links). */
 const stateKey = (key: Buffer) => createHmac('sha256', key).update('aven-oauth-state-v1').digest();
 

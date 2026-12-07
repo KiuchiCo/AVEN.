@@ -26,7 +26,7 @@ export type ApiEnvironment = {
   /** How live events reach other API instances: `memory` (this instance only) or `postgres` (LISTEN/NOTIFY). */
   realtimeBus: 'memory' | 'postgres';
   /** Error tracking (a Sentry-compatible DSN) and the token that opens GET /api/v1/metrics. Both optional: absent means off. */
-  monitoring: { errorTrackingDsn?: string; errorTrackingEnvironment: string; release?: string; metricsToken?: string };
+  monitoring: { errorReportUrl?: string; errorReportToken?: string; errorTrackingDsn?: string; errorTrackingEnvironment: string; release?: string; metricsToken?: string };
   storageDriver: 'local' | 's3';
   /** Present when STORAGE_DRIVER=s3. */
   s3?: { bucket: string; region: string; accessKeyId: string; secretAccessKey: string; endpoint?: string };
@@ -65,7 +65,7 @@ export type ApiEnvironment = {
   stripePrices: Partial<Record<'PLUS' | 'PRO' | 'BUSINESS', string>>;
   /** The yearly prices (STRIPE_PRICE_<PLAN>_YEARLY). A plan without one can only be bought monthly. */
   stripeYearlyPrices: Partial<Record<'PLUS' | 'PRO' | 'BUSINESS', string>>;
-  calendar: { tokenKey?: Buffer; apiPublicUrl: string; google?: CalendarOAuth; microsoft?: CalendarOAuth; syncDisabled: boolean };
+  calendar: { tokenKey?: Buffer; previousTokenKey?: Buffer; apiPublicUrl: string; google?: CalendarOAuth; microsoft?: CalendarOAuth; syncDisabled: boolean };
 };
 
 type EnvironmentSource = Record<string, string | undefined>;
@@ -136,6 +136,11 @@ export function readApiEnvironment(source: EnvironmentSource = process.env): Api
   if (realtimeRaw !== 'memory' && realtimeRaw !== 'postgres') errors.push('REALTIME_BUS must be memory or postgres');
   const errorTrackingDsn = source.ERROR_TRACKING_DSN?.trim() || undefined;
   if (errorTrackingDsn) { try { const dsn = new URL(errorTrackingDsn); if (!/^https?:$/.test(dsn.protocol) || !dsn.username || dsn.pathname.length < 2) throw new Error(); } catch { errors.push('ERROR_TRACKING_DSN must look like https://<key>@<host>/<project>'); } }
+  // Vendor-neutral alternative to the DSN: AVEN POSTs one small JSON document per error to this https address (http only for this computer), optionally with a bearer token.
+  const errorReportUrl = source.ERROR_REPORT_URL?.trim() || undefined;
+  const errorReportToken = source.ERROR_REPORT_TOKEN?.trim() || undefined;
+  if (errorReportUrl) { try { const url = new URL(errorReportUrl); if (url.username || url.password || (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)))) throw new Error(); } catch { errors.push('ERROR_REPORT_URL must be an https address without a username or password (http only for localhost)'); } }
+  if (errorReportToken && !errorReportUrl) errors.push('ERROR_REPORT_TOKEN needs ERROR_REPORT_URL');
   const metricsToken = source.METRICS_TOKEN?.trim() || undefined;
   if (metricsToken && metricsToken.length < 24) errors.push('METRICS_TOKEN must be at least 24 characters');
   const clerkIssuer = source.CLERK_ISSUER?.trim() || undefined;
@@ -302,13 +307,29 @@ export function readApiEnvironment(source: EnvironmentSource = process.env): Api
   const rawKey = source.TOKEN_ENCRYPTION_KEY?.trim();
   if (rawKey) { tokenKey = Buffer.from(rawKey, 'base64'); if (tokenKey.length !== 32) { errors.push('TOKEN_ENCRYPTION_KEY must be 32 random bytes, base64 encoded (for example: openssl rand -base64 32)'); tokenKey = undefined; } }
   if ((google || microsoft) && !rawKey) errors.push('TOKEN_ENCRYPTION_KEY is required when a calendar provider is configured');
-  const calendar = { tokenKey, apiPublicUrl: secureUrl(source.API_PUBLIC_URL?.trim() || `http://localhost:${apiPort}`, 'API_PUBLIC_URL'), google, microsoft, syncDisabled: source.CALENDAR_SYNC_DISABLED === 'true' || source.NODE_ENV === 'test' };
+  // During a key rotation: the key the stored tokens were encrypted with before. Tokens are always written with TOKEN_ENCRYPTION_KEY; this one is only used to read older ones.
+  let previousTokenKey: Buffer | undefined;
+  const rawPrevious = source.TOKEN_ENCRYPTION_KEY_PREVIOUS?.trim();
+  if (rawPrevious) {
+    previousTokenKey = Buffer.from(rawPrevious, 'base64');
+    if (previousTokenKey.length !== 32) { errors.push('TOKEN_ENCRYPTION_KEY_PREVIOUS must be 32 random bytes, base64 encoded'); previousTokenKey = undefined; }
+    else if (!rawKey) errors.push('TOKEN_ENCRYPTION_KEY_PREVIOUS needs TOKEN_ENCRYPTION_KEY (the new key) as well');
+    else if (previousTokenKey.equals(tokenKey ?? Buffer.alloc(0))) errors.push('TOKEN_ENCRYPTION_KEY_PREVIOUS must differ from TOKEN_ENCRYPTION_KEY');
+  }
+  const calendar = { tokenKey, previousTokenKey, apiPublicUrl: secureUrl(source.API_PUBLIC_URL?.trim() || `http://localhost:${apiPort}`, 'API_PUBLIC_URL'), google, microsoft, syncDisabled: source.CALENDAR_SYNC_DISABLED === 'true' || source.NODE_ENV === 'test' };
 
   const isProduction = source.NODE_ENV === 'production';
   if (isProduction && (!clerkIssuer || (!clerkSecretKey && !clerkJwtKey))) errors.push('production requires CLERK_ISSUER and a Clerk verification key');
+  if (isProduction) {
+    // A production server must never fall back to a development address: links in emails, calendar callbacks and CORS would all point at localhost.
+    const isLocal = (value: string) => { try { const host = new URL(value).hostname; return ['localhost', '127.0.0.1', '[::1]', '::1'].includes(host) || host.endsWith('.localhost'); } catch { return false; } };
+    if (!source.API_PUBLIC_URL?.trim()) errors.push('production requires API_PUBLIC_URL (the public https address of this API)');
+    else if (isLocal(calendar.apiPublicUrl) || !calendar.apiPublicUrl.startsWith('https:')) errors.push('API_PUBLIC_URL must be a public https address in production');
+    if (webOrigins.some((origin) => isLocal(origin) || !origin.startsWith('https:'))) errors.push('WEB_ORIGIN must be public https origins in production');
+  }
   if (errors.length) throw new Error(`Invalid API environment: ${errors.join('; ')}.`);
 
-  return { stripeManagedPayments, aiProvider: aiProvider === 'anthropic' ? 'anthropic' : 'gemini', apiPort, webOrigins, databaseUrl, clerkSecretKey, clerkJwtKey, clerkIssuer, isProduction, trustProxy, apns, rateLimitStore: rateLimitRaw === 'postgres' ? 'postgres' : 'memory', realtimeBus: realtimeRaw === 'postgres' ? 'postgres' : 'memory', monitoring: { errorTrackingDsn, errorTrackingEnvironment: source.ERROR_TRACKING_ENVIRONMENT?.trim() || source.NODE_ENV || 'production', release: source.APP_RELEASE?.trim() || undefined, metricsToken }, storageDriver: storageDriver === 's3' ? 's3' : 'local', s3, storageDir, maxUploadBytes, storageQuotaBytes, aiApiKey, push, webSearch, embeddings, aiModel, aiBaseUrl, aiMonthlyCredits, aiMaxOutputTokens, aiRouting, workflowAllowPrivateWebhooks, emailApiKey, emailFrom, contactInbox, emailBaseUrl, webBaseUrl: webOrigins[0] ?? 'http://localhost:3000', billingPlanOverrides: parsedOverrides.overrides, calendar, stripeSecretKey, stripeWebhookSecret, stripeBaseUrl, stripePrices, stripeYearlyPrices };
+  return { stripeManagedPayments, aiProvider: aiProvider === 'anthropic' ? 'anthropic' : 'gemini', apiPort, webOrigins, databaseUrl, clerkSecretKey, clerkJwtKey, clerkIssuer, isProduction, trustProxy, apns, rateLimitStore: rateLimitRaw === 'postgres' ? 'postgres' : 'memory', realtimeBus: realtimeRaw === 'postgres' ? 'postgres' : 'memory', monitoring: { errorReportUrl, errorReportToken, errorTrackingDsn, errorTrackingEnvironment: source.ERROR_TRACKING_ENVIRONMENT?.trim() || source.NODE_ENV || 'production', release: source.APP_RELEASE?.trim() || undefined, metricsToken }, storageDriver: storageDriver === 's3' ? 's3' : 'local', s3, storageDir, maxUploadBytes, storageQuotaBytes, aiApiKey, push, webSearch, embeddings, aiModel, aiBaseUrl, aiMonthlyCredits, aiMaxOutputTokens, aiRouting, workflowAllowPrivateWebhooks, emailApiKey, emailFrom, contactInbox, emailBaseUrl, webBaseUrl: webOrigins[0] ?? 'http://localhost:3000', billingPlanOverrides: parsedOverrides.overrides, calendar, stripeSecretKey, stripeWebhookSecret, stripeBaseUrl, stripePrices, stripeYearlyPrices };
 }
 
 

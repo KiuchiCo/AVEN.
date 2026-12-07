@@ -1,3 +1,4 @@
+import { registerJob, markJobRun } from '../observability/job-health.js';
 import { reportJobFailure } from '../observability/error-reporter.js';
 import { HttpException, Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { EntitlementsService } from '../billing/entitlements.service.js';
@@ -51,7 +52,7 @@ export class WorkflowRunner implements OnModuleInit, OnModuleDestroy {
   onModuleInit() {
     if (process.env.WORKFLOWS_DISABLED === 'true' || process.env.NODE_ENV === 'test') return;
     this.timer = setInterval(() => { void this.tick().catch((error) => { reportJobFailure('workflow-runner', error); this.logger.error(`Workflow tick failed: ${error instanceof Error ? error.message : error}`); }); }, TICK_MS);
-    this.timer.unref();
+    this.timer.unref(); registerJob('workflow-runner', TICK_MS);
   }
 
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
@@ -76,7 +77,7 @@ export class WorkflowRunner implements OnModuleInit, OnModuleDestroy {
         for (const { id } of claimed) await this.processRun(id, now);
         processed += claimed.length;
       }
-    } finally { this.ticking = false; }
+    } finally { this.ticking = false; markJobRun('workflow-runner'); }
   }
 
   private async enqueueDueSchedules(now: Date) {

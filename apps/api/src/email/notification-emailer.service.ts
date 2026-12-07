@@ -1,3 +1,5 @@
+import { jobLeases } from '../common/job-lease.js';
+import { registerJob, markJobRun } from '../observability/job-health.js';
 import { reportIntegrationFailure, reportJobFailure } from '../observability/error-reporter.js';
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { readApiEnvironment } from '../config/api-environment.js';
@@ -26,8 +28,8 @@ export class NotificationEmailer implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (!this.mailer || process.env.EMAIL_DISABLED === 'true' || process.env.NODE_ENV === 'test') return;
-    this.timer = setInterval(() => { void this.tick().catch((error) => { reportJobFailure('email-summary', error); this.logger.error(`Email pass failed: ${error instanceof Error ? error.message : error}`); }); }, TICK_MS);
-    this.timer.unref();
+    this.timer = setInterval(() => { void jobLeases.run('email-summary', TICK_MS, () => this.tick()).catch((error) => { reportJobFailure('email-summary', error); this.logger.error(`Email pass failed: ${error instanceof Error ? error.message : error}`); }); }, TICK_MS);
+    this.timer.unref(); registerJob('email-summary', TICK_MS);
   }
 
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
@@ -80,6 +82,6 @@ export class NotificationEmailer implements OnModuleInit, OnModuleDestroy {
         }
       }
       return result;
-    } finally { this.ticking = false; }
+    } finally { this.ticking = false; markJobRun('email-summary'); }
   }
 }

@@ -1,0 +1,76 @@
+# EXAMPLE production layout for one host. Provider-neutral and not deployed anywhere by this repository.
+# Copy to docker-compose.production.yml, review every line, and supply real values through .env.production (see .env.production.example). Never commit that file.
+#
+#   docker compose -f docker-compose.production.yml --env-file .env.production build
+#   docker compose -f docker-compose.production.yml --env-file .env.production run --rm migrate     # apply migrations first
+#   docker compose -f docker-compose.production.yml --env-file .env.production up -d api web
+#
+# TLS and the public hostnames are handled by the reverse proxy in deploy/nginx.example.conf (run it on the host or add it as a service).
+# The database is a service here only so the example is complete. A managed PostgreSQL service is the safer production choice: point DATABASE_URL at it and delete `postgres`.
+services:
+  postgres:
+    image: postgres:17-alpine # pin by digest in real use
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a strong POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+    volumes:
+      - aven-postgres-data:/var/lib/postgresql/data
+    # No published ports: only the other services on this compose network can reach the database.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build: { context: ., dockerfile: deploy/Dockerfile.api, target: migrate }
+    profiles: ["tools"] # only runs when asked: `run --rm migrate`
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: { context: ., dockerfile: deploy/Dockerfile.api, target: runtime }
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      NODE_ENV: production
+      STORAGE_DIR: /data/files
+    depends_on:
+      postgres: { condition: service_healthy }
+    volumes:
+      - aven-files:/data/files # uploaded files (STORAGE_DRIVER=local); back this up with the database
+    expose: ["4000"] # reachable by the reverse proxy only, never published to the internet directly
+    stop_grace_period: 30s # time for in-flight requests to finish after SIGTERM
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web
+      target: runtime
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:?set NEXT_PUBLIC_API_BASE_URL}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?set NEXT_PUBLIC_SITE_URL}
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:?set NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+        NEXT_PUBLIC_APP_RELEASE: ${APP_RELEASE:-}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      # The content-security policy is built at request time from these as well as at build time, so pass them at runtime too.
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?set CLERK_SECRET_KEY}
+    expose: ["3000"]
+    stop_grace_period: 20s
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  aven-postgres-data:
+  aven-files:

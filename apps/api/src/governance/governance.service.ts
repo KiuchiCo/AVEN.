@@ -1,3 +1,5 @@
+import { jobLeases } from '../common/job-lease.js';
+import { registerJob, markJobRun } from '../observability/job-health.js';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { memberContext, requireAdmin, type MemberContext } from '../auth/member-context.js';
@@ -27,8 +29,8 @@ export class GovernanceService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test') return;
-    this.timer = setInterval(() => { void this.sweep().catch((error) => reportJobFailure('retention', error)); }, 6 * 3600_000);
-    this.timer.unref();
+    this.timer = setInterval(() => { void jobLeases.run('retention', 6 * 3600_000, () => this.sweep()).catch((error) => reportJobFailure('retention', error)).finally(() => markJobRun('retention')); }, 6 * 3600_000);
+    this.timer.unref(); registerJob('retention', 6 * 3600_000);
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
 

@@ -10,7 +10,7 @@ import type { CalendarProviderKey } from '../generated/prisma/client.js';
 import { ProviderError, type CalendarProvider } from './providers.js';
 import { sameContent, toContent, type EventContent } from './remote-events.js';
 import { planSync, type Action } from './sync-plan.js';
-import { decryptToken, encryptToken, signState, verifyState } from './token-crypto.js';
+import { decryptWithAnyKey, encryptToken, signState, verifyState } from './token-crypto.js';
 
 export const CALENDAR_PROVIDERS = Symbol('CALENDAR_PROVIDERS');
 export type SyncSummary = { imported: number; updated: number; removed: number; sent: number; conflicts: number; skippedRecurring: number; problems: string[] };
@@ -41,6 +41,11 @@ export class CalendarSyncService {
     const { calendar } = readApiEnvironment();
     if (!calendar.tokenKey) throw new ServiceUnavailableException('Calendar connections need TOKEN_ENCRYPTION_KEY to be set.');
     return calendar.tokenKey;
+  }
+  /** The current key first, then the previous one while a rotation is under way. */
+  private readKeys(): Buffer[] {
+    const { calendar } = readApiEnvironment();
+    return [this.key(), ...(calendar.previousTokenKey ? [calendar.previousTokenKey] : [])];
   }
   private redirectUri() { return `${readApiEnvironment().calendar.apiPublicUrl}/api/v1/integrations/calendar/callback`; }
   private webUrl(path: string) { return `${readApiEnvironment().webBaseUrl.replace(/\/$/, '')}${path}`; }
@@ -157,7 +162,7 @@ export class CalendarSyncService {
     ]);
     // Ask the provider to drop the grant too (Google supports it). Done after the delete so a slow provider can't keep a connection alive.
     const provider = connection && this.byKey.get(connection.provider);
-    if (provider?.revoke && connection) { try { await provider.revoke(decryptToken(this.key(), connection.refreshTokenEnc)); } catch { /* best effort */ } }
+    if (provider?.revoke && connection) { try { await provider.revoke(decryptWithAnyKey(this.readKeys(), connection.refreshTokenEnc).plain); } catch { /* best effort */ } }
     return { disconnected: true };
   }
 
@@ -232,9 +237,14 @@ export class CalendarSyncService {
   }
 
   private async accessToken(connection: { id: string; accessTokenEnc: string; refreshTokenEnc: string; expiresAt: Date }, provider: CalendarProvider): Promise<string> {
-    const key = this.key();
-    if (connection.expiresAt.getTime() - Date.now() > 60_000) return decryptToken(key, connection.accessTokenEnc);
-    const fresh = await provider.refresh(decryptToken(key, connection.refreshTokenEnc));
+    const key = this.key(); const keys = this.readKeys();
+    if (connection.expiresAt.getTime() - Date.now() > 60_000) {
+      const access = decryptWithAnyKey(keys, connection.accessTokenEnc);
+      // Rewrite with the current key as soon as an old-key token is used, so a rotation finishes by itself as connections are used.
+      if (access.legacy) await this.prisma.calendarConnection.update({ where: { id: connection.id }, data: { accessTokenEnc: encryptToken(key, access.plain), refreshTokenEnc: encryptToken(key, decryptWithAnyKey(keys, connection.refreshTokenEnc).plain) } }).catch(() => undefined);
+      return access.plain;
+    }
+    const fresh = await provider.refresh(decryptWithAnyKey(keys, connection.refreshTokenEnc).plain);
     await this.prisma.calendarConnection.update({ where: { id: connection.id }, data: { accessTokenEnc: encryptToken(key, fresh.accessToken), refreshTokenEnc: encryptToken(key, fresh.refreshToken), expiresAt: fresh.expiresAt } });
     return fresh.accessToken;
   }

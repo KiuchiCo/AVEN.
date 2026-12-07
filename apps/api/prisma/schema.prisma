@@ -134,29 +134,29 @@ model User {
   completedTaskChecklistItems TaskChecklistItem[] @relation("TaskChecklistCompleter")
   taskFollows                 TaskFollower[]
 
-  fileFolders           FileFolder[]         @relation("FileFolderCreator")
-  storedFiles           StoredFile[]         @relation("FileCreator")
-  fileVersions          FileVersion[]        @relation("FileVersionCreator")
-  fileAttachments       FileAttachment[]     @relation("FileAttachmentCreator")
+  fileFolders           FileFolder[]             @relation("FileFolderCreator")
+  storedFiles           StoredFile[]             @relation("FileCreator")
+  fileVersions          FileVersion[]            @relation("FileVersionCreator")
+  fileAttachments       FileAttachment[]         @relation("FileAttachmentCreator")
   aiConversations       AiConversation[]
   aiUsage               AiUsage[]
   aiAgents              AiAgent[]
   workflows             Workflow[]
   whiteboards           Whiteboard[]
-  channelsCreated       Channel[]            @relation("ChannelCreator")
-  channelMessages       ChannelMessage[]     @relation("ChannelMessageAuthor")
+  channelsCreated       Channel[]                @relation("ChannelCreator")
+  channelMessages       ChannelMessage[]         @relation("ChannelMessageAuthor")
   messageReactions      ChannelMessageReaction[]
-  channelReads          ChannelRead[]        @relation("ChannelReader")
-  calendarConnections   CalendarConnection[] @relation("CalendarConnector")
-  apiKeysCreated        ApiKey[]             @relation("ApiKeyCreator")
-  privateEvents         CalendarEvent[]      @relation("PrivateEventOwner")
-  favourites            Favourite[]          @relation("FavouriteOwner")
-  documentSharesCreated DocumentShare[]      @relation("DocumentShareCreator")
-  channelMemberships    ChannelMember[]      @relation("ChannelParticipant")
-  decisionsCreated      Decision[]           @relation("DecisionCreator")
-  decisionsOwned        Decision[]           @relation("DecisionOwner")
-  decisionRevisions     DecisionRevision[]   @relation("DecisionRevisionActor")
-  memories              MemoryItem[]         @relation("PersonalMemory")
+  channelReads          ChannelRead[]            @relation("ChannelReader")
+  calendarConnections   CalendarConnection[]     @relation("CalendarConnector")
+  apiKeysCreated        ApiKey[]                 @relation("ApiKeyCreator")
+  privateEvents         CalendarEvent[]          @relation("PrivateEventOwner")
+  favourites            Favourite[]              @relation("FavouriteOwner")
+  documentSharesCreated DocumentShare[]          @relation("DocumentShareCreator")
+  channelMemberships    ChannelMember[]          @relation("ChannelParticipant")
+  decisionsCreated      Decision[]               @relation("DecisionCreator")
+  decisionsOwned        Decision[]               @relation("DecisionOwner")
+  decisionRevisions     DecisionRevision[]       @relation("DecisionRevisionActor")
+  memories              MemoryItem[]             @relation("PersonalMemory")
   pulsePreferences      PulsePreference[]
   workPreferences       WorkPreference[]
   schedulePlans         SchedulePlan[]
@@ -164,7 +164,7 @@ model User {
   focusSessions         FocusSession[]
   commandRuns           CommandRun[]
   learningCards         LearningCardState[]
-  dashboards            Dashboard[]          @relation("PersonalDashboards")
+  dashboards            Dashboard[]              @relation("PersonalDashboards")
   dashboardHomes        DashboardHome[]
   pulseFeedback         PulseFeedback[]
   pulseDigests          PulseDigest[]
@@ -211,48 +211,48 @@ model Workspace {
   taskFollowers      TaskFollower[]
   taskViews          WorkspaceTaskView[]
 
-  fileFolders         FileFolder[]
-  storedFiles         StoredFile[]
-  fileVersions        FileVersion[]
-  fileAttachments     FileAttachment[]
-  aiConversations     AiConversation[]
-  aiUsage             AiUsage[]
-  aiAgents            AiAgent[]
-  workflows           Workflow[]
-  workflowRuns        WorkflowRun[]
-  subscription        Subscription?
-  whiteboards         Whiteboard[]
-  channels            Channel[]
-  favourites          Favourite[]
-  documentShares      DocumentShare[]
-  calendarConnections CalendarConnection[]
-  apiKeys             ApiKey[]
-  billingInvoices     BillingInvoice[]
-  syncedBlocks        SyncedBlock[]
-  decisions           Decision[]
-  meetings            MeetingRecord[]
-  riskFeedback        ProjectRiskFeedback[]
-  captures            CaptureItem[]
-  clientSpaces        ClientSpace[]
-  aiPolicy            WorkspaceAiPolicy?
-  actionRecords       ActionRecord[]
-  graphLinks          GraphLink[]
-  memories            MemoryItem[]
-  systemEvents        SystemEvent[]
-  pulseFeedback       PulseFeedback[]
-  pulseDigests        PulseDigest[]
-  riskSnapshots       ProjectRiskSnapshot[]
-  taskEstimates       TaskEstimate[]
-  agentTeams          AgentTeam[]
+  fileFolders           FileFolder[]
+  storedFiles           StoredFile[]
+  fileVersions          FileVersion[]
+  fileAttachments       FileAttachment[]
+  aiConversations       AiConversation[]
+  aiUsage               AiUsage[]
+  aiAgents              AiAgent[]
+  workflows             Workflow[]
+  workflowRuns          WorkflowRun[]
+  subscription          Subscription?
+  whiteboards           Whiteboard[]
+  channels              Channel[]
+  favourites            Favourite[]
+  documentShares        DocumentShare[]
+  calendarConnections   CalendarConnection[]
+  apiKeys               ApiKey[]
+  billingInvoices       BillingInvoice[]
+  syncedBlocks          SyncedBlock[]
+  decisions             Decision[]
+  meetings              MeetingRecord[]
+  riskFeedback          ProjectRiskFeedback[]
+  captures              CaptureItem[]
+  clientSpaces          ClientSpace[]
+  aiPolicy              WorkspaceAiPolicy?
+  actionRecords         ActionRecord[]
+  graphLinks            GraphLink[]
+  memories              MemoryItem[]
+  systemEvents          SystemEvent[]
+  pulseFeedback         PulseFeedback[]
+  pulseDigests          PulseDigest[]
+  riskSnapshots         ProjectRiskSnapshot[]
+  taskEstimates         TaskEstimate[]
+  agentTeams            AgentTeam[]
   automationSuggestions AutomationSuggestion[]
-  documentSuggestions DocumentSuggestion[]
-  scenarios           Scenario[]
-  learningPacks       LearningPack[]
-  dashboards          Dashboard[]
-  integrationLogs     IntegrationLog[]
-  retention           WorkspaceRetention?
-  marketplaceListings MarketplaceListing[]
-  marketplaceInstalls MarketplaceInstall[]
+  documentSuggestions   DocumentSuggestion[]
+  scenarios             Scenario[]
+  learningPacks         LearningPack[]
+  dashboards            Dashboard[]
+  integrationLogs       IntegrationLog[]
+  retention             WorkspaceRetention?
+  marketplaceListings   MarketplaceListing[]
+  marketplaceInstalls   MarketplaceInstall[]
 
   @@index([createdById])
   @@map("workspaces")
@@ -294,29 +294,29 @@ model WorkspaceMember {
 }
 
 model Project {
-  id                String             @id @default(uuid()) @db.Uuid
-  workspaceId       String             @db.Uuid
-  createdById       String             @db.Uuid
-  name              String             @db.VarChar(160)
-  description       String?            @db.Text
-  status            ProjectStatus      @default(PLANNING)
-  dueAt             DateTime?          @db.Timestamptz(3)
+  id                String                @id @default(uuid()) @db.Uuid
+  workspaceId       String                @db.Uuid
+  createdById       String                @db.Uuid
+  name              String                @db.VarChar(160)
+  description       String?               @db.Text
+  status            ProjectStatus         @default(PLANNING)
+  dueAt             DateTime?             @db.Timestamptz(3)
   budgetTotalCents  Int?
-  budgetSpentCents  Int                @default(0)
-  startAt           DateTime?          @db.Timestamptz(3)
-  visibility        ProjectVisibility  @default(WORKSPACE)
-  ownerId           String?            @db.Uuid
-  createdAt         DateTime           @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime           @updatedAt @db.Timestamptz(3)
-  workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdBy         User               @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  owner             User?              @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  budgetSpentCents  Int                   @default(0)
+  startAt           DateTime?             @db.Timestamptz(3)
+  visibility        ProjectVisibility     @default(WORKSPACE)
+  ownerId           String?               @db.Uuid
+  createdAt         DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime              @updatedAt @db.Timestamptz(3)
+  workspace         Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy         User                  @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  owner             User?                 @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   members           ProjectMember[]
   clientSpaces      ClientSpace[]
   tasks             Task[]
   documents         Document[]
-  knowledgeItems    KnowledgeItem[]    @relation("KnowledgeProject")
-  knowledgeVersions KnowledgeVersion[] @relation("KnowledgeVersionProject")
+  knowledgeItems    KnowledgeItem[]       @relation("KnowledgeProject")
+  knowledgeVersions KnowledgeVersion[]    @relation("KnowledgeVersionProject")
   calendarEvents    CalendarEvent[]
   milestones        ProjectMilestone[]
   memories          MemoryItem[]
@@ -380,6 +380,9 @@ model Task {
   @@index([projectId, status])
   @@index([milestoneId])
   @@index([assigneeId, status])
+  // Measured at 50,000 tasks: recently-updated lists and "my tasks by due date" stop after one page instead of sorting everything.
+  @@index([workspaceId, updatedAt])
+  @@index([assigneeId, dueAt])
   @@index([parentId])
   @@index([labels], type: Gin, map: "tasks_labels_gin_idx")
   // Workspace search matches title and description anywhere (ILIKE '%…%'); trigram indexes answer that without reading every task.
@@ -389,7 +392,7 @@ model Task {
 }
 
 model TaskComment {
-  id               String    @id @default(uuid()) @db.Uuid
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   workspaceId      String    @db.Uuid
   taskId           String    @db.Uuid
   authorId         String    @db.Uuid
@@ -397,9 +400,9 @@ model TaskComment {
   mentionedUserIds String[]  @default([])
   createdAt        DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
-  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  task             Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  author           User      @relation("TaskCommentAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  task             Task      @relation(fields: [taskId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  author           User      @relation("TaskCommentAuthor", fields: [authorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([workspaceId, taskId, createdAt])
   // Deleting a task cascades here by taskId alone; the workspace-first index above cannot serve that lookup.
@@ -408,7 +411,7 @@ model TaskComment {
 }
 
 model TaskChecklistItem {
-  id            String    @id @default(uuid()) @db.Uuid
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   workspaceId   String    @db.Uuid
   taskId        String    @db.Uuid
   createdById   String    @db.Uuid
@@ -418,10 +421,10 @@ model TaskChecklistItem {
   completedAt   DateTime? @db.Timestamptz(3)
   createdAt     DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
-  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  task          Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  createdBy     User      @relation("TaskChecklistCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  completedBy   User?     @relation("TaskChecklistCompleter", fields: [completedById], references: [id], onDelete: SetNull)
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  task          Task      @relation(fields: [taskId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdBy     User      @relation("TaskChecklistCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  completedBy   User?     @relation("TaskChecklistCompleter", fields: [completedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
   @@index([workspaceId, taskId, position])
   // Deleting a task cascades here by taskId alone; the workspace-first index above cannot serve that lookup.
@@ -430,14 +433,14 @@ model TaskChecklistItem {
 }
 
 model TaskFollower {
-  id          String    @id @default(uuid()) @db.Uuid
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   workspaceId String    @db.Uuid
   taskId      String    @db.Uuid
   userId      String    @db.Uuid
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
-  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  task        Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  task        Task      @relation(fields: [taskId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([taskId, userId])
   @@index([workspaceId, taskId])
@@ -579,10 +582,10 @@ model Document {
   shares          DocumentShare[]
   suggestions     DocumentSuggestion[]
 
+  @@unique([workspaceId, createdById, clientRef])
   @@index([workspaceId, updatedAt])
   @@index([projectId])
   @@index([workspaceId, folderId])
-  @@unique([workspaceId, createdById, clientRef])
   // Search reads document text only through these: without them a rare word meant reading every document in the workspace.
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "documents_title_trgm_idx")
   @@index([content(ops: raw("gin_trgm_ops"))], type: Gin, map: "documents_content_trgm_idx")
@@ -609,32 +612,32 @@ model DocumentFolder {
 }
 
 model KnowledgeItem {
-  id          String             @id @default(uuid()) @db.Uuid
-  workspaceId String             @db.Uuid
-  createdById String             @db.Uuid
-  projectId   String?            @db.Uuid
-  documentId  String?            @db.Uuid
-  taskId      String?            @db.Uuid
-  title       String             @db.VarChar(200)
-  content     String             @db.Text
-  sourceUrl   String?            @db.VarChar(2048)
-  tags        String[]           @default([])
-  isPinned    Boolean            @default(false)
-  archivedAt  DateTime?          @db.Timestamptz(3)
+  id              String             @id @default(uuid()) @db.Uuid
+  workspaceId     String             @db.Uuid
+  createdById     String             @db.Uuid
+  projectId       String?            @db.Uuid
+  documentId      String?            @db.Uuid
+  taskId          String?            @db.Uuid
+  title           String             @db.VarChar(200)
+  content         String             @db.Text
+  sourceUrl       String?            @db.VarChar(2048)
+  tags            String[]           @default([])
+  isPinned        Boolean            @default(false)
+  archivedAt      DateTime?          @db.Timestamptz(3)
   /// Freshness: who looks after it, how often it should be checked, when it last was, and what replaced it.
-  stewardId       String?        @db.Uuid
+  stewardId       String?            @db.Uuid
   reviewEveryDays Int?
-  reviewedAt      DateTime?      @db.Timestamptz(3)
-  reviewedById    String?        @db.Uuid
-  supersededById  String?        @db.Uuid
-  createdAt   DateTime           @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime           @updatedAt @db.Timestamptz(3)
-  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdBy   User               @relation("KnowledgeItemCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  project     Project?           @relation("KnowledgeProject", fields: [projectId], references: [id], onDelete: SetNull)
-  document    Document?          @relation("KnowledgeDocument", fields: [documentId], references: [id], onDelete: SetNull)
-  task        Task?              @relation("KnowledgeTask", fields: [taskId], references: [id], onDelete: SetNull)
-  versions    KnowledgeVersion[]
+  reviewedAt      DateTime?          @db.Timestamptz(3)
+  reviewedById    String?            @db.Uuid
+  supersededById  String?            @db.Uuid
+  createdAt       DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime           @updatedAt @db.Timestamptz(3)
+  workspace       Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy       User               @relation("KnowledgeItemCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  project         Project?           @relation("KnowledgeProject", fields: [projectId], references: [id], onDelete: SetNull)
+  document        Document?          @relation("KnowledgeDocument", fields: [documentId], references: [id], onDelete: SetNull)
+  task            Task?              @relation("KnowledgeTask", fields: [taskId], references: [id], onDelete: SetNull)
+  versions        KnowledgeVersion[]
 
   @@index([workspaceId, archivedAt, isPinned, updatedAt])
   @@index([createdById])
@@ -1093,28 +1096,28 @@ model AiAgent {
 /// A multi-step automation. `trigger` and `steps` are validated JSON (see workflow-rules.ts); steps form a tree
 /// where a branch step holds `then` and `else` lists. It runs as its creator, with the creator's permissions.
 model Workflow {
-  id          String        @id @default(uuid()) @db.Uuid
-  workspaceId String        @db.Uuid
-  createdById String        @db.Uuid
-  name        String        @db.VarChar(120)
-  description String        @default("") @db.VarChar(500)
-  enabled     Boolean       @default(false)
-  trigger     Json          @db.JsonB
-  steps       Json          @db.JsonB
+  id               String            @id @default(uuid()) @db.Uuid
+  workspaceId      String            @db.Uuid
+  createdById      String            @db.Uuid
+  name             String            @db.VarChar(120)
+  description      String            @default("") @db.VarChar(500)
+  enabled          Boolean           @default(false)
+  trigger          Json              @db.JsonB
+  steps            Json              @db.JsonB
   /// Next time a scheduled workflow is due; null for other triggers.
-  nextRunAt   DateTime?     @db.Timestamptz(3)
+  nextRunAt        DateTime?         @db.Timestamptz(3)
   /// Saved version number; every change keeps the previous one in WorkflowVersion.
-  version     Int           @default(1)
+  version          Int               @default(1)
   /// For the incoming-webhook trigger: a hash of the secret in its address (the secret itself is shown once and never stored).
-  webhookTokenHash String?  @unique @db.VarChar(64)
+  webhookTokenHash String?           @unique @db.VarChar(64)
   /// The template it was made from, if any.
-  templateKey String?       @db.VarChar(40)
-  versions    WorkflowVersion[]
-  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
-  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdBy   User          @relation(fields: [createdById], references: [id], onDelete: Cascade)
-  runs        WorkflowRun[]
+  templateKey      String?           @db.VarChar(40)
+  versions         WorkflowVersion[]
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  workspace        Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy        User              @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  runs             WorkflowRun[]
 
   @@unique([workspaceId, name])
   @@index([workspaceId, enabled])
@@ -1272,21 +1275,21 @@ model Channel {
 }
 
 model ChannelMessage {
-  id          String               @id @default(uuid()) @db.Uuid
-  channelId   String               @db.Uuid
-  workspaceId String               @db.Uuid
-  authorId    String               @db.Uuid
-  body        String               @db.VarChar(4000)
-  createdAt   DateTime             @default(now()) @db.Timestamptz(3)
-  editedAt    DateTime?            @db.Timestamptz(3)
+  id          String                   @id @default(uuid()) @db.Uuid
+  channelId   String                   @db.Uuid
+  workspaceId String                   @db.Uuid
+  authorId    String                   @db.Uuid
+  body        String                   @db.VarChar(4000)
+  createdAt   DateTime                 @default(now()) @db.Timestamptz(3)
+  editedAt    DateTime?                @db.Timestamptz(3)
   /// A deleted message keeps its row (so the thread order holds) but its text is cleared.
-  deletedAt   DateTime?            @db.Timestamptz(3)
+  deletedAt   DateTime?                @db.Timestamptz(3)
   /// A reply belongs to a root message. Replies to replies are not allowed.
-  parentId    String?              @db.Uuid
-  channel     Channel              @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  author      User                 @relation("ChannelMessageAuthor", fields: [authorId], references: [id], onDelete: Cascade)
-  parent      ChannelMessage?      @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies     ChannelMessage[]     @relation("MessageReplies")
+  parentId    String?                  @db.Uuid
+  channel     Channel                  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  author      User                     @relation("ChannelMessageAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  parent      ChannelMessage?          @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     ChannelMessage[]         @relation("MessageReplies")
   files       ChannelMessageFile[]
   reactions   ChannelMessageReaction[]
 
@@ -1646,14 +1649,14 @@ model DecisionLink {
 
 /// One saved change to a decision: which fields changed, from what, to what, by whom.
 model DecisionRevision {
-  id          String         @id @default(uuid()) @db.Uuid
-  workspaceId String         @db.Uuid
-  decisionId  String         @db.Uuid
-  actorId     String         @db.Uuid
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  decisionId  String   @db.Uuid
+  actorId     String   @db.Uuid
   changes     Json
-  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
-  decision    Decision       @relation(fields: [decisionId], references: [id], onDelete: Cascade)
-  actor       User           @relation("DecisionRevisionActor", fields: [actorId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  decision    Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  actor       User     @relation("DecisionRevisionActor", fields: [actorId], references: [id], onDelete: Cascade)
 
   @@index([decisionId, createdAt])
   @@map("decision_revisions")
@@ -1661,22 +1664,22 @@ model DecisionRevision {
 
 /// Work that may need a look because a decision changed. Never changes the work itself; a person accepts, dismisses or defers it.
 model DecisionImpact {
-  id          String           @id @default(uuid()) @db.Uuid
-  workspaceId String           @db.Uuid
-  decisionId  String           @db.Uuid
-  revisionId  String?          @db.Uuid
-  targetType  LinkedObjectType
-  targetId    String           @db.Uuid
+  id           String           @id @default(uuid()) @db.Uuid
+  workspaceId  String           @db.Uuid
+  decisionId   String           @db.Uuid
+  revisionId   String?          @db.Uuid
+  targetType   LinkedObjectType
+  targetId     String           @db.Uuid
   /// LINK: linked directly to this decision. INDIRECT: linked to a decision that depends on this one.
-  basis       String           @db.VarChar(16)
-  reason      String           @db.VarChar(400)
+  basis        String           @db.VarChar(16)
+  reason       String           @db.VarChar(400)
   /// The change that raised it; a dismissed impact is not raised again for the same change.
-  fingerprint String           @db.VarChar(64)
-  state       ImpactState      @default(OPEN)
-  resolvedById String?         @db.Uuid
-  resolvedAt  DateTime?        @db.Timestamptz(3)
-  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
-  decision    Decision         @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  fingerprint  String           @db.VarChar(64)
+  state        ImpactState      @default(OPEN)
+  resolvedById String?          @db.Uuid
+  resolvedAt   DateTime?        @db.Timestamptz(3)
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  decision     Decision         @relation(fields: [decisionId], references: [id], onDelete: Cascade)
 
   @@unique([decisionId, targetType, targetId, fingerprint])
   @@index([workspaceId, state])
@@ -1685,23 +1688,23 @@ model DecisionImpact {
 
 /// A meeting's preparation and outcome. Notes or a transcript are only ever what a person typed or pasted (notesKind says which); nothing is recorded.
 model MeetingRecord {
-  id          String         @id @default(uuid()) @db.Uuid
-  workspaceId String         @db.Uuid
-  eventId     String?        @db.Uuid
-  projectId   String?        @db.Uuid
-  title       String         @db.VarChar(200)
-  occurredOn  DateTime?      @db.Date
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  eventId     String?   @db.Uuid
+  projectId   String?   @db.Uuid
+  title       String    @db.VarChar(200)
+  occurredOn  DateTime? @db.Date
   /// The preparation items the person kept: [{ type, id, title, href, why }].
-  agenda      Json           @default("[]")
-  notes       String         @default("")
-  notesKind   String         @default("NOTES") @db.VarChar(16)
+  agenda      Json      @default("[]")
+  notes       String    @default("")
+  notesKind   String    @default("NOTES") @db.VarChar(16)
   summary     String?
   /// Proposed outcomes awaiting review (see meeting-rules.ts). Nothing becomes a task or decision until confirmed.
-  proposals   Json           @default("[]")
-  createdById String         @db.Uuid
-  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime       @updatedAt @db.Timestamptz(3)
-  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  proposals   Json      @default("[]")
+  createdById String    @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, updatedAt])
   @@index([workspaceId, eventId])
@@ -1757,24 +1760,24 @@ model CaptureItem {
 
 /// What AVEN Intelligence and automations may do in this workspace. Applying a change always needs a person's approval; these switches only narrow that further.
 model WorkspaceAiPolicy {
-  workspaceId       String    @id @db.Uuid
-  allowRead         Boolean   @default(true)
-  allowProposals    Boolean   @default(true)
-  allowWebhookSteps Boolean   @default(true)
-  allowAiSteps      Boolean   @default(true)
+  workspaceId          String    @id @db.Uuid
+  allowRead            Boolean   @default(true)
+  allowProposals       Boolean   @default(true)
+  allowWebhookSteps    Boolean   @default(true)
+  allowAiSteps         Boolean   @default(true)
   /// AVEN Intelligence may read and propose workspace memory (Memory). Personal memory a person adds by hand is never affected.
-  allowMemory       Boolean   @default(true)
+  allowMemory          Boolean   @default(true)
   /// The most credits one agent-team run, command or document analysis may spend. Each step is checked against it.
-  maxCreditsPerRun  Int       @default(40)
+  maxCreditsPerRun     Int       @default(40)
   /// Optional cap per person per month, inside the workspace allowance. Null means no personal cap.
   memberMonthlyCredits Int?
   /// How the router picks models: ECONOMY, BALANCED, HIGHEST or MANUAL.
-  quality           String    @default("BALANCED") @db.VarChar(10)
+  quality              String    @default("BALANCED") @db.VarChar(10)
   /// The tier every call uses under MANUAL: fast or standard.
-  manualTier        String?   @db.VarChar(10)
-  updatedById       String?   @db.Uuid
-  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
-  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  manualTier           String?   @db.VarChar(10)
+  updatedById          String?   @db.Uuid
+  updatedAt            DateTime  @updatedAt @db.Timestamptz(3)
+  workspace            Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@map("workspace_ai_policies")
 }
@@ -2261,19 +2264,19 @@ model AutomationSuggestion {
 
 /// A Universal Command: what was typed, how it was understood, the plan shown, and what ran after the person confirmed.
 model CommandRun {
-  id         String    @id @default(uuid()) @db.Uuid
-  workspaceId String   @db.Uuid
-  userId     String    @db.Uuid
-  text       String    @db.VarChar(500)
-  intent     String    @db.VarChar(32)
-  entities   Json      @default("[]") @db.JsonB
-  plan       Json      @default("[]") @db.JsonB
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  userId      String    @db.Uuid
+  text        String    @db.VarChar(500)
+  intent      String    @db.VarChar(32)
+  entities    Json      @default("[]") @db.JsonB
+  plan        Json      @default("[]") @db.JsonB
   /// PREVIEWED, EXECUTED, PARTIAL, CANCELLED or FAILED.
-  status     String    @default("PREVIEWED") @db.VarChar(12)
-  log        Json      @default("[]") @db.JsonB
-  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
-  executedAt DateTime? @db.Timestamptz(3)
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      String    @default("PREVIEWED") @db.VarChar(12)
+  log         Json      @default("[]") @db.JsonB
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  executedAt  DateTime? @db.Timestamptz(3)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, userId, createdAt])
   @@map("command_runs")
@@ -2605,4 +2608,20 @@ model ExperienceEvent {
 
   @@index([createdAt, name])
   @@map("experience_events")
+}
+
+/// Shared by every API instance: who holds a timer-driven background job, when it may run next, and its failure streak. See common/job-lease.ts.
+model JobLease {
+  name                String    @id @db.VarChar(64)
+  leaseOwner          String?   @db.VarChar(64)
+  leaseUntil          DateTime  @db.Timestamptz(3)
+  nextRunAt           DateTime  @db.Timestamptz(3)
+  lastStartedAt       DateTime? @db.Timestamptz(3)
+  lastFinishedAt      DateTime? @db.Timestamptz(3)
+  consecutiveFailures Int       @default(0)
+  lastError           String?   @db.VarChar(200)
+  failedAt            DateTime? @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@map("job_leases")
 }

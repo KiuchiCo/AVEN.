@@ -1,0 +1,37 @@
+# AVEN. web image (Next.js). Build from the repository root:
+#   docker build -f deploy/Dockerfile.web -t aven-web:<release> \
+#     --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.example.com \
+#     --build-arg NEXT_PUBLIC_SITE_URL=https://app.example.com \
+#     --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=<publishable key> .
+# NEXT_PUBLIC_* values are compiled into the browser code, so they are build arguments: one image per environment. The publishable key is public by design.
+# The Clerk SECRET key is a runtime variable only and is never a build argument.
+FROM node:24-bookworm-slim AS build
+WORKDIR /repo
+COPY package.json package-lock.json ./
+COPY packages/collab/package.json packages/collab/
+COPY apps/web/package.json apps/web/
+RUN npm ci --workspace @aven/web --workspace @aven/collab --include-workspace-root
+COPY packages/collab packages/collab
+COPY apps/web apps/web
+ARG NEXT_PUBLIC_API_BASE_URL
+ARG NEXT_PUBLIC_SITE_URL
+ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+ARG NEXT_PUBLIC_APP_RELEASE
+# Refuse to build with a missing, non-https or local API address.
+RUN test -n "$NEXT_PUBLIC_API_BASE_URL" -a -n "$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" \
+ && case "$NEXT_PUBLIC_API_BASE_URL" in https://*) ;; *) echo "NEXT_PUBLIC_API_BASE_URL must be an https address" >&2; exit 1;; esac \
+ && case "$NEXT_PUBLIC_API_BASE_URL" in *localhost*|*127.0.0.1*) echo "NEXT_PUBLIC_API_BASE_URL must not be local" >&2; exit 1;; esac
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+RUN npm run build --workspace @aven/web
+
+# The runtime keeps the full workspace install: next.config.ts is TypeScript and Next needs `typescript` to read it at start-up.
+# Trade-off: a larger image. Switching to `output: 'standalone'` would shrink it (a change to next.config.ts, left to the frontend owner).
+FROM build AS runtime
+ENV NODE_ENV=production
+RUN chown -R node:node /repo/apps/web/.next
+USER node
+WORKDIR /repo/apps/web
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"
+CMD ["npx", "next", "start", "-p", "3000"]

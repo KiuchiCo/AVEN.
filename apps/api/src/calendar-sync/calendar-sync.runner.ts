@@ -1,3 +1,5 @@
+import { jobLeases } from '../common/job-lease.js';
+import { registerJob, markJobRun } from '../observability/job-health.js';
 import { reportJobFailure } from '../observability/error-reporter.js';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { readApiEnvironment } from '../config/api-environment.js';
@@ -17,12 +19,13 @@ export class CalendarSyncRunner implements OnModuleInit, OnModuleDestroy {
   onModuleInit() {
     if (readApiEnvironment().calendar.syncDisabled) return;
     this.timer = setInterval(() => { void this.tick(); }, 60_000); this.timer.unref();
-    this.first = setTimeout(() => { void this.tick(); }, 20_000); this.first.unref();
+    registerJob('calendar-sync', 60_000);
+    this.first = setTimeout(() => { void this.tick(true); }, 20_000); this.first.unref();
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); if (this.first) clearTimeout(this.first); }
-  async tick() {
+  async tick(startup = false) {
     if (this.running) return; this.running = true;
-    try { await this.sync.syncDue(); } catch (error) { reportJobFailure('calendar-sync', error); this.logger.error(`Calendar sync run failed: ${error instanceof Error ? error.message : error}`); }
-    finally { this.running = false; }
+    try { await jobLeases.run('calendar-sync', 60_000, () => this.sync.syncDue(), undefined, startup ? Math.floor(0.9 * (60_000 - 20_000)) : undefined); } catch (error) { reportJobFailure('calendar-sync', error); this.logger.error(`Calendar sync run failed: ${error instanceof Error ? error.message : error}`); }
+    finally { this.running = false; markJobRun('calendar-sync'); }
   }
 }

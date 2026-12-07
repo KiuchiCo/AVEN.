@@ -109,3 +109,11 @@ test('monthly and yearly Stripe prices are read separately, and a malformed year
   assert.deepEqual([environment.stripePrices, environment.stripeYearlyPrices], [{ PRO: 'price_pro' }, { PRO: 'price_pro_year' }]);
   assert.throws(() => readApiEnvironment({ DATABASE_URL: databaseUrl, STRIPE_PRICE_PLUS_YEARLY: 'yearly' }), /STRIPE_PRICE_PLUS_YEARLY/);
 });
+
+test('production refuses development addresses for the web origin and the public API address', () => {
+  const base = { DATABASE_URL: databaseUrl, NODE_ENV: 'production', CLERK_ISSUER: 'https://clerk.example.com', CLERK_JWT_KEY: '-----BEGIN PUBLIC KEY-----\nabc\n-----END PUBLIC KEY-----' };
+  assert.throws(() => readApiEnvironment({ ...base, WEB_ORIGIN: 'https://app.example.com' }), /production requires API_PUBLIC_URL/);
+  assert.throws(() => readApiEnvironment({ ...base, WEB_ORIGIN: 'https://app.example.com', API_PUBLIC_URL: 'http://localhost:4000' }), /API_PUBLIC_URL must be a public https address/);
+  assert.throws(() => readApiEnvironment({ ...base, WEB_ORIGIN: 'http://localhost:3000', API_PUBLIC_URL: 'https://api.example.com' }), /WEB_ORIGIN must be public https origins/);
+  assert.equal(readApiEnvironment({ ...base, WEB_ORIGIN: 'https://app.example.com', API_PUBLIC_URL: 'https://api.example.com' }).isProduction, true);
+});

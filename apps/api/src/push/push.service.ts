@@ -1,3 +1,5 @@
+import { jobLeases } from '../common/job-lease.js';
+import { registerJob, markJobRun } from '../observability/job-health.js';
 import { reportIntegrationFailure, reportJobFailure } from '../observability/error-reporter.js';
 import { BadRequestException, Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
@@ -26,8 +28,8 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if ((!this.settings && !this.apns) || process.env.NODE_ENV === 'test' || process.env.PUSH_DISABLED === 'true') return;
-    this.timer = setInterval(() => { void this.tick().catch((error) => { reportJobFailure('push', error); this.logger.error(`Push pass failed: ${error instanceof Error ? error.message : error}`); }); }, TICK_MS);
-    this.timer.unref();
+    this.timer = setInterval(() => { void jobLeases.run('push', TICK_MS, () => this.tick()).catch((error) => { reportJobFailure('push', error); this.logger.error(`Push pass failed: ${error instanceof Error ? error.message : error}`); }); }, TICK_MS);
+    this.timer.unref(); registerJob('push', TICK_MS);
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
 
@@ -149,7 +151,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         }
       }
       return result;
-    } finally { this.ticking = false; }
+    } finally { this.ticking = false; markJobRun('push'); }
   }
 
   private deliver(subscription: { endpoint: string; p256dh: string; auth: string }, payload: Buffer, now: Date) {

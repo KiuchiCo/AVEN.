@@ -35,6 +35,9 @@ jobs:
       - run: npm ci
       - name: Migrations apply to an empty database
         run: npm run db:migrate:deploy
+      - name: Schema matches migrations (fails on any drift; prints the SQL that would close it)
+        working-directory: apps/api
+        run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code --script
       - run: npm run db:validate
       - run: npm run db:generate
       - name: Dependency audit (production dependencies, high and critical)
@@ -55,3 +58,21 @@ jobs:
       - run: npm run build
       - name: 'Browser tests (installed Chrome: public pages, accessibility, responsive; signed-in tests are skipped without a Clerk test user)'
         run: npm run test:e2e --workspace @aven/web
+
+  # Proves the production images still build (nothing is pushed or deployed). Not part of `verify` so a registry or network blip cannot hide a real test failure.
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: API image (runtime and migrate targets)
+        run: |
+          docker build -f deploy/Dockerfile.api --target runtime -t aven-api:ci .
+          docker build -f deploy/Dockerfile.api --target migrate -t aven-api-migrate:ci .
+      - name: Web image (placeholder public build values, https only)
+        run: >-
+          docker build -f deploy/Dockerfile.web --target runtime -t aven-web:ci
+          --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.ci.invalid
+          --build-arg NEXT_PUBLIC_SITE_URL=https://app.ci.invalid
+          --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_placeholder .

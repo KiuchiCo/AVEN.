@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Panel } from '../app/workspace/ui';
-import { LanguageProvider } from '../app/i18n';
+import { LanguageProvider, loadLanguage } from '../app/i18n';
 import { apiFetch, connectionError, NetworkError } from '../app/workspace/connection-error';
 import { validateComment } from '../app/workspace/tasks/[taskId]/lib/comment-validation';
 
@@ -14,7 +14,8 @@ describe('Panel', () => {
 });
 
 describe('connectionError', () => {
-  it('says the sign-in expired when there is no token, in the signed-in person’s language', () => {
+  it('says the sign-in expired when there is no token, in the signed-in person’s language', async () => {
+    await loadLanguage('fr'); // the browser fetches a language on demand; the page waits for it
     render(<LanguageProvider language="fr"><p>fr</p></LanguageProvider>);
     expect(connectionError(null).message).toMatch(/session a expiré/);
     expect(connectionError('token').message).toMatch(/API/);

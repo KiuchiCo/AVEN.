@@ -12,6 +12,7 @@ import { securityHeaders } from './common/security-headers.js';
 import { compress } from './common/compress.js';
 import { requestLogging } from './common/request-logging.js';
 import { reporter } from './observability/error-reporter.js';
+import { jobLeases } from './common/job-lease.js';
 import { Logger } from '@nestjs/common';
 import { JsonLogger } from './observability/json-logger.js';
 import { emailSenderWarning, integrationStatus, readApiEnvironment } from './config/api-environment.js';
@@ -20,7 +21,7 @@ config({ path: fileURLToPath(new URL('../../../.env', import.meta.url)) });
 
 async function bootstrap() {
   const environment = readApiEnvironment();
-  reporter.configure({ dsn: environment.monitoring.errorTrackingDsn, environment: environment.monitoring.errorTrackingEnvironment, release: environment.monitoring.release });
+  reporter.configure({ dsn: environment.monitoring.errorTrackingDsn, url: environment.monitoring.errorReportUrl, token: environment.monitoring.errorReportToken, environment: environment.monitoring.errorTrackingEnvironment, release: environment.monitoring.release });
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false, rawBody: true, ...(environment.isProduction ? { logger: new JsonLogger() } : {}) });
   app.disable('x-powered-by');
   app.set('trust proxy', environment.trustProxy);
@@ -38,6 +39,7 @@ async function bootstrap() {
     exposedHeaders: ['X-Row-Count', 'X-Truncated', 'Content-Disposition'],
   });
 
+  jobLeases.bind(app.get(PrismaService)); // from here on, timer-driven jobs run on one API instance at a time
   app.enableShutdownHooks();
   await app.listen(environment.apiPort);
   const status = integrationStatus(environment);

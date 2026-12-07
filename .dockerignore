@@ -1,0 +1,16 @@
+**/node_modules
+**/.next
+**/dist
+.git
+.env
+.env.*
+!.env.production.example
+.storage
+backups
+apps/desktop
+apps/mobile
+apps/web/e2e
+apps/*/coverage
+graphify-out
+docs
+.claude
