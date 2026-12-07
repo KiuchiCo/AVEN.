@@ -13,6 +13,7 @@ import { attachArrows } from './board-geometry';
 import { buildTemplate, templateOptions, type TemplateKey } from './board-templates';
 import type { BoardSummary } from './board-types';
 import { connectionError, apiFetch } from '../connection-error';
+import { apiMessage } from '../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 
@@ -35,7 +36,7 @@ export function WhiteboardsWorkspace() {
     if (!token || !apiBase) throw connectionError(token);
     const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}/whiteboards${path}`, { method, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const json = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(json?.message ?? 'AVEN could not complete that request.');
+    if (!response.ok) throw new Error(apiMessage(json, 'AVEN could not complete that request.'));
     return json as T;
   }, [getToken, workspace.id]);
 

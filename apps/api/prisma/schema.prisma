@@ -612,32 +612,34 @@ model DocumentFolder {
 }
 
 model KnowledgeItem {
-  id              String             @id @default(uuid()) @db.Uuid
-  workspaceId     String             @db.Uuid
-  createdById     String             @db.Uuid
-  projectId       String?            @db.Uuid
-  documentId      String?            @db.Uuid
-  taskId          String?            @db.Uuid
-  title           String             @db.VarChar(200)
-  content         String             @db.Text
-  sourceUrl       String?            @db.VarChar(2048)
-  tags            String[]           @default([])
-  isPinned        Boolean            @default(false)
-  archivedAt      DateTime?          @db.Timestamptz(3)
+  id               String             @id @default(uuid()) @db.Uuid
+  workspaceId      String             @db.Uuid
+  createdById      String             @db.Uuid
+  projectId        String?            @db.Uuid
+  documentId       String?            @db.Uuid
+  taskId           String?            @db.Uuid
+  title            String             @db.VarChar(200)
+  content          String             @db.Text
+  sourceUrl        String?            @db.VarChar(2048)
+  tags             String[]           @default([])
+  isPinned         Boolean            @default(false)
+  archivedAt       DateTime?          @db.Timestamptz(3)
   /// Freshness: who looks after it, how often it should be checked, when it last was, and what replaced it.
-  stewardId       String?            @db.Uuid
-  reviewEveryDays Int?
-  reviewedAt      DateTime?          @db.Timestamptz(3)
-  reviewedById    String?            @db.Uuid
-  supersededById  String?            @db.Uuid
-  createdAt       DateTime           @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime           @updatedAt @db.Timestamptz(3)
-  workspace       Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdBy       User               @relation("KnowledgeItemCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  project         Project?           @relation("KnowledgeProject", fields: [projectId], references: [id], onDelete: SetNull)
-  document        Document?          @relation("KnowledgeDocument", fields: [documentId], references: [id], onDelete: SetNull)
-  task            Task?              @relation("KnowledgeTask", fields: [taskId], references: [id], onDelete: SetNull)
-  versions        KnowledgeVersion[]
+  stewardId        String?            @db.Uuid
+  reviewEveryDays  Int?
+  reviewedAt       DateTime?          @db.Timestamptz(3)
+  reviewedById     String?            @db.Uuid
+  supersededById   String?            @db.Uuid
+  /// When the steward was last reminded that this item is due; a reminder is sent once per review cycle.
+  reviewRemindedAt DateTime?          @db.Timestamptz(3)
+  createdAt        DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @db.Timestamptz(3)
+  workspace        Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy        User               @relation("KnowledgeItemCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  project          Project?           @relation("KnowledgeProject", fields: [projectId], references: [id], onDelete: SetNull)
+  document         Document?          @relation("KnowledgeDocument", fields: [documentId], references: [id], onDelete: SetNull)
+  task             Task?              @relation("KnowledgeTask", fields: [taskId], references: [id], onDelete: SetNull)
+  versions         KnowledgeVersion[]
 
   @@index([workspaceId, archivedAt, isPinned, updatedAt])
   @@index([createdById])

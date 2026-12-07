@@ -143,8 +143,25 @@ export class GovernanceService implements OnModuleInit, OnModuleDestroy {
       this.prisma.memoryItem.findMany({ where: { workspaceId, scope: { not: 'PERSONAL' } }, ...cap, select: { id: true, scope: true, kind: true, subject: true, content: true, status: true, projectId: true, createdAt: true } }),
       this.prisma.workflow.findMany({ where: { workspaceId }, ...cap, select: { id: true, name: true, description: true, enabled: true, trigger: true, steps: true, version: true } }),
     ]);
+    // The rest of what the workspace holds that is not personal. Left out on purpose: direct and group messages and private calendar events (they belong to the people in them), AI conversations, file contents, billing and search indexes.
+    const [taskComments, checklistItems, events, whiteboards, files, databaseViews, taskViews, dashboards, captures, projectTemplates, documentComments, documentFolders, aiAgents] = await Promise.all([
+      this.prisma.taskComment.findMany({ where: { workspaceId }, ...cap, select: { id: true, taskId: true, authorId: true, body: true, createdAt: true } }),
+      this.prisma.taskChecklistItem.findMany({ where: { workspaceId }, ...cap, select: { id: true, taskId: true, title: true, position: true, completedAt: true } }),
+      this.prisma.calendarEvent.findMany({ where: { workspaceId, privateToId: null }, ...cap }),
+      this.prisma.whiteboard.findMany({ where: { workspaceId }, ...cap, select: { id: true, name: true, content: true, createdAt: true, updatedAt: true } }),
+      this.prisma.storedFile.findMany({ where: { workspaceId, deletedAt: null }, ...cap, select: { id: true, name: true, mimeType: true, sizeBytes: true, folderId: true, version: true, createdAt: true } }),
+      this.prisma.databaseView.findMany({ where: { database: { workspaceId } }, ...cap }),
+      this.prisma.workspaceTaskView.findMany({ where: { workspaceId }, ...cap, select: { id: true, name: true, filters: true } }),
+      this.prisma.dashboard.findMany({ where: { workspaceId, ownerId: null }, ...cap, select: { id: true, name: true, scope: true, layout: true } }),
+      this.prisma.captureItem.findMany({ where: { workspaceId }, ...cap, select: { id: true, channel: true, title: true, content: true, projectId: true, status: true, createdAt: true } }),
+      this.prisma.projectTemplate.findMany({ where: { workspaceId }, ...cap, select: { id: true, name: true, description: true, taskTemplates: true, milestoneTemplates: true } }),
+      this.prisma.documentComment.findMany({ where: { workspaceId }, ...cap, select: { id: true, documentId: true, createdById: true, body: true, createdAt: true } }),
+      this.prisma.documentFolder.findMany({ where: { workspaceId }, ...cap, select: { id: true, name: true, parentId: true } }),
+      this.prisma.aiAgent.findMany({ where: { workspaceId }, ...cap, select: { id: true, name: true, description: true, instructions: true, tools: true } }),
+    ]);
     await this.prisma.workspaceActivity.create({ data: { workspaceId, actorId: ctx.userId, entityType: 'WORKSPACE', entityId: workspaceId, message: 'exported the workspace’s data' } });
-    return { exportedAt: new Date().toISOString(), format: 'aven-workspace-export-v1', limitPerType: 5000, projects, tasks, milestones, documents, decisions, knowledge, databases, records, meetings, memory, workflows };
+    return { exportedAt: new Date().toISOString(), format: 'aven-workspace-export-v1', limitPerType: 5000, projects, tasks, milestones, documents, decisions, knowledge, databases, records, meetings, memory, workflows, taskComments, checklistItems, events, whiteboards, files, databaseViews, taskViews, dashboards, captures, projectTemplates, documentComments, documentFolders, aiAgents,
+      notIncluded: ['direct and group messages and private calendar events (they belong to the people in them)', 'channel messages', 'AI conversations', 'file contents (download files from Files)', 'billing records', 'search indexes'], restore: 'There is no one-click import of this file yet: it is a complete readable copy. Task and database CSV import, document and file upload can bring parts of it back.' };
   }
 }
 

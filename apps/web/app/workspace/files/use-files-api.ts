@@ -5,12 +5,13 @@ import { useCallback } from 'react';
 import { useWorkspaceSession } from '../workspace-shell';
 import type { FileRecord } from './types';
 import { connectionError } from '../connection-error';
+import { apiMessage } from '../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 
 async function failure(response: Response): Promise<never> {
   const body = await response.json().catch(() => null) as { message?: string } | null;
-  throw new Error(body?.message ?? 'AVEN could not complete that request.');
+  throw new Error(apiMessage(body, 'AVEN could not complete that request.'));
 }
 
 export function useFilesApi() {

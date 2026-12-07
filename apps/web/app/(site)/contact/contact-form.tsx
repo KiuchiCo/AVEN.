@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { apiMessage } from '../../workspace/api-error';
 
 const topics = [['general', 'General question'], ['sales', 'Plans and pricing'], ['enterprise', 'Enterprise'], ['support', 'Help with my account'], ['privacy', 'Privacy and data']] as const;
 type Topic = (typeof topics)[number][0];
@@ -21,7 +22,7 @@ export function ContactForm({ initialTopic }: { initialTopic: string }) {
       if (!apiBase) throw new Error('The contact form is not set up yet, so your message could not be sent.');
       const response = await fetch(`${apiBase}/contact`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
       if (response.status === 429) throw new Error('Too many messages from this connection. Please wait a few minutes and try again.');
-      if (!response.ok) throw new Error(((await response.json().catch(() => null)) as { message?: string } | null)?.message ?? 'Your message could not be sent. Please try again.');
+      if (!response.ok) throw new Error(apiMessage((await response.json().catch(() => null)) as { message?: string } | null, 'Your message could not be sent. Please try again.'));
       form.reset(); setState({ kind: 'done' });
     } catch (error) {
       setState({ kind: 'error', message: error instanceof TypeError ? 'We could not reach AVEN. Check your connection and try again.' : error instanceof Error ? error.message : 'Your message could not be sent. Please try again.' });

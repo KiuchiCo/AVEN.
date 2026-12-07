@@ -1,3 +1,4 @@
+import { decisionsVisibleTo } from '../decisions/decision-visibility.js';
 import { SystemEventsService } from '../systems/system-events.service.js';
 import { CalendarSyncService } from '../calendar-sync/calendar-sync.service.js';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
@@ -1273,7 +1274,8 @@ export class ProductivityService {
     }
     const query = rawQuery.trim();
     const needle = query.toLocaleLowerCase();
-    const contains = { contains: query, mode: 'insensitive' as const };
+    // % and _ in what a person types are plain characters, not LIKE wildcards.
+    const contains = { contains: query.replace(/[\\%_]/g, (character) => `\\${character}`), mode: 'insensitive' as const };
     const [projects, tasks, documents, databases, records, knowledge, events, decisions] = await Promise.all([
       this.prisma.project.findMany({ where: { workspaceId, AND: [visibleProjectWhere(seer)], OR: [{ name: contains }, { description: contains }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, name: true, description: true, updatedAt: true } }),
       this.prisma.task.findMany({ where: { workspaceId, AND: [visibleTaskWhere(seer)], OR: [{ title: contains }, { description: contains }, { labels: { has: query.toLocaleLowerCase() } }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, description: true, labels: true, updatedAt: true, project: { select: { name: true } } } }),
@@ -1282,7 +1284,7 @@ export class ProductivityService {
       this.searchDatabaseRecords(workspaceId, needle),
       this.prisma.knowledgeItem.findMany({ where: { workspaceId, archivedAt: null, AND: [visibleTaskWhere(seer)], OR: [{ title: contains }, { content: contains }, { tags: { has: query.toLocaleLowerCase() } }] }, orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }], take: 12, select: { id: true, title: true, content: true, tags: true, updatedAt: true } }),
       this.prisma.calendarEvent.findMany({ where: { workspaceId, AND: [visibleEventWhere(seer.userId), visibleTaskWhere(seer), { OR: [{ title: contains }, { description: contains }, { location: contains }] }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, description: true, location: true, startsAt: true, updatedAt: true } }),
-      this.prisma.decision.findMany({ where: { workspaceId, OR: [{ title: contains }, { details: contains }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, details: true, status: true, kind: true, updatedAt: true } }),
+      this.prisma.decision.findMany({ where: { workspaceId, AND: [await decisionsVisibleTo(this.prisma, workspaceId, seer.userId)], OR: [{ title: contains }, { details: contains }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, details: true, status: true, kind: true, updatedAt: true } }),
     ]);
     const results = [
       ...projects.map((item) => ({ id: item.id, type: 'Project', title: item.name, detail: item.description ?? 'Project', href: '/workspace/projects', updatedAt: item.updatedAt })),

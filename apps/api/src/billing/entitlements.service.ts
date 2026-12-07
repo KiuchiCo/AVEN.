@@ -48,7 +48,7 @@ export class EntitlementsService {
   async assertCanAdd(workspaceId: string, resource: CountedResource, db: Db = this.prisma): Promise<void> {
     const entitlements = await this.forWorkspace(workspaceId, db);
     const limit = entitlements.limits[resource];
-    if (!withinLimit(await this.count(workspaceId, resource, db), limit)) throw new HttpException(limitMessage(resource, limit ?? 0, entitlements.plan.name), 402);
+    if (!withinLimit(await this.count(workspaceId, resource, db), limit)) throw new HttpException({ message: limitMessage(resource, limit ?? 0, entitlements.plan.name), code: 'plan_limit', params: { plan: entitlements.plan.name, limit: limit ?? 0, resource } }, 402);
   }
 
   /**
@@ -76,7 +76,7 @@ export class EntitlementsService {
   async assertCanAddMember(workspaceId: string, options: { includePending: boolean }, db: Db = this.prisma): Promise<void> {
     const entitlements = await this.forWorkspace(workspaceId, db);
     const limit = entitlements.limits.members;
-    if (!withinLimit(await this.memberCount(workspaceId, options, db), limit)) throw new HttpException(`${limitMessage('members', limit ?? 0, entitlements.plan.name)} Guests don’t count.`, 402);
+    if (!withinLimit(await this.memberCount(workspaceId, options, db), limit)) throw new HttpException({ message: `${limitMessage('members', limit ?? 0, entitlements.plan.name)} Guests don’t count.`, code: 'plan_limit', params: { plan: entitlements.plan.name, limit: limit ?? 0, resource: 'members', guestsFree: true } }, 402);
   }
 
   async hasFeature(workspaceId: string, feature: Feature): Promise<boolean> {
@@ -87,7 +87,7 @@ export class EntitlementsService {
     const entitlements = await this.forWorkspace(workspaceId);
     if (!entitlements.features.has(feature)) {
       const upgrade = Object.values(this.catalog()).filter((plan) => plan.selfServe && plan.features.includes(feature)).map((plan) => plan.name);
-      throw new HttpException(`${what} isn’t included in the ${entitlements.plan.name} plan${upgrade.length ? `. It’s available on ${upgrade.join(' and ')}` : ''}.`, 402);
+      throw new HttpException({ message: `${what} isn’t included in the ${entitlements.plan.name} plan${upgrade.length ? `. It’s available on ${upgrade.join(' and ')}` : ''}.`, code: 'plan_feature', params: { plan: entitlements.plan.name, feature, upgrade: upgrade.join(' and ') } }, 402);
     }
   }
 

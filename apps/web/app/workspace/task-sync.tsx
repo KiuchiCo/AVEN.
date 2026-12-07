@@ -7,6 +7,7 @@ import type { Key } from '../i18n/en';
 import { useWorkspaceSession } from './workspace-shell';
 import { addChange, parseProblems, parseQueue, queueKey, splitConflict, currentValue, type Problem, type QueuedChange, type TaskFields } from './task-offline';
 import { apiFetch } from './connection-error';
+import { apiMessage } from './api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 const CHANGED = 'aven-task-sync';
@@ -78,7 +79,7 @@ export function TaskSyncProvider({ children }: { children: ReactNode }) {
           continue;
         }
         dropFromQueue(qKey, entry.id);
-        addProblem(pKey, { taskId: entry.taskId, taskTitle: entry.taskTitle, kind: 'rejected', fields: entry.fields, conflicting: [], theirs: null, message: first.status === 404 ? '' : first.body?.message ?? '' });
+        addProblem(pKey, { taskId: entry.taskId, taskTitle: entry.taskTitle, kind: 'rejected', fields: entry.fields, conflicting: [], theirs: null, message: first.status === 404 ? '' : apiMessage(first.body, '') });
       }
       if (applied) bump();
     } finally { flushing.current = false; }
@@ -95,7 +96,7 @@ export function TaskSyncProvider({ children }: { children: ReactNode }) {
   const change = useCallback<Sync['change']>(async (taskId, taskTitle, fields, base) => {
     const result = navigator.onLine ? await patch(taskId, fields) : null;
     if (result?.ok) return 'saved';
-    if (result) throw new Error(result.body?.message ?? 'Could not update the task.');
+    if (result) throw new Error(apiMessage(result.body, 'Could not update the task.'));
     if (!write(qKey, addChange(parseQueue(read(qKey) || null), { taskId, taskTitle, fields, base }))) throw new Error('This device could not keep the change. Try again once you are online.');
     return 'queued';
   }, [patch, qKey]);
@@ -107,7 +108,7 @@ export function TaskSyncProvider({ children }: { children: ReactNode }) {
     const sent = await patch(problem.taskId, { ...problem.fields, base });
     if (sent?.ok) { remove(); bump(); }
     else if (sent?.status === 409 && sent.body?.current) write(pKey, parseProblems(read(pKey) || null).map((item) => (item.id === problem.id ? { ...item, theirs: sent.body!.current! } : item)));
-    else throw new Error(sent?.body?.message ?? 'Could not reach the server. Try again once you are online.');
+    else throw new Error(apiMessage(sent?.body, 'Could not reach the server. Try again once you are online.'));
   }, [bump, patch, pKey]);
 
   const value = useMemo<Sync>(() => ({ queue, problems, syncVersion: version, change, resolve }), [change, problems, queue, resolve, version]);

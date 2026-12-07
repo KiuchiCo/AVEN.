@@ -12,6 +12,7 @@ import { attachArrows, clampSize, normalizeBox, toWorld, zoomAt, type View } fro
 import { colorNames, defaults, palette, uid, type BoardDetail, type BoardElement, type Color, type EntityType, type Tool } from './board-types';
 import { connectionError, apiFetch } from '../connection-error';
 import { useLiveRevision } from '../use-live-revision';
+import { apiMessage } from '../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 const tools: Tool[] = ['select', 'sticky', 'rect', 'ellipse', 'text', 'arrow', 'pen', 'card'];
@@ -69,7 +70,7 @@ export function BoardEditor({ boardId }: { boardId: string }) {
     let live = true;
     void call('').then(({ response, json }) => {
       if (!live) return;
-      if (!response.ok) { setStatus(json?.message ?? t('wbe.loadFailed')); return; }
+      if (!response.ok) { setStatus(apiMessage(json, t('wbe.loadFailed'))); return; }
       const board = json as BoardDetail; setName(board.name); setElements(attachArrows(board.content.elements)); setUpdatedAt(board.updatedAt); setLoaded(true);
     }).catch(() => live && setStatus(t('wbe.loadFailed')));
     return () => { live = false; };
@@ -85,7 +86,7 @@ export function BoardEditor({ boardId }: { boardId: string }) {
       try {
         const { response, json } = await call('', 'PATCH', { elements: sent.elements, baseUpdatedAt: sent.updatedAt });
         if (response.status === 409) { setConflict(json.current as BoardDetail); setStatus(''); return; }
-        if (!response.ok) { setStatus(json?.message ?? t('wbe.saveFailed')); return; }
+        if (!response.ok) { setStatus(apiMessage(json, t('wbe.saveFailed'))); return; }
         setUpdatedAt((json as BoardDetail).updatedAt);
         if (latest.current.elements === sent.elements) setDirty(false);
         setStatus(t('wbe.saved'));
@@ -235,7 +236,7 @@ export function BoardEditor({ boardId }: { boardId: string }) {
 
   function renameBoard() {
     const next = window.prompt(t('wbe.renamePrompt'), name)?.trim(); if (!next || next === name) return;
-    void call('', 'PATCH', { name: next }).then(({ response, json }) => { if (response.ok) setName(next); else setStatus(json?.message ?? t('wbe.renameFailed')); });
+    void call('', 'PATCH', { name: next }).then(({ response, json }) => { if (response.ok) setName(next); else setStatus(apiMessage(json, t('wbe.renameFailed'))); });
   }
 
   if (!loaded) return <section className="workspace-settings-page"><p role="status">{status || t('wbe.loading')}</p><Link href="/workspace/whiteboards">{t('wbe.back')}</Link></section>;

@@ -3,6 +3,7 @@ import { registerJob, markJobRun } from '../observability/job-health.js';
 import { reportIntegrationFailure, reportJobFailure } from '../observability/error-reporter.js';
 import { BadRequestException, Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
+import { hiddenReceiptIds } from '../productivity/notification-visibility.js';
 import { readApiEnvironment } from '../config/api-environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { notificationHref } from '../email/email-templates.js';
@@ -118,16 +119,17 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
       const pending = await this.prisma.activityReceipt.findMany({
         where: { isNotificationTarget: true, pushedAt: null, readAt: null, dismissedAt: null, createdAt: { gte: new Date(now.getTime() - FRESH_MS) }, user: { notifyTaskUpdates: true, OR: [...(this.settings ? [{ pushSubscriptions: { some: {} } }] : []), ...(this.apns ? [{ nativePushDevices: { some: {} } }] : [])] } },
         orderBy: { createdAt: 'asc' }, take: 300,
-        select: { id: true, userId: true, activity: { select: { actorId: true, entityType: true, entityId: true, message: true, actor: { select: { displayName: true } }, workspace: { select: { name: true } } } } },
+        select: { id: true, userId: true, activity: { select: { workspaceId: true, actorId: true, entityType: true, entityId: true, message: true, actor: { select: { displayName: true } }, workspace: { select: { name: true } } } } },
       });
       if (!pending.length) return result;
       const { webBaseUrl } = readApiEnvironment();
+      const hidden = await hiddenReceiptIds(this.prisma, pending);
       const byUser = new Map<string, typeof pending>();
       for (const receipt of pending) byUser.set(receipt.userId, [...(byUser.get(receipt.userId) ?? []), receipt]);
       for (const [userId, receipts] of byUser) {
         const claimed = await this.prisma.activityReceipt.updateMany({ where: { id: { in: receipts.map((r) => r.id) }, pushedAt: null }, data: { pushedAt: now } });
         if (!claimed.count) continue;
-        const mine = receipts.filter((r) => r.activity.actorId !== userId || r.activity.entityType === 'WORKFLOW');
+        const mine = receipts.filter((r) => !hidden.has(r.id) && (r.activity.actorId !== userId || r.activity.entityType === 'WORKFLOW'));
         if (!mine.length) continue;
         const message = pushMessage(mine.map((r) => ({ actorName: r.activity.actor.displayName, message: r.activity.message, workspaceName: r.activity.workspace.name, href: notificationHref(r.activity.entityType, r.activity.entityId) })), webBaseUrl);
         const payload = Buffer.from(JSON.stringify(message));

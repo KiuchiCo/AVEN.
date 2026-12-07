@@ -96,7 +96,7 @@ export function Settings({ item, def, onSave, onClose }: { item: LayoutItem; def
     <form className="db-form" onSubmit={submit}>
       <label>{t('dash.set.title')}<input maxLength={60} value={(config.title as string | undefined) ?? ''} placeholder={t(`sy.widget.${item.widget}` as Key)} onChange={(event) => set('title', event.target.value)} /></label>
       {has('projectId') ? select('projectId', 'dash.set.project', (projects.data ?? []).map((project) => [project.id, project.name])) : null}
-      {has('status') ? select('status', 'dash.set.status', ['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW'].map((value) => [value, t(`dash.taskStatus.${value}` as Key)])) : null}
+      {has('status') ? select('status', 'dash.set.status', ['TODO', 'IN_PROGRESS', 'IN_REVIEW'].map((value) => [value, t(`dash.taskStatus.${value}` as Key)])) : null}
       {has('priority') ? select('priority', 'dash.set.priority', ['URGENT', 'HIGH', 'MEDIUM', 'LOW'].map((value) => [value, t(`prio.${value.toLowerCase()}` as Key)])) : null}
       {has('sort') ? select('sort', 'dash.set.sort', ['due', 'priority', 'title', 'updated'].map((value) => [value, t(`dash.sort.${value}` as Key)])) : null}
       {has('range') ? select('range', 'dash.set.range', [7, 30, 90].map((value) => [value, t('dash.days', { n: value })])) : null}

@@ -9,6 +9,7 @@ import { useWorkspaceSession } from '../workspace-shell';
 import { TaskLabels } from '../task-labels';
 import { connectionError, apiFetch } from '../connection-error';
 import { CommandBar } from '../intelligence/command-bar';
+import { apiMessage } from '../api-error';
 
 type SearchResult = { id: string; type: string; title: string; detail: string; href: string; updatedAt: string; labels?: string[] };
 type SearchResponse = { query: string; results: SearchResult[] };
@@ -92,7 +93,7 @@ export default function WorkspaceSearchPage() {
           const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}/search?q=${encodeURIComponent(trimmed)}`, { headers: { Authorization: `Bearer ${token}` } });
           if (!response.ok) {
             const body = await response.json().catch(() => null) as { message?: string } | null;
-            throw new Error(body?.message ?? 'Search could not be completed.');
+            throw new Error(apiMessage(body, 'Search could not be completed.'));
           }
           const data = await response.json() as SearchResponse;
           if (!cancelled) { setResults(data.results); setSearchedFor(trimmed); }

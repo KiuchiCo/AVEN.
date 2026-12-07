@@ -15,6 +15,7 @@ import { connectionError, apiFetch } from './connection-error';
 import { useCalendarDrag, type DropTarget } from './calendar-drag';
 import { localDateKey, zonedParts, dateInTimeZone, expandCalendarEvent } from './calendar-expand';
 import { moveToDate, moveToHour, resizeBy, startOfWeek } from './calendar-moves';
+import { apiMessage } from './api-error';
 
 type Project = { id: string; name: string };
 type Task = { id: string; title: string; status: string; labels: string[]; dueAt: string | null };
@@ -85,7 +86,7 @@ export function CalendarWorkspace() {
     });
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { message?: string } | null;
-      throw Object.assign(new Error(body?.message ?? 'AVEN could not complete that request.'), { status: response.status });
+      throw Object.assign(new Error(apiMessage(body, 'AVEN could not complete that request.')), { status: response.status });
     }
     return response.json();
   }, [getToken]);

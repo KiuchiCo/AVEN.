@@ -4,6 +4,7 @@ import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { hiddenLinksFor } from '../productivity/project-rules.js';
+import { decisionsVisibleTo } from './decision-visibility.js';
 import { diffDecision, directReason, fingerprint, indirectReason, isMaterial, parseDecision, parseLink, type TargetType } from './decision-rules.js';
 import { canMove, decisionConflicts, decisionStatuses, lifecycle } from './decision-rules.js';
 import { similarity } from '../graph/graph-rules.js';
@@ -37,6 +38,7 @@ export class DecisionsService {
     if (input.targetId && (await hiddenLinksFor(this.prisma, workspaceId, userId)).has(input.targetId)) return [];
     const where: Prisma.DecisionWhereInput = {
       workspaceId,
+      AND: [await decisionsVisibleTo(this.prisma, workspaceId, userId)],
       ...(input.status ? { status: input.status as never } : {}),
       ...(query ? { OR: [{ title: { contains: query, mode: 'insensitive' } }, { details: { contains: query, mode: 'insensitive' } }] } : {}),
       ...(input.targetType && input.targetId ? { links: { some: { targetType: input.targetType as never, targetId: input.targetId } } } : {}),
@@ -47,7 +49,7 @@ export class DecisionsService {
 
   async get(identity: AuthenticatedIdentity, workspaceId: string, decisionId: string) {
     const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId);
-    const decision = await this.prisma.decision.findFirst({ where: { id: decisionId, workspaceId }, include: { ...include, links: { orderBy: { createdAt: 'asc' } }, revisions: { orderBy: { createdAt: 'desc' }, take: 100, include: { actor: { select: { displayName: true } } } }, impacts: { where: { state: { in: ['OPEN', 'DEFERRED'] } }, orderBy: { createdAt: 'desc' } } } });
+    const decision = await this.prisma.decision.findFirst({ where: { id: decisionId, workspaceId, AND: [await decisionsVisibleTo(this.prisma, workspaceId, userId)] }, include: { ...include, links: { orderBy: { createdAt: 'asc' } }, revisions: { orderBy: { createdAt: 'desc' }, take: 100, include: { actor: { select: { displayName: true } } } }, impacts: { where: { state: { in: ['OPEN', 'DEFERRED'] } }, orderBy: { createdAt: 'desc' } } } });
     if (!decision) throw new NotFoundException('Decision not found in this workspace.');
     const hidden = await hiddenLinksFor(this.prisma, workspaceId, userId);
     const resolve = await this.resolver(workspaceId, hidden);
@@ -112,7 +114,7 @@ export class DecisionsService {
   async insights(identity: AuthenticatedIdentity, workspaceId: string) {
     const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId);
     const hidden = await hiddenLinksFor(this.prisma, workspaceId, userId);
-    const live = await this.prisma.decision.findMany({ where: { workspaceId, status: { in: ['APPROVED', 'ACTIVE'] } }, take: 300, select: { id: true, title: true, status: true, reviewOn: true, outcome: true, outcomeStatus: true, links: { select: { targetType: true, targetId: true, relation: true } } } });
+    const live = await this.prisma.decision.findMany({ where: { workspaceId, status: { in: ['APPROVED', 'ACTIVE'] }, AND: [await decisionsVisibleTo(this.prisma, workspaceId, userId)] }, take: 300, select: { id: true, title: true, status: true, reviewOn: true, outcome: true, outcomeStatus: true, links: { select: { targetType: true, targetId: true, relation: true } } } });
     const visibleLinks = live.map((decision) => ({ ...decision, links: decision.links.filter((link) => !hidden.has(link.targetId)) }));
     const titles = new Map(live.map((decision) => [decision.id, decision.title]));
     const today = new Date();

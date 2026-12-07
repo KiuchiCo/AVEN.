@@ -26,6 +26,7 @@ import { draftKey, readDraft, removeDraft, writeDraft } from './offline-draft';
 import type { Block } from './editor-model';
 import { connectionError, apiFetch } from '../../connection-error';
 import { applyPrintPaper, readPaper } from '../paper';
+import { apiMessage } from '../../api-error';
 type Document = { id: string; title: string; content: string; updatedAt: string; project: { id: string; name: string } | null };
 type Version = { id: string; title: string; label: string | null; createdAt: string; createdBy: { displayName: string } };
 type Comment = { id: string; body: string; createdAt: string; resolvedAt: string | null; blockId: string | null; quote: string | null; parentId: string | null; createdBy: { id: string; displayName: string } };
@@ -111,8 +112,8 @@ export default function DocumentEditorPage() {
     catch { throw new OfflineError('offline'); }
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { message?: string; current?: Document } | null;
-      if (response.status === 409 && body?.current) throw new ConflictError(body.message ?? 'This document was changed by someone else.', body.current);
-      throw new HttpError(body?.message ?? 'AVEN could not complete that request.', response.status);
+      if (response.status === 409 && body?.current) throw new ConflictError(apiMessage(body, 'This document was changed by someone else.'), body.current);
+      throw new HttpError(apiMessage(body, 'AVEN could not complete that request.'), response.status);
     }
     return response.status === 204 ? null : response.json();
   }, [getToken]);
@@ -589,7 +590,7 @@ export default function DocumentEditorPage() {
       if (live.current.dirty && !(await saveDocument()) && live.current.dirty) throw new Error(t('ed.exportUnsaved'));
       const token = await getToken();
       const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}/documents/${documentId}/export?format=${format}${format === 'pdf' ? `&paper=${readPaper()}` : ''}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
-      if (!response.ok) { const body = await response.json().catch(() => null) as { message?: string } | null; throw new Error(body?.message ?? t('ed.exportFailed')); }
+      if (!response.ok) { const body = await response.json().catch(() => null) as { message?: string } | null; throw new Error(apiMessage(body, t('ed.exportFailed'))); }
       const disposition = response.headers.get('content-disposition') ?? '';
       const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
       const name = encoded ? decodeURIComponent(encoded) : `AVEN - ${title || 'Untitled'}.${format}`;

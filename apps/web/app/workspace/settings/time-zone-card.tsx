@@ -6,6 +6,7 @@ import { useT } from '../../i18n';
 import { timeZoneCookieValue } from '../../time-zone-script';
 import { useWorkspaceSession } from '../workspace-shell';
 import { apiFetch } from '../connection-error';
+import { apiMessage } from '../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 
@@ -28,7 +29,7 @@ export function TimeZoneCard() {
       const token = await getToken();
       const response = await apiFetch(`${apiBase}/session/me`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ timeZone: zone || null }) });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message ?? 'Could not save your time zone.');
+      if (!response.ok) throw new Error(apiMessage(result, 'Could not save your time zone.'));
       document.cookie = timeZoneCookieValue(zone || null);
       try { sessionStorage.setItem('aven-tz-synced', '1'); } catch { /* not needed */ }
       window.location.reload();

@@ -26,6 +26,7 @@ export function writeCaptures(store: Store, key: string, list: QueuedCapture[]):
 
 /** Adds a capture once per key, so a double press while offline keeps one. */
 export const addCapture = (list: QueuedCapture[], item: QueuedCapture) => (list.some((entry) => entry.key === item.key) ? list : [...list, item]);
+export const refusedQueueKey = (userId: string, workspaceId: string) => `aven:capture-refused:${userId}:${workspaceId}`;
 export const dropCapture = (list: QueuedCapture[], key: string) => list.filter((entry) => entry.key !== key);
 
 /** What a send attempt means for a queued capture: sent (or already there), keep for later, or refused for good. */
