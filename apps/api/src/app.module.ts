@@ -41,9 +41,10 @@ import { LearningModule } from './learning/learning.module.js';
 import { DashboardsModule } from './dashboards/dashboards.module.js';
 import { GovernanceModule } from './governance/governance.module.js';
 import { MarketplaceModule } from './marketplace/marketplace.module.js';
+import { ExperienceModule } from './experience/experience.module.js';
 
 @Module({
-  imports: [RealtimeModule, PrismaModule, SystemsModule, GraphModule, MemoryModule, PulseModule, SchedulingModule, FocusModule, MissionModule, CommandModule, ScenarioModule, DocumentsIntelModule, LearningModule, DashboardsModule, GovernanceModule, MarketplaceModule, AuthModule, ProductivityModule, FilesModule, AiModule, SemanticModule, WorkflowsModule, EmailModule, BillingModule, ContactModule, DecisionsModule, MeetingsModule, RadarModule, CaptureModule, PortalModule, WhiteboardsModule, MessagingModule, AnalyticsModule, AuditModule, CalendarSyncModule, SharingModule, ExportModule, FavouritesModule, SyncedBlocksModule, PushModule],
+  imports: [RealtimeModule, PrismaModule, SystemsModule, GraphModule, MemoryModule, PulseModule, SchedulingModule, FocusModule, MissionModule, CommandModule, ScenarioModule, DocumentsIntelModule, LearningModule, DashboardsModule, GovernanceModule, MarketplaceModule, ExperienceModule, AuthModule, ProductivityModule, FilesModule, AiModule, SemanticModule, WorkflowsModule, EmailModule, BillingModule, ContactModule, DecisionsModule, MeetingsModule, RadarModule, CaptureModule, PortalModule, WhiteboardsModule, MessagingModule, AnalyticsModule, AuditModule, CalendarSyncModule, SharingModule, ExportModule, FavouritesModule, SyncedBlocksModule, PushModule],
   controllers: [HealthController, ObservabilityController],
 })
 export class AppModule {}

@@ -1,0 +1,2 @@
+/** One use-case slot per objective AVEN ships. shortcut: an objective an administrator adds gets feature ordering but no homepage card until listed here. */
+export const defaultObjectiveSlots = ['organise_work', 'manage_projects', 'track_deadlines', 'productivity', 'coordinate_teams', 'business_operations', 'automate', 'studies', 'assignments', 'performance', 'decisions', 'knowledge', 'resources', 'personal', 'grow_business'].map((key) => `usecase.${key}`);

@@ -13,6 +13,9 @@ import { ApprovalDemo, CaptureDemo, ClientSpaceDemo, DecisionDemo, KnowledgeConf
 import { AnalyticsDemo, CalendarDemo, DatabaseDemo, DocumentDemo, FilesDemo, KnowledgeDemo, MessagesDemo, ProjectTimeline, RolesDemo, WhiteboardDemo } from '../../demos/feature-demos';
 import { AgentRoster, ApprovalBounds, ConfidenceScale, DecisionRegister, MeetingTimeline, OfflineLedger, RadarStack, SchemaStrip, TaskAnatomy } from '../../demos/feature-signatures';
 import '../../site-features.css';
+import { getExperience } from '../../../experience/server';
+import { featureOfSlug } from '../../../experience/shared';
+import { PageViewed } from '../../../experience/site-experience-button';
 
 export const dynamicParams = false;
 export function generateStaticParams() { return features.map((feature) => ({ slug: feature.slug })); }
@@ -101,7 +104,7 @@ function Hero({ feature, layout, demo, signedIn }: { feature: Feature; layout: L
   );
   const kicker = <p className="site-kicker">{feature.group} · {feature.name}</p>;
   // Every hero carries the feature's number, top right, set in the display face.
-  const number = String(features.indexOf(feature) + 1).padStart(2, '0');
+  const number = String(features.findIndex((item) => item.slug === feature.slug) + 1).padStart(2, '0');
   const top = <div className="site-fx-top">{crumb}<span className="site-fx-index" data-n={number} aria-hidden="true" /></div>;
   const visual = layout.visual === 'demo' ? <div className="site-fx-visual">{layout.hero === 'stage' ? <DemoCaption demo={demo} /> : null}{demo.render()}{layout.hero === 'stage' ? null : <DemoCaption demo={demo} />}</div>
     : layout.visual === 'sig' && layout.sig ? <div className="site-fx-visual">{layout.sig()}</div>
@@ -261,7 +264,10 @@ function Details({ feature, variant }: { feature: Feature; variant: Layout['deta
 export default async function FeaturePage({ params }: { params: Promise<{ slug: string }> }) {
   const feature = featureBySlug((await params).slug);
   if (!feature) notFound();
-  const signedIn = await isSignedIn();
+  const slot = `feature.${feature.slug}`;
+  const [signedIn, experience] = await Promise.all([isSignedIn(), getExperience([slot], featureOfSlug(feature.slug))]);
+  const adapted = experience?.content[slot];
+  const shown = adapted ? { ...feature, title: adapted.title ?? feature.title, intro: adapted.intro ?? feature.intro } : feature;
   const demo = demos[feature.slug];
   const layout = layouts[feature.slug];
   const related = feature.related.map(featureBySlug).filter((item): item is Feature => Boolean(item));
@@ -287,7 +293,9 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
 
   return (
     <>
-      <Hero feature={feature} layout={layout} demo={demo} signedIn={signedIn} />
+      <Hero feature={shown} layout={layout} demo={demo} signedIn={signedIn} />
+      {experience ? <PageViewed audience={experience.config.audience} page={`/features/${feature.slug}`} /> : null}
+      {adapted?.points ? <section className="site-section" aria-label="For you"><div className="site-wrap"><h2 className="site-kicker">For you</h2><ul className="site-fx-fine">{adapted.points.split('\n').map((point) => <li key={point}>{point}</li>)}</ul></div></section> : null}
       {layout.order.map((key) => <Fragment key={key}>{sections[key]()}</Fragment>)}
       {feature.slug === 'workspaces' ? (
         <section className="site-section site-night">

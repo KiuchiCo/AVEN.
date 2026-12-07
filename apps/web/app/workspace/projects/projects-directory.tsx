@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { Icon } from '../home-icons';
+import { useExperienceContent } from '../experience-context';
 import { EmptyState, PageHeader, PillTabs, StatCard, StatRow } from '../ui';
 import { NewProjectDialog } from './new-project-dialog';
 import { messageOf, useProjectApi } from './project-api';
@@ -15,6 +16,7 @@ import type { ProjectTemplate } from './templates/types';
 /** Level one: every project at a glance, and the template library. Nothing about a single project's work is shown here. */
 export function ProjectsDirectory() {
   const t = useT();
+  const own = useExperienceContent('empty.projects');
   const router = useRouter();
   const params = useSearchParams();
   const { request, workspace } = useProjectApi();
@@ -67,7 +69,7 @@ export function ProjectsDirectory() {
         <label className="pw-sort"><span className="visually-hidden">{t('pj.sort')}</span><select value={sort} onChange={(event) => setSort(event.target.value as DirectorySort)}><option value="UPDATED">{t('pw.sort.updated')}</option><option value="DUE">{t('pw.sort.due')}</option><option value="NAME">{t('pw.sort.name')}</option></select></label>
       </div>
       {loading ? <LoadingBlock rows={3} label={t('pj.loading')} />
-        : projects.length === 0 ? <EmptyState art="folder" title={t('pw.noProjectsTitle')} text={t('pw.noProjectsText')}><button type="button" className="rd-btn" onClick={() => setCreating({})}><Icon name="plus" size={18} />{t('pw.newProject')}</button><button type="button" className="rd-btn rd-btn--soft" onClick={() => setCreating({ templateId: templates[0]?.id })} disabled={templates.length === 0}>{t('pw.useTemplate')}</button></EmptyState>
+        : projects.length === 0 ? <EmptyState art="folder" title={own?.title ?? t('pw.noProjectsTitle')} text={own?.body ?? t('pw.noProjectsText')}><button type="button" className="rd-btn" onClick={() => setCreating({})}><Icon name="plus" size={18} />{t('pw.newProject')}</button><button type="button" className="rd-btn rd-btn--soft" onClick={() => setCreating({ templateId: templates[0]?.id })} disabled={templates.length === 0}>{t('pw.useTemplate')}</button></EmptyState>
           : rows.length === 0 ? <EmptyState art="search" title={t('pw.noProjectMatch')} text={t('pw.noProjectMatchText')}><button type="button" className="rd-btn rd-btn--soft" onClick={() => { setQuery(''); setStatus('ALL'); }}>{t('pj.clearFilters')}</button></EmptyState>
             : <div className="pw-cards">{rows.map((project) => <ProjectCard key={project.id} project={project} />)}</div>}
     </> : <TemplatesTab templates={templates} ready={!loading && !error} reload={reload} onUse={(template) => setCreating({ templateId: template.id })} onMessage={(message) => { setError(''); setNotice(message); }} onError={(message) => { setNotice(''); setError(message); }} />}

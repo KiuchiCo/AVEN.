@@ -4,12 +4,16 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../workspace/home-icons';
 import { everydayFeatures, featureGroups, features } from './site-content';
+import { byPriority, featureOfSlug } from '../experience/shared';
 
 // The four questions visitors ask first: is it for my team, what does it cost, can I trust it, where is help.
 const links = [['Teams', '/teams'], ['Pricing', '/pricing'], ['Security', '/security'], ['Help', '/help']] as const;
 
 /** The website's header: a Product menu (a disclosure, not an ARIA menu, so it reads as plain links), and one panel holding everything on phones. */
-export function SiteHeader({ signedIn }: { signedIn: boolean }) {
+export function SiteHeader({ signedIn, priorities = [] }: { signedIn: boolean; priorities?: string[] }) {
+  // Order only: every feature stays in the menu.
+  const everyday = byPriority(everydayFeatures, (feature) => featureOfSlug(feature.slug), priorities);
+  const all = byPriority(features, (feature) => featureOfSlug(feature.slug), priorities);
   const [open, setOpen] = useState<'product' | 'mobile' | null>(null);
   const [preview, setPreview] = useState(features[0]);
   const productButton = useRef<HTMLButtonElement>(null);
@@ -53,7 +57,7 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
             {/* Two tiers, so a first-time visitor sees six parts, not twenty-one: the everyday parts with a plain sentence, then the rest by what they are for. */}
             <section className="site-mega2-start" aria-labelledby="mega-start">
               <h2 id="mega-start">Start here: the parts you’ll use every day</h2>
-              <ul>{everydayFeatures.map((feature, i) => (
+              <ul>{everyday.map((feature, i) => (
                 <li key={feature.slug} style={{ ['--i' as string]: i }}>
                   <Link href={`/features/${feature.slug}`} className={preview.slug === feature.slug ? 'is-on' : undefined} onClick={done} onMouseEnter={() => setPreview(feature)} onFocus={() => setPreview(feature)}>
                     <Icon name={feature.icon} size={18} /><span><strong>{feature.name}</strong><small>{feature.everyday}</small></span>
@@ -66,7 +70,7 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
               <div>{featureGroups.map((group) => (
                 <div key={group}>
                   <h3>{group}</h3>
-                  <ul>{features.filter((feature) => feature.group === group && !feature.everyday).map((feature, i) => (
+                  <ul>{all.filter((feature) => feature.group === group && !feature.everyday).map((feature, i) => (
                     <li key={feature.slug} style={{ ['--i' as string]: i + 6 }}>
                       <Link href={`/features/${feature.slug}`} className={preview.slug === feature.slug ? 'is-on' : undefined} onClick={done} onMouseEnter={() => setPreview(feature)} onFocus={() => setPreview(feature)}>{feature.name}</Link>
                     </li>
@@ -97,9 +101,9 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
           <details>
             <summary>Features</summary>
             <p className="site-mobile-tier">Start here: the parts you’ll use every day</p>
-            <ul>{everydayFeatures.map((feature) => <li key={feature.slug}><Link href={`/features/${feature.slug}`} onClick={done}>{feature.name}</Link></li>)}</ul>
+            <ul>{everyday.map((feature) => <li key={feature.slug}><Link href={`/features/${feature.slug}`} onClick={done}>{feature.name}</Link></li>)}</ul>
             <p className="site-mobile-tier">More, when you need it</p>
-            <ul>{features.filter((feature) => !feature.everyday).map((feature) => <li key={feature.slug}><Link href={`/features/${feature.slug}`} onClick={done}>{feature.name}</Link></li>)}</ul>
+            <ul>{all.filter((feature) => !feature.everyday).map((feature) => <li key={feature.slug}><Link href={`/features/${feature.slug}`} onClick={done}>{feature.name}</Link></li>)}</ul>
           </details>
           <Link href="/integrations" onClick={done}>Integrations</Link>
           {links.map(([label, href]) => <Link key={href} href={href} onClick={done}>{label}</Link>)}

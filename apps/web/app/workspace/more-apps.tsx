@@ -8,7 +8,7 @@ import { apiFetch } from './connection-error';
 import type { Favourite } from './favourites';
 import { NavIcon, type IconName } from './nav-icon';
 import { useAuth } from './use-token';
-import { dockCore, moreApps } from './workspace-navigation';
+import type { DockGroup } from './workspace-navigation';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 type Destination = { href: string; key: Key; icon: IconName };
@@ -86,8 +86,8 @@ export function DockProjects({ list, pathname, show, onChange }: { list: Project
  * Typing filters both; arrow keys move between entries, Enter follows the first match, Escape closes and returns to the button.
  * On phones the dock's later destinations (Projects onwards) live here too, at the top.
  */
-export function MoreAppsPanel({ id, destinations, pathname, pinned, projects, canCreate, phone, isActive, onClose, opener }: {
-  id: string; destinations: Map<string, Destination>; pathname: string; pinned: Favourite[]; projects: ReturnType<typeof useProjects>; canCreate: boolean; phone: boolean;
+export function MoreAppsPanel({ core, groups: arranged, id, destinations, pathname, pinned, projects, canCreate, phone, isActive, onClose, opener }: {
+  core: readonly string[]; groups: readonly DockGroup[]; id: string; destinations: Map<string, Destination>; pathname: string; pinned: Favourite[]; projects: ReturnType<typeof useProjects>; canCreate: boolean; phone: boolean;
   isActive: (href: string) => boolean; onClose: (refocus: boolean) => void; opener: RefObject<HTMLButtonElement | null>;
 }) {
   const t = useT();
@@ -104,9 +104,11 @@ export function MoreAppsPanel({ id, destinations, pathname, pinned, projects, ca
     return () => document.removeEventListener('pointerdown', away, true);
   }, [onClose, opener]);
 
+  // On phones the dock shows four, so the rest of it joins the panel's first group.
+  const rest = phone ? core.slice(4) : [];
+  const listed = rest.length ? [{ key: 'dock.g.everyday' as Key, items: [...rest, ...(arranged.find((group) => group.key === 'dock.g.everyday')?.items ?? [])] }, ...arranged.filter((group) => group.key !== 'dock.g.everyday')] : arranged;
   const groups = [
-    ...(phone ? [{ key: 'dock.g.everyday' as Key, items: dockCore.slice(4) as readonly string[] }] : []),
-    ...moreApps.map((group) => ({ key: group.key as Key, items: group.items as readonly string[] })),
+    ...listed,
   ].map((group) => ({ ...group, items: group.items.map((href) => destinations.get(href)!).filter((item) => item && matches(t(item.key))) }))
     .filter((group) => group.items.length > 0);
   const shownPinned = pinned.filter((item) => matches(item.title));

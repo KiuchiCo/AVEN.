@@ -54,6 +54,8 @@ export class AccountService {
       this.prisma.pushSubscription.count({ where: { userId: user.id } }),
       this.prisma.workspaceActivity.count({ where: { actorId: user.id, ...inMine } }),
     ]);
+    const dashboards = await this.prisma.dashboard.findMany({ where: { ownerId: user.id, ...inMine }, select: { workspaceId: true, name: true, layout: true, createdAt: true } });
+    const experience = await this.prisma.experienceProfile.findUnique({ where: { userId: user.id }, select: { data: true, createdAt: true, updatedAt: true } });
     const cut = <T>(rows: T[]) => ({ items: rows.slice(0, EXPORT_ROWS), truncated: rows.length > EXPORT_ROWS });
     return {
       exportedAt: new Date().toISOString(),
@@ -62,7 +64,7 @@ export class AccountService {
       workspaces: memberships.map((member) => ({ id: member.workspace.id, name: member.workspace.name, role: member.role, joinedAt: member.createdAt })),
       tasksCreated: cut(tasksCreated), tasksAssigned: cut(tasksAssigned), documents: cut(documents), knowledgeItems: cut(knowledge),
       taskComments: cut(taskComments), documentComments: cut(documentComments), messages: cut(messages), aiConversations: conversations,
-      favourites, files: cut(files), calendarConnections, pushDevices, activityEntries: activityCount,
+      favourites, dashboards, experience, files: cut(files), calendarConnections, pushDevices, activityEntries: activityCount,
     };
   }
 
@@ -93,6 +95,9 @@ export class AccountService {
       await transaction.task.updateMany({ where: { assigneeId: user.id }, data: { assigneeId: null } });
       await transaction.pushSubscription.deleteMany({ where: { userId: user.id } });
       await transaction.favourite.deleteMany({ where: { userId: user.id } });
+      // Personal dashboards can hold notes and lists the person typed.
+      await transaction.dashboard.deleteMany({ where: { ownerId: user.id } });
+      await transaction.experienceProfile.deleteMany({ where: { userId: user.id } });
       await transaction.channelRead.deleteMany({ where: { userId: user.id } });
       await transaction.channelMember.deleteMany({ where: { userId: user.id } });
       await transaction.calendarConnection.deleteMany({ where: { connectedById: user.id } });

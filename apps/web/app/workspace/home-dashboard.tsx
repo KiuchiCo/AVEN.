@@ -40,9 +40,38 @@ function activityLink(entityType: string, entityId: string) {
   return '/workspace/activity';
 }
 
-export function HomeDashboard() {
-  const { getToken } = useAuth();
+/** The standard Home's sections as dashboard widgets, so a person's own Home starts with what they already see. */
+const asWidget: Record<string, string> = { stats: 'workspaceStats', nextUp: 'tasks', events: 'agenda', insights: 'pulse', projects: 'projects', documents: 'documents', activity: 'activity' };
+
+/** The AVEN Intelligence panel on Home's right. It is not a widget: no customisation moves or removes it. */
+export function HomeIntelligence() {
   const router = useRouter();
+  const t = useT();
+  const [ask, setAsk] = useState('');
+  function submitAsk(event: FormEvent) { event.preventDefault(); const text = ask.trim(); router.push(text ? `/workspace/intelligence?q=${encodeURIComponent(text)}` : '/workspace/intelligence'); }
+  return (
+      <aside className="home-ai" aria-label={t('ai.aria')}>
+        <div className="home-ai__head"><Icon name="sparkle" size={26} /><h2>{t('ai.title')}</h2></div>
+        <h3>{t('ai.heading')}</h3>
+        <p>{t('ai.blurb')}</p>
+        <ul>
+          <li><Link href="/workspace/intelligence"><span><Icon name="sparkle" size={22} /></span><div><strong>{t('ai.daily')}</strong><small>{t('ai.dailySub')}</small></div></Link></li>
+          <li><Link href="/workspace/search"><span><Icon name="search" size={22} /></span><div><strong>{t('ai.find')}</strong><small>{t('ai.findSub')}</small></div></Link></li>
+          <li><Link href="/workspace/intelligence"><span><Icon name="paper" size={22} /></span><div><strong>{t('ai.action')}</strong><small>{t('ai.actionSub')}</small></div></Link></li>
+          <li><Link href={`/workspace/intelligence?q=${encodeURIComponent(t('ai.deepPrompt'))}`}><span><Icon name="target" size={22} /></span><div><strong>{t('ai.deep')}</strong><small>{t('ai.deepSub')}</small></div></Link></li>
+        </ul>
+        <form onSubmit={submitAsk}>
+          <label className="visually-hidden" htmlFor="home-ask">{t('ai.ask')}</label>
+          <input id="home-ask" value={ask} maxLength={500} placeholder={t('ai.askPlaceholder')} onChange={(event) => setAsk(event.target.value)} />
+          <button aria-label={t('ai.ask')} disabled={!ask.trim()}><Icon name="arrow" size={18} /></button>
+        </form>
+        <div className="home-ai__chips">{[t('ai.chipDay'), t('ai.chipWeek'), t('ai.chipProject')].map((chip) => <Link key={chip} href={`/workspace/intelligence?q=${encodeURIComponent(chip)}`}>{chip}</Link>)}</div>
+      </aside>
+  );
+}
+
+export function HomeDashboard({ onCustomised }: { onCustomised?: () => void }) {
+  const { getToken } = useAuth();
   const t = useT();
   const { workspace } = useWorkspaceSession();
   const [briefing, setBriefing] = useState<Briefing | null>(null);
@@ -52,7 +81,6 @@ export function HomeDashboard() {
   const [customising, setCustomising] = useState(false);
   const [saving, setSaving] = useState(false);
   const [recentTab, setRecentTab] = useState<'ALL' | 'DOCUMENTS' | 'PROJECTS'>('ALL');
-  const [ask, setAsk] = useState('');
 
   const request = useCallback(async (path: string, init?: RequestInit) => {
     const token = await getToken();
@@ -84,7 +112,20 @@ export function HomeDashboard() {
     try { await request(`/workspaces/${workspace.id}/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify({ status: 'COMPLETED' }) }); const [b, s] = await load(); setBriefing(b); setSummary(s); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not complete that task.'); }
   }
-  function submitAsk(event: FormEvent) { event.preventDefault(); const text = ask.trim(); router.push(text ? `/workspace/intelligence?q=${encodeURIComponent(text)}` : '/workspace/intelligence'); }
+  async function makeOwn() {
+    if (!summary) return;
+    setSaving(true); setError('');
+    try {
+      const base = `/workspaces/${workspace.id}/dashboards`;
+      const list = await request(base) as { presets: { key: string; layout: { widget: string }[] }[]; dashboards: { id: string; preset: string | null; scope: string }[] };
+      const hiddenNow = new Set(summary.hiddenWidgets.map((id) => asWidget[id]));
+      const mine = list.dashboards.find((item) => item.preset === 'home' && item.scope === 'PERSONAL')
+        ?? await request(base, { method: 'POST', body: JSON.stringify({ preset: 'home', layout: list.presets.find((item) => item.key === 'home')!.layout.filter((item) => !hiddenNow.has(item.widget)) }) }) as { id: string };
+      await request(`${base}/home`, { method: 'PUT', body: JSON.stringify({ dashboardId: mine.id }) });
+      onCustomised?.();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+    finally { setSaving(false); }
+  }
 
   const shown = (id: string) => !summary?.hiddenWidgets.includes(id);
   const today = now ?? new Date();
@@ -111,6 +152,7 @@ export function HomeDashboard() {
             <p className="home-hero__sub">{t('home.sub')}</p>
           </div>
           <Link className="home-customise" href="/workspace/intelligence/dashboards">{t('sy.dash.commandLink')}</Link>
+          {workspace.role === 'GUEST' ? null : <button type="button" className="home-customise" onClick={() => void makeOwn()} disabled={!summary || saving}>{t('dash.customise')}</button>}
           <button type="button" className="home-customise" aria-expanded={customising} onClick={() => setCustomising((open) => !open)} disabled={!summary}><Icon name="grid" size={18} />{customising ? t('home.done') : t('home.customise')}</button>
         </header>
         {customising && summary && <fieldset className="home-customise-panel" disabled={saving}>
@@ -167,23 +209,7 @@ export function HomeDashboard() {
         </>}
       </div>
 
-      <aside className="home-ai" aria-label={t('ai.aria')}>
-        <div className="home-ai__head"><Icon name="sparkle" size={26} /><h2>{t('ai.title')}</h2></div>
-        <h3>{t('ai.heading')}</h3>
-        <p>{t('ai.blurb')}</p>
-        <ul>
-          <li><Link href="/workspace/intelligence"><span><Icon name="sparkle" size={22} /></span><div><strong>{t('ai.daily')}</strong><small>{t('ai.dailySub')}</small></div></Link></li>
-          <li><Link href="/workspace/search"><span><Icon name="search" size={22} /></span><div><strong>{t('ai.find')}</strong><small>{t('ai.findSub')}</small></div></Link></li>
-          <li><Link href="/workspace/intelligence"><span><Icon name="paper" size={22} /></span><div><strong>{t('ai.action')}</strong><small>{t('ai.actionSub')}</small></div></Link></li>
-          <li><Link href={`/workspace/intelligence?q=${encodeURIComponent(t('ai.deepPrompt'))}`}><span><Icon name="target" size={22} /></span><div><strong>{t('ai.deep')}</strong><small>{t('ai.deepSub')}</small></div></Link></li>
-        </ul>
-        <form onSubmit={submitAsk}>
-          <label className="visually-hidden" htmlFor="home-ask">{t('ai.ask')}</label>
-          <input id="home-ask" value={ask} maxLength={500} placeholder={t('ai.askPlaceholder')} onChange={(event) => setAsk(event.target.value)} />
-          <button aria-label={t('ai.ask')} disabled={!ask.trim()}><Icon name="arrow" size={18} /></button>
-        </form>
-        <div className="home-ai__chips">{[t('ai.chipDay'), t('ai.chipWeek'), t('ai.chipProject')].map((chip) => <Link key={chip} href={`/workspace/intelligence?q=${encodeURIComponent(chip)}`}>{chip}</Link>)}</div>
-      </aside>
+      <HomeIntelligence />
     </section>
   );
 }

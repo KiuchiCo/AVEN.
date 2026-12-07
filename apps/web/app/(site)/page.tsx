@@ -3,6 +3,10 @@ import { loadPlans, formatPrice } from './plans';
 import { Finale, PlanCards } from './site-parts';
 import { isSignedIn } from './site-auth';
 import { pageMeta, siteUrl } from './site-meta';
+import { getExperience, visitorChoices } from '../experience/server';
+import { byPriority, featureOfSlug } from '../experience/shared';
+import { ExperienceButton, PageViewed } from '../experience/site-experience-button';
+import { defaultObjectiveSlots } from '../experience/slots';
 import { HeroStage } from './demos/hero-stage';
 import { Chaos } from './demos/chaos';
 import { DayStory } from './demos/day-story';
@@ -40,7 +44,14 @@ const steps = [
 const words = (text: string) => text.split(' ').map((word, i) => <span key={word + i} className="site-line site-word"><span style={{ ['--i' as string]: i }}>{word}</span></span>);
 
 export default async function HomePage() {
-  const [plans, signedIn] = await Promise.all([loadPlans(), isSignedIn()]);
+  const [plans, signedIn, experience, choices] = await Promise.all([loadPlans(), isSignedIn(), getExperience(['home.hero', ...defaultObjectiveSlots]), visitorChoices()]);
+  const hero = experience?.content['home.hero'];
+  const priorities = experience?.config.featurePriorities ?? [];
+  const usecases = experience?.config.objectives.flatMap((objective) => experience.content[`usecase.${objective}`] ?? []) ?? [];
+  const everyday = byPriority(everydayFeatures, (item) => featureOfSlug(item.slug), priorities);
+  // The audience card that matches comes first; all three stay.
+  const first = ({ student: 'Students', freelancer: 'Freelancers and individuals', business_owner: 'Small teams', construction: 'Small teams', entrepreneur: 'Small teams' } as Record<string, string>)[experience?.config.audience ?? ''];
+  const groups = [...audiences].sort((a, b) => Number(b.title === first) - Number(a.title === first));
   const from = plans?.filter((plan) => plan.priceCents).map((plan) => plan.priceCents!);
   const offers = plans?.filter((plan) => plan.priceCents !== null).map((plan) => ({ '@type': 'Offer', name: plan.name, price: (plan.priceCents! / 100).toFixed(2), priceCurrency: 'AUD' }));
   const structured = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'AVEN.', applicationCategory: 'BusinessApplication', operatingSystem: 'Web', url: siteUrl, description: metadata.description, ...(offers?.length ? { offers } : {}) };
@@ -52,20 +63,31 @@ export default async function HomePage() {
       <section className="site-hero2">
         <div className="site-wrap site-hero2-grid">
           <div className="site-hero2-copy">
-            <p className="site-kicker">For students, freelancers and small teams</p>
-            <h1 className="site-display-xl" aria-label="Your entire world, organised.">
+            <p className="site-kicker">{hero?.kicker ?? 'For students, freelancers and small teams'}</p>
+            {hero?.headline ? <h1 className="site-display-xl">{hero.headline}</h1> : <h1 className="site-display-xl" aria-label="Your entire world, organised.">
               <span aria-hidden="true">{words('Your entire world,')}<span className="site-line site-word"><span style={{ ['--i' as string]: 3 }}><em>organised</em><span className="site-dot" /></span></span></span>
-            </h1>
-            <p className="site-hero2-lead">One app for your to-do list, projects, notes, files, calendar and team chat, with an AI helper that suggests changes and only makes them when you say yes.</p>
+            </h1>}
+            <p className="site-hero2-lead">{hero?.lead ?? 'One app for your to-do list, projects, notes, files, calendar and team chat, with an AI helper that suggests changes and only makes them when you say yes.'}</p>
             <div className="site-actions">
-              <Link className="site-button site-button-large" href={signedIn ? '/workspace' : '/sign-up'}>{signedIn ? 'Open AVEN.' : 'Start free'} <span className="site-arrow" aria-hidden="true">→</span></Link>
-              <Link className="site-button-quiet site-button-large" href="#how">See how it works</Link>
+              <Link className="site-button site-button-large" href={signedIn ? '/workspace' : '/sign-up'}>{signedIn ? 'Open AVEN.' : hero?.cta ?? 'Start free'} <span className="site-arrow" aria-hidden="true">→</span></Link>
+              <Link className="site-button-quiet site-button-large" href="#how">{hero?.ctaSecondary ?? 'See how it works'}</Link>
             </div>
             <p className="site-hero2-meta"><span>Free plan, no card needed</span>{from?.length ? <span>Paid plans from {formatPrice(Math.min(...from))} a month</span> : null}<span>English, Deutsch, Français, Español</span></p>
+            <div className="xp-flush"><ExperienceButton signedIn={signedIn} initial={choices.own} /></div>
+            {experience ? <PageViewed audience={experience.config.audience} page="/" /> : null}
           </div>
           <HeroStage />
         </div>
       </section>
+
+      {usecases.length ? (
+        <section className="site-section site-section-sand" aria-labelledby="goals-title">
+          <div className="site-wrap">
+            <div className="site-section-head"><p className="site-kicker">Your goals first</p><h2 className="site-statement" id="goals-title">What you came to <em>do</em>.</h2></div>
+            <ul className="site-audiences">{usecases.map((item) => <li key={item.key}><h3 className="site-h3">{item.title}</h3><p className="site-body">{item.body}</p>{item.href ? <Link className="site-arrow-link" href={item.href}>{item.title}</Link> : null}</li>)}</ul>
+          </div>
+        </section>
+      ) : null}
 
       <section className="site-section">
         <div className="site-wrap site-chaos">
@@ -85,7 +107,7 @@ export default async function HomePage() {
             <h2 className="site-statement" id="who-title">Made for students, freelancers and <em>small teams</em>.</h2>
           </div>
           <ul className="site-audiences">
-            {audiences.map((item) => <li key={item.title}><Icon name={item.icon} size={22} /><h3 className="site-h3">{item.title}</h3><p className="site-body">{item.body}</p><Link className="site-arrow-link" href={item.href}>{item.link}</Link></li>)}
+            {groups.map((item) => <li key={item.title}><Icon name={item.icon} size={22} /><h3 className="site-h3">{item.title}</h3><p className="site-body">{item.body}</p><Link className="site-arrow-link" href={item.href}>{item.link}</Link></li>)}
           </ul>
         </div>
       </section>
@@ -107,7 +129,7 @@ export default async function HomePage() {
             <p className="site-kicker">What’s inside</p>
             <h2 className="site-statement" id="core-title">The parts you’ll use <em>every day</em>.</h2>
           </div>
-          <ul className="site-core">{everydayFeatures.map((item) => <li key={item.slug}><Link className="site-core-link" href={`/features/${item.slug}`}><Icon name={item.icon} size={22} /><strong>{item.name}</strong><span>{item.everyday}</span></Link></li>)}</ul>
+          <ul className="site-core">{everyday.map((item) => <li key={item.slug}><Link className="site-core-link" href={`/features/${item.slug}`}><Icon name={item.icon} size={22} /><strong>{item.name}</strong><span>{item.everyday}</span></Link></li>)}</ul>
           <p className="site-actions"><Link className="site-arrow-link" href="/product#modules">See all 21 parts</Link></p>
         </div>
       </section>

@@ -13,6 +13,8 @@ export class DashboardsController {
   constructor(private readonly dashboards: DashboardsService) {}
   @Get() list(@CurrentIdentity() who: Who, @ws() id: string) { return this.dashboards.list(who, id); }
   @Post() create(@CurrentIdentity() who: Who, @ws() id: string, @Body() body: unknown) { return this.dashboards.create(who, id, body); }
+  @Put('order') order(@CurrentIdentity() who: Who, @ws() id: string, @Body() body: unknown) { return this.dashboards.reorder(who, id, body); }
+  @Post('suggest') suggest(@CurrentIdentity() who: Who, @ws() id: string, @Body() body: unknown) { return this.dashboards.suggest(who, id, body); }
   @Put('home') home(@CurrentIdentity() who: Who, @ws() id: string, @Body() body: unknown) { return this.dashboards.setHome(who, id, body); }
   @Patch(':dashboardId') update(@CurrentIdentity() who: Who, @ws() id: string, @did() dashboardId: string, @Body() body: unknown) { return this.dashboards.update(who, id, dashboardId, body); }
   @Post(':dashboardId/duplicate') duplicate(@CurrentIdentity() who: Who, @ws() id: string, @did() dashboardId: string) { return this.dashboards.duplicate(who, id, dashboardId); }

@@ -8,6 +8,7 @@ import { Icon } from '../home-icons';
 import { useFavourites } from '../favourites';
 import { messageOf, useProjectApi } from '../projects/project-api';
 import { ConfirmDialog, LoadingBlock, Notice } from '../projects/project-ui';
+import { useExperienceContent } from '../experience-context';
 import { EmptyState, PageHeader, PillTabs } from '../ui';
 import { BulkBar, Breadcrumbs, EntryList, ViewSwitcher, type Entry, type MenuAction } from './library-ui';
 import { CreateDocumentModal, FiltersPanel, MoveDialog, NameDialog, sortLabel } from './library-dialogs';
@@ -21,6 +22,7 @@ type Dialog = { kind: 'create' } | { kind: 'newFolder' } | { kind: 'renameDoc'; 
 /** The Documents page: browse, search, filter and organise documents and folders, in a list or a grid. */
 export function DocumentsBrowser() {
   const t = useT();
+  const own = useExperienceContent('empty.documents');
   const router = useRouter();
   const params = useSearchParams();
   const { getToken } = useAuth();
@@ -145,7 +147,7 @@ export function DocumentsBrowser() {
       onDownload={() => void run(async () => { for (const doc of selectedDocs) { await exportDoc(doc, 'docx'); await new Promise((resolve) => window.setTimeout(resolve, 400)); } })} />}
 
     {loading ? <LoadingBlock rows={4} label={t('doc.loading')} />
-      : docs.length === 0 && folders.length === 0 ? <EmptyState art="stack" title={t('doc.empty')} text={t('dl.emptyText')}><button type="button" className="rd-btn" onClick={() => setDialog({ kind: 'create' })}><Icon name="plus" size={18} />{t('dl.create')}</button></EmptyState>
+      : docs.length === 0 && folders.length === 0 ? <EmptyState art="stack" title={own?.title ?? t('doc.empty')} text={own?.body ?? t('dl.emptyText')}><button type="button" className="rd-btn" onClick={() => setDialog({ kind: 'create' })}><Icon name="plus" size={18} />{t('dl.create')}</button></EmptyState>
         : entries.length === 0 && nav !== 'PROJECT' ? (filtering ? <EmptyState art="search" title={t('doc.noMatch')} text={t('dl.noMatchText')}><button type="button" className="rd-btn rd-btn--soft" onClick={() => { setQuery(''); setAdvanced(noAdvanced); setNav('ALL'); }}>{t('pj.clearFilters')}</button></EmptyState>
           : <EmptyState art="folder" title={t('dl.emptyFolder')} text={t('dl.emptyFolderText')}><button type="button" className="rd-btn" onClick={() => setDialog({ kind: 'create' })}><Icon name="plus" size={18} />{t('dl.create')}</button></EmptyState>)
           : nav === 'PROJECT' ? (result.sections.length === 0 ? <EmptyState art="search" title={t('doc.noMatch')} /> : <div className="dl-sections">{result.sections.map((section) => <section key={section.key}><h3 className="dl-subhead">{section.title ?? t('doc.noProject')}</h3>

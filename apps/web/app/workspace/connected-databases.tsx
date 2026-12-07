@@ -395,7 +395,7 @@ export function DatabasesWorkspace() {
     try {
       await request(`/workspaces/${workspace.id}/databases/${selected.id}/properties/${encodeURIComponent(propertyId)}/statuses`, { method: 'PATCH', body: JSON.stringify(change) });
       await reload();
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not change the statuses.'); throw reason; }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : t('db.status.saveFailed')); throw reason; }
     finally { setBusy(false); }
   }
 

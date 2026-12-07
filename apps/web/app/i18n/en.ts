@@ -1,8 +1,12 @@
 /** English is the source: every other dictionary must have exactly these keys, and the same {placeholders}. */
 import { systemsEn } from './systems-en.ts';
+import { dashEn } from './dash-en.ts';
+import { expEn } from './exp-en.ts';
 
 export const en = {
   ...systemsEn,
+  ...dashEn,
+  ...expEn,
   'nav.home': 'Home', 'nav.inbox': 'Inbox', 'nav.calendar': 'Calendar', 'nav.tasks': 'My Tasks', 'nav.labels': 'Task Labels', 'nav.projects': 'Projects', 'nav.documents': 'Documents',
   'nav.messages': 'Messages', 'nav.whiteboards': 'Whiteboards', 'nav.files': 'Files', 'nav.knowledge': 'Knowledge', 'nav.databases': 'Databases', 'nav.intelligence': 'Intelligence',
   'nav.automations': 'Automations', 'nav.analytics': 'Analytics', 'nav.activity': 'Activity', 'nav.people': 'People',
@@ -11,7 +15,7 @@ export const en = {
 'shell.searchPlaceholder': 'Search or ask AVEN…', 'shell.create': 'Create', 'shell.createHint': 'Start with a section', 'shell.createTasks': 'Tasks',
   'shell.plan': '{name} Plan', 'shell.pageSearch': 'Search', 'shell.pageWorkspace': 'Workspace', 'shell.unread': '{n} unread',
   'home.aria': 'Workspace dashboard',
-  'home.sub': 'Here’s your day at a glance.', 'home.customise': 'Customise', 'home.done': 'Done', 'home.showOn': 'Show on your dashboard', 'home.loading': 'Loading your workspace…',
+  'home.sub': 'Here’s your day at a glance.', 'home.customise': 'Show or hide', 'home.done': 'Done', 'home.showOn': 'Show on your dashboard', 'home.loading': 'Loading your workspace…',
   'widget.stats': 'Summary tiles', 'widget.nextUp': 'Priority tasks', 'widget.events': 'Today', 'widget.insights': 'AI briefing', 'widget.projects': 'Project progress', 'widget.documents': 'Recent', 'widget.activity': 'Recent activity',
   'home.tile.tasks': 'Tasks', 'home.tile.meetings': 'Meetings', 'home.tile.deadlines': 'Deadlines', 'home.tile.projects': 'Projects',
   'home.cap.open': 'Open', 'home.cap.openOverdue': 'Open · {n} overdue', 'home.cap.today': 'Today', 'home.cap.thisWeek': 'This week', 'home.cap.active': 'Active',
@@ -1031,6 +1035,7 @@ export const en = {
   'db.status.new': "New status",
   'db.status.add': "Add",
   'db.status.save': "Save statuses",
+  'db.status.saveFailed': "Could not change the statuses.",
   'db.status.hint': "The order is the order of board columns. Renaming a status keeps its records; a status that records still use can only be removed once you choose where they go.",
   'db.choose': "Choose…",
   'db.apply': "Apply",

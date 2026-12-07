@@ -43,3 +43,19 @@ export const moreApps = [
   { key: 'dock.g.team', items: ['/workspace/meetings', '/workspace/decisions', '/workspace/intake', '/workspace/members'] },
   { key: 'dock.g.run', items: ['/workspace/automations', '/workspace/approvals', '/workspace/analytics', '/workspace/activity', '/workspace/labels', '/workspace/search', '/workspace/settings'] },
 ] as const satisfies readonly { key: Key; items: readonly string[] }[];
+
+export type DockGroup = { key: Key; items: readonly string[] };
+/**
+ * The dock rearranged for an order, Home always first. A suggested order only reorders the main apps already on the dock; an order the
+ * person made themselves may also bring other apps onto it. Without an order it is exactly the standard dock. Nothing is ever removed.
+ */
+export function arrangeDock(order?: readonly string[] | null, own = false): { core: readonly string[]; groups: readonly DockGroup[] } {
+  if (!order?.length) return { core: dockCore, groups: moreApps };
+  const places = new Set<string>([...dockCore, ...moreApps.flatMap((group) => group.items)]);
+  const ranked = [...new Set(order)].filter((href) => places.has(href) && href !== '/workspace' && href !== '/workspace/search' && href !== '/workspace/settings');
+  const rank = (href: string) => { const at = ranked.indexOf(href); return at < 0 ? ranked.length : at; };
+  const core: string[] = own ? [...new Set<string>(['/workspace', ...ranked, ...dockCore])].slice(0, dockCore.length) : ['/workspace', ...dockCore.filter((href) => href !== '/workspace').sort((a, b) => rank(a) - rank(b))];
+  const left = (items: readonly string[]) => items.filter((href) => !core.includes(href)).sort((a, b) => rank(a) - rank(b));
+  const groups: DockGroup[] = [{ key: 'dock.g.everyday', items: left(dockCore) }, ...moreApps.map((group) => ({ key: group.key, items: left(group.items) }))];
+  return { core, groups: groups.filter((group) => group.items.length) };
+}
