@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { viewerOf, visibleProjectWhere, visibleTaskWhere } from '../productivity/project-rules.js';
+import { hiddenLinksFor, viewerOf, visibleProjectWhere, visibleTaskWhere } from '../productivity/project-rules.js';
 import { EntitlementsService } from '../billing/entitlements.service.js';
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
@@ -116,10 +116,13 @@ export class AiService {
     const userId = await requireWorkspaceMember(this.prisma, identity, workspaceId);
     const conversation = await this.own(userId, workspaceId, conversationId);
     const rows = await this.prisma.aiMessage.findMany({ where: { conversationId, kind: 'text' }, orderBy: { createdAt: 'asc' } });
+    // Old answers keep what they cited and proposed; access can be lost since, so hidden work is dropped when the history is read.
+    const hidden = await hiddenLinksFor(this.prisma, workspaceId, userId);
     const messages = rows.map((row) => ({
       id: row.id, role: row.role, createdAt: row.createdAt,
       text: (row.content as LlmBlock[]).filter((block) => block.type === 'text').map((block) => (block as { text: string }).text).join(''),
-      citations: row.citations as SourceRef[], actions: row.pendingActions as PendingAction[],
+      citations: (row.citations as SourceRef[]).filter((source) => !hidden.has(source.id)),
+      actions: (row.pendingActions as PendingAction[]).filter((action) => !['taskId', 'projectId'].some((key) => hidden.has(String((action.input as Record<string, unknown> | undefined)?.[key] ?? '')))),
     })).filter((message) => message.text || message.actions.length);
     return { id: conversation.id, title: conversation.title, agentKey: conversation.agentKey, messages };
   }

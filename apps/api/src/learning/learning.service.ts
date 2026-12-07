@@ -21,9 +21,24 @@ export class LearningService {
 
   private visible(ctx: MemberContext): Prisma.LearningPackWhereInput { return { workspaceId: ctx.workspaceId, OR: [{ createdById: ctx.userId }, { visibility: 'WORKSPACE' }] }; }
 
+  /** Ids of documents and Knowledge items inside team-only projects this person is outside. A pack built from one is not theirs to see, whoever shared it. */
+  private async hiddenSources(ctx: MemberContext) {
+    const projects = [...ctx.hidden];
+    if (!projects.length) return new Set<string>();
+    const [documents, items] = await Promise.all([
+      this.prisma.document.findMany({ where: { workspaceId: ctx.workspaceId, projectId: { in: projects } }, select: { id: true } }),
+      this.prisma.knowledgeItem.findMany({ where: { workspaceId: ctx.workspaceId, projectId: { in: projects } }, select: { id: true } }),
+    ]);
+    return new Set([...documents, ...items].map((row) => row.id));
+  }
+
+  private usesHidden(pack: { sources: unknown }, hidden: Set<string>) {
+    return Array.isArray(pack.sources) && (pack.sources as { id?: string }[]).some((source) => source?.id && hidden.has(source.id));
+  }
+
   private async pack(ctx: MemberContext, packId: string) {
     const pack = await this.prisma.learningPack.findFirst({ where: { id: packId, AND: [this.visible(ctx)] }, include: { items: { orderBy: { createdAt: 'asc' } } } });
-    if (!pack) throw new NotFoundException('Study pack not found.');
+    if (!pack || this.usesHidden(pack, await this.hiddenSources(ctx))) throw new NotFoundException('Study pack not found.');
     return pack;
   }
 
@@ -34,7 +49,8 @@ export class LearningService {
       this.prisma.learningCardState.groupBy({ by: ['packId'], where: { workspaceId, userId: ctx.userId, dueAt: { lte: new Date() } }, _count: true }),
     ]);
     const dueBy = new Map(due.map((row) => [row.packId, row._count]));
-    return packs.map((pack) => ({ ...pack, mine: pack.createdById === ctx.userId, due: dueBy.get(pack.id) ?? 0 }));
+    const hidden = await this.hiddenSources(ctx);
+    return packs.filter((pack) => !this.usesHidden(pack, hidden)).map((pack) => ({ ...pack, mine: pack.createdById === ctx.userId, due: dueBy.get(pack.id) ?? 0 }));
   }
 
   /** Builds a pack from sources the person can read (documents in visible projects, Knowledge items). */
@@ -86,7 +102,10 @@ export class LearningService {
     const states = await this.prisma.learningCardState.findMany({ where: { workspaceId, userId: ctx.userId, dueAt: { lte: new Date() } }, orderBy: { dueAt: 'asc' }, take: 30, include: { item: { select: { id: true, kind: true, prompt: true, answer: true, choices: true, citation: true, packId: true } } } });
     const week = await this.prisma.learningCardState.findMany({ where: { workspaceId, userId: ctx.userId, dueAt: { lte: new Date(Date.now() + 7 * 86_400_000) } }, select: { dueAt: true } });
     const forecast = Array.from({ length: 7 }, (_, index) => { const end = Date.now() + (index + 1) * 86_400_000; return { day: new Date(end - 86_400_000).toISOString().slice(0, 10), due: week.filter((state) => state.dueAt.getTime() <= end && (index === 0 || state.dueAt.getTime() > end - 86_400_000)).length }; });
-    return { cards: states.map((state) => ({ ...state.item, dueAt: state.dueAt, repetitions: state.repetitions })), forecast };
+    // A card from a pack whose source the person can no longer see (they left the project) is not shown.
+    const hidden = await this.hiddenSources(ctx);
+    const blocked = hidden.size ? new Set((await this.prisma.learningPack.findMany({ where: { id: { in: [...new Set(states.map((state) => state.packId))] } }, select: { id: true, sources: true } })).filter((pack) => this.usesHidden(pack, hidden)).map((pack) => pack.id)) : new Set<string>();
+    return { cards: states.filter((state) => !blocked.has(state.packId)).map((state) => ({ ...state.item, dueAt: state.dueAt, repetitions: state.repetitions })), forecast };
   }
 
   private async record(ctx: MemberContext, itemId: string, packId: string, result: { correct: boolean; grade: number }, mode: 'STUDY' | 'EXAM') {

@@ -10,6 +10,7 @@ import { readApiEnvironment } from '../config/api-environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { aiPolicyFor } from '../approvals/approvals.service.js';
+import { visibleTaskWhere } from '../productivity/project-rules.js';
 import { ProductivityService } from '../productivity/productivity.service.js';
 import { workflowContext } from './workflow-context.js';
 import { sendWebhook, WebhookError } from './webhook.js';
@@ -26,7 +27,7 @@ class StepError extends Error { constructor(message: string, readonly retry: boo
 
 type Cursor = { path?: Path; vars?: { steps: Record<string, { output: string }> } };
 type RunWithWorkflow = Prisma.WorkflowRunGetPayload<{ include: { workflow: true } }>;
-type Owner = { userId: string; identity: { issuer: string; subject: string } };
+type Owner = { userId: string; role: 'OWNER' | 'ADMINISTRATOR' | 'MANAGER' | 'MEMBER' | 'GUEST'; identity: { issuer: string; subject: string } };
 type StepResult = { summary: string; output?: string; arm?: 'then' | 'else'; waitMinutes?: number };
 
 /**
@@ -122,7 +123,7 @@ export class WorkflowRunner implements OnModuleInit, OnModuleDestroy {
       if (!step) break;
       const startedAt = new Date();
       try {
-        const vars = await this.vars(run, workflow.name, trigger, outputs);
+        const vars = await this.vars(run, workflow.name, trigger, outputs, owner);
         const result = await this.runStep(step, { run, workflow, owner, vars });
         await this.prisma.workflowStepRun.create({ data: { runId: run.id, stepId: step.id, type: step.type, status: 'SUCCEEDED', attempt: attempts + 1, summary: result.summary.slice(0, 500), startedAt, finishedAt: new Date() } });
         if (result.output !== undefined) outputs[step.id] = { output: result.output };
@@ -171,11 +172,12 @@ export class WorkflowRunner implements OnModuleInit, OnModuleDestroy {
   private async owner(workspaceId: string, userId: string): Promise<Owner | null> {
     const membership = await this.prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId, userId } }, select: { role: true, user: { select: { identityIssuer: true, identitySubject: true } } } });
     if (!membership || membership.role === 'GUEST' || !membership.user.identityIssuer || !membership.user.identitySubject) return null;
-    return { userId, identity: { issuer: membership.user.identityIssuer, subject: membership.user.identitySubject } };
+    return { userId, role: membership.role, identity: { issuer: membership.user.identityIssuer, subject: membership.user.identitySubject } };
   }
 
-  private async vars(run: RunWithWorkflow, workflowName: string, trigger: { type: string; taskId?: string }, outputs: Record<string, { output: string }>): Promise<Vars> {
-    const task = trigger.taskId ? await this.prisma.task.findFirst({ where: { id: trigger.taskId, workspaceId: run.workspaceId } }) : null;
+  private async vars(run: RunWithWorkflow, workflowName: string, trigger: { type: string; taskId?: string }, outputs: Record<string, { output: string }>, owner: Owner): Promise<Vars> {
+    // The run acts as its owner, so it reads only tasks the owner may see: a team-only project's tasks stay out of messages, webhooks and prompts.
+    const task = trigger.taskId ? await this.prisma.task.findFirst({ where: { id: trigger.taskId, workspaceId: run.workspaceId, ...visibleTaskWhere(owner) } }) : null;
     return {
       task: task ? { title: task.title, description: task.description ?? '', status: task.status, priority: task.priority, labels: task.labels, assigneeId: task.assigneeId, projectId: task.projectId, dueAt: task.dueAt?.toISOString() ?? null } : null,
       trigger: triggerVars(trigger), steps: outputs, workflow: { name: workflowName }, now: new Date(),

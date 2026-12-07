@@ -7,7 +7,7 @@ import { readApiEnvironment, type AiTier } from '../config/api-environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 
-export type Budget = { perRun: number; workspaceLeft: number | null; memberLeft: number | null; resetsAt: Date };
+export type Budget = { plan?: string; perRun: number; workspaceLeft: number | null; memberLeft: number | null; resetsAt: Date };
 /** One model call: who pays, what for, on which tier. credits and model are filled in once the call ends. */
 export type Meter = { workspaceId: string; userId: string; purpose: string; tier: AiTier; reason?: string | null; conversationId?: string | null; runId?: string | null; attempt?: number | null; escalation?: string | null; credits?: number; model?: string; id?: string };
 type Db = PrismaService | Prisma.TransactionClient;
@@ -39,16 +39,16 @@ export class AiBudgetService {
   constructor(private readonly prisma: PrismaService, private readonly entitlements: EntitlementsService) {}
 
   async budget(workspaceId: string, userId: string, db: Db = this.prisma): Promise<Budget> {
-    const [allowance, policy] = await Promise.all([this.entitlements.aiAllowance(workspaceId, db), aiPolicyFor(db, workspaceId)]);
+    const [allowance, policy, entitlements] = await Promise.all([this.entitlements.aiAllowance(workspaceId, db), aiPolicyFor(db, workspaceId), this.entitlements.forWorkspace(workspaceId, db)]);
     const memberCap = policy.memberMonthlyCredits;
     const memberUsed = memberCap === null ? 0 : (await db.aiUsage.aggregate({ where: { workspaceId, userId, createdAt: { gte: allowance.start, lt: allowance.end } }, _sum: { credits: true } }))._sum.credits ?? 0;
-    return { perRun: policy.maxCreditsPerRun, workspaceLeft: allowance.limit === null ? null : Math.max(0, allowance.limit - allowance.used), memberLeft: memberCap === null ? null : Math.max(0, memberCap - memberUsed), resetsAt: allowance.end };
+    return { plan: entitlements.plan.name, perRun: policy.maxCreditsPerRun, workspaceLeft: allowance.limit === null ? null : Math.max(0, allowance.limit - allowance.used), memberLeft: memberCap === null ? null : Math.max(0, memberCap - memberUsed), resetsAt: allowance.end };
   }
 
   private refuse(budget: Budget, spentThisRun = 0) {
-    if (budget.workspaceLeft !== null && budget.workspaceLeft <= 0) throw new HttpException(`This workspace has used its AI credits for this billing month. They reset on ${resetDay(budget.resetsAt)}.`, 402);
-    if (budget.memberLeft !== null && budget.memberLeft <= 0) throw new HttpException('You have used your personal AI credits for this month, as set in the workspace’s AI policy.', 402);
-    if (spentThisRun >= budget.perRun) throw new HttpException(`This run reached its limit of ${budget.perRun} credits, set in the workspace’s AI policy.`, 402);
+    if (budget.workspaceLeft !== null && budget.workspaceLeft <= 0) { const date = resetDay(budget.resetsAt); throw new HttpException({ message: `This workspace has used the AI credits included in the ${budget.plan ?? 'current'} plan for this billing month. They reset on ${date}.`, code: 'ai_credits_workspace', params: { date } }, 402); }
+    if (budget.memberLeft !== null && budget.memberLeft <= 0) throw new HttpException({ message: 'You have used your personal AI credits for this month, as set in the workspace’s AI policy.', code: 'ai_credits_member' }, 402);
+    if (spentThisRun >= budget.perRun) throw new HttpException({ message: `This run reached its limit of ${budget.perRun} credits, set in the workspace’s AI policy.`, code: 'ai_credits_run', params: { limit: budget.perRun } }, 402);
   }
 
   /** Refuses (402) before a model call when the workspace allowance or the person's cap is used up, or this run has reached its ceiling. */

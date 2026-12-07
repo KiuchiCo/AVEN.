@@ -186,9 +186,14 @@ export type StoredTurn = { role: 'user' | 'assistant'; kind: 'text' | 'tool_resu
  * Builds the messages to send to the model from stored turns. Keeps the most recent `max` turns, starts on a
  * member's message, and drops any tool call whose result is missing, because providers reject unmatched pairs.
  */
-export function windowHistory(turns: StoredTurn[], max = 40): LlmMessage[] {
+export const MAX_HISTORY_CHARS = 100_000;
+export function windowHistory(turns: StoredTurn[], max = 40, maxChars = MAX_HISTORY_CHARS): LlmMessage[] {
   const out: StoredTurn[] = [];
-  for (const turn of turns.slice(-max)) {
+  // The count alone does not bound the cost of a call (long messages and tool results), so the oldest turns also go when the whole is too large.
+  let recent = turns.slice(-max);
+  let size = recent.reduce((total, turn) => total + JSON.stringify(turn.blocks).length, 0);
+  while (recent.length > 1 && size > maxChars) { size -= JSON.stringify(recent[0].blocks).length; recent = recent.slice(1); }
+  for (const turn of recent) {
     if (!out.length && !(turn.role === 'user' && turn.kind === 'text')) continue;
     out.push(turn);
   }

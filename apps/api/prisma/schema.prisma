@@ -2020,7 +2020,7 @@ model PulseDigest {
   day         DateTime  @db.Date
   total       Int
   high        Int
-  /// [{ key, category, priority, title }] — titles only, never document text.
+  /// [{ key, category, priority, title, refs }] — titles only, never document text; refs are ids used to drop work the reader can no longer see.
   insights    Json      @db.JsonB
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
