@@ -8,6 +8,7 @@ import { useWorkspaceSession } from '../workspace-shell';
 import { Avatar, EmptyState, PageHeader, Panel, Pill, PillTabs } from '../ui';
 import { Icon } from '../home-icons';
 import { connectionError, apiFetch } from '../connection-error';
+import { apiMessage } from '../api-error';
 
 type Member = { userId: string; displayName: string; email: string; role: string; createdAt: string };
 type Invitation = { id: string; email: string; role: string; expiresAt: string; createdAt: string };
@@ -46,7 +47,7 @@ export function WorkspaceMembers() {
     const response = await apiFetch(`${apiBase}${path}`, { ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${token}`, ...options.headers } });
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { message?: string } | null;
-      throw new Error(body?.message ?? 'AVEN could not complete this request.');
+      throw new Error(apiMessage(body, 'AVEN could not complete this request.'));
     }
     return response.json();
   }, [getToken]);

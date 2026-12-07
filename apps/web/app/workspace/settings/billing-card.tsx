@@ -8,6 +8,7 @@ import { useWorkspaceSession } from '../workspace-shell';
 import { safeRedirectUrl } from './safe-redirect';
 import { connectionError, apiFetch } from '../connection-error';
 import { formatBytes } from '../files/types';
+import { apiMessage } from '../api-error';
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 
 type Limits = Record<'projects' | 'databases' | 'workflows' | 'customAgents' | 'members' | 'storageBytes' | 'aiCredits', number | null>;
@@ -45,7 +46,7 @@ export function BillingCard() {
     if (!token || !apiBase) throw connectionError(token);
     const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}/billing${path}`, { method, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const json = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(json?.message ?? 'AVEN could not complete that request.');
+    if (!response.ok) throw new Error(apiMessage(json, 'AVEN could not complete that request.'));
     return json as T;
   }, [getToken, workspace.id]);
 

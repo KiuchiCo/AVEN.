@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { WorkspaceSession } from './layout';
 import { apiFetch } from './connection-error';
+import { apiMessage } from './api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 type WorkspaceOption = { id: string; name: string; role: string; memberCount: number; isPersonal: boolean };
@@ -61,7 +62,7 @@ export function WorkspaceSwitcher({ session }: { session: WorkspaceSession }) {
       const token = await getToken();
       const response = await apiFetch(`${apiBase}/session/workspaces`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message ?? 'Could not create workspace.');
+      if (!response.ok) throw new Error(apiMessage(result, 'Could not create workspace.'));
       await switchWorkspace(result.id);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not create workspace.'); }
     finally { setBusy(false); }

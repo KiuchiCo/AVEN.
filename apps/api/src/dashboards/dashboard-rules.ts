@@ -108,7 +108,7 @@ export function parseConfig(widget: WidgetKey, value: unknown): Config {
       case 'title': out.title = short(given, 60, 'A title'); break;
       case 'limit': out.limit = Number.isInteger(given) && (given as number) >= 1 && (given as number) <= 30 ? given : bad('Show between 1 and 30 rows.'); break;
       case 'projectId': out.projectId = typeof given === 'string' && uuidPattern.test(given) ? given.toLowerCase() : bad('Choose a project.'); break;
-      case 'status': out.status = oneOf(given, ['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW'], 'Status'); break;
+      case 'status': if (given === 'BLOCKED') break; /* tasks have no Blocked status; an older saved widget keeps working unfiltered */ out.status = oneOf(given, ['TODO', 'IN_PROGRESS', 'IN_REVIEW'], 'Status'); break;
       case 'priority': out.priority = oneOf(given, ['LOW', 'MEDIUM', 'HIGH', 'URGENT'], 'Priority'); break;
       case 'sort': out.sort = oneOf(given, ['due', 'priority', 'title', 'updated'], 'Sort'); break;
       case 'range': out.range = oneOf(given, [7, 30, 90], 'Range'); break;

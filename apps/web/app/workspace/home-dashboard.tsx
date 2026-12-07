@@ -10,6 +10,7 @@ import { Icon } from './home-icons';
 import { ago, dueDay } from './relative-time';
 import { useWorkspaceSession } from './workspace-shell';
 import { connectionError, apiFetch } from './connection-error';
+import { apiMessage } from './api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 
@@ -87,7 +88,7 @@ export function HomeDashboard({ onCustomised }: { onCustomised?: () => void }) {
     if (!token || !apiBase) throw connectionError(token);
     const response = await apiFetch(`${apiBase}${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, cache: 'no-store' });
     const body = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(body?.message ?? 'AVEN could not complete that request.');
+    if (!response.ok) throw new Error(apiMessage(body, 'AVEN could not complete that request.'));
     return body;
   }, [getToken]);
 

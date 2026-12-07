@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { apiBase, type Config, type Payload, type Profile, type Registry } from '../experience/shared';
 import { apiFetch } from './connection-error';
 import { useAuth } from './use-token';
+import { apiMessage } from './api-error';
 
 export type ExperienceData = { profile: Profile | null; version: number; isAdmin: boolean; registry: Registry; config: Config; content: Record<string, Payload> };
 type Value = {
@@ -24,7 +25,7 @@ export function ExperienceProvider({ language, children }: Readonly<{ language?:
     if (!token || !apiBase) throw new Error('Not connected.');
     const response = await apiFetch(`${apiBase}${path}`, { method, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) });
     const result = await response.json().catch(() => null) as T & { message?: string };
-    if (!response.ok) throw new Error(result?.message ?? `HTTP ${response.status}`);
+    if (!response.ok) throw new Error(apiMessage(result, `HTTP ${response.status}`));
     return result;
   }, [getToken]);
 

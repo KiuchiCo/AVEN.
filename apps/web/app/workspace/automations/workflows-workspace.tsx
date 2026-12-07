@@ -7,6 +7,7 @@ import type { Key } from '../../i18n/en';
 import { useWorkspaceSession } from '../workspace-shell';
 import { taskTriggers, triggerFields, describeTriggerWith, emptyTrigger, fromApiStep, fromApiTrigger, newStep, outputStepIds, stepLabelKeys, toApiStep, toApiTrigger, type RunRecord, type StepDraft, type StepType, type TriggerDraft, type WorkflowDetail, type WorkflowSummary } from './workflow-types';
 import { connectionError, apiFetch } from '../connection-error';
+import { apiMessage } from '../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 const statuses: [string, Key][] = [['TODO', 'status.todo'], ['IN_PROGRESS', 'status.inProgress'], ['IN_REVIEW', 'status.inReview'], ['COMPLETED', 'status.completed'], ['CANCELLED', 'status.cancelled']];
@@ -41,7 +42,7 @@ export function WorkflowsWorkspace() {
     if (!token || !apiBase) throw connectionError(token);
     const response = await apiFetch(`${base}${path}`, { method: init.method ?? 'GET', cache: 'no-store', headers: { Authorization: `Bearer ${token}`, ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, body: init.body !== undefined ? JSON.stringify(init.body) : undefined });
     const body = await response.json().catch(() => null);
-    if (!response.ok) throw new Error((body as { message?: string } | null)?.message ?? 'AVEN could not complete that request.');
+    if (!response.ok) throw new Error(apiMessage(body as { message?: string } | null, 'AVEN could not complete that request.'));
     return body as T;
   }, [base, getToken]);
 
@@ -183,10 +184,10 @@ function StepsEditor({ steps, onChange, hasTask, projects, allSteps, depth, fiel
         {field(t('wf.addLabels'), <input value={step.addLabels ?? ''} onChange={(event) => update(index, { addLabels: event.target.value })} placeholder="escalated, ops" />)}</div>}
       {step.type === 'notify' && <>
         {field(t('wf.notify'), <select value={step.recipients ?? 'creator'} onChange={(event) => update(index, { recipients: event.target.value })}><option value="creator">{t('wf.me')}</option>{hasTask && <option value="assignee">{t('wf.assigneeRecipient')}</option>}</select>)}
-        {field(t('wf.message'), <input value={step.message ?? ''} maxLength={300} required onChange={(event) => update(index, { message: event.target.value })} placeholder={t('wf.messagePh')} />)}</>}
+        {field(t('wf.message'), <input value={apiMessage(step, '')} maxLength={300} required onChange={(event) => update(index, { message: event.target.value })} placeholder={t('wf.messagePh')} />)}</>}
       {step.type === 'webhook' && <>
         {field(t('wf.address'), <input type="url" value={step.url ?? ''} maxLength={500} required onChange={(event) => update(index, { url: event.target.value })} placeholder="https://example.com/hook" />)}
-        {field(t('wf.messageOpt'), <input value={step.message ?? ''} maxLength={1000} onChange={(event) => update(index, { message: event.target.value })} />)}
+        {field(t('wf.messageOpt'), <input value={apiMessage(step, '')} maxLength={1000} onChange={(event) => update(index, { message: event.target.value })} />)}
         <p className="workflow-editor__hint">{t('wf.webhookHint')}</p></>}
       {step.type === 'ai' && <>
         {field(t('wf.prompt'), <textarea rows={3} value={step.prompt ?? ''} maxLength={2000} required onChange={(event) => update(index, { prompt: event.target.value })} placeholder={t('wf.promptPh')} />)}

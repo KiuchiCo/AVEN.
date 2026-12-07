@@ -4,6 +4,7 @@ import { useAuth } from '../use-token';
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { connectionError, apiFetch } from '../connection-error';
+import { apiMessage } from '../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 type Mode = 'loading' | 'unsupported' | 'off-server' | 'blocked' | 'off' | 'on';
@@ -24,7 +25,7 @@ export function PushCard() {
     if (!token || !apiBase) throw connectionError(token);
     const response = await apiFetch(`${apiBase}/push${path}`, { method, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const json = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(json?.message ?? 'AVEN could not complete that request.');
+    if (!response.ok) throw new Error(apiMessage(json, 'AVEN could not complete that request.'));
     return json as T;
   }, [getToken]);
 

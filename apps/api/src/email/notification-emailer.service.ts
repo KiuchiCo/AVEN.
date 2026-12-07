@@ -1,5 +1,6 @@
 import { reportIntegrationFailure, reportJobFailure } from '../observability/error-reporter.js';
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { hiddenReceiptIds } from '../productivity/notification-visibility.js';
 import { readApiEnvironment } from '../config/api-environment.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { renderNotificationEmail, notificationHref, type NotificationItem } from './email-templates.js';
@@ -40,14 +41,16 @@ export class NotificationEmailer implements OnModuleInit, OnModuleDestroy {
       const pending = await this.prisma.activityReceipt.findMany({
         where: { isNotificationTarget: true, emailedAt: null, readAt: null, dismissedAt: null, createdAt: { lte: new Date(now.getTime() - batchWindowMs) }, user: { emailNotifications: true, notifyTaskUpdates: true } },
         orderBy: { createdAt: 'asc' }, take: 500,
-        select: { id: true, userId: true, createdAt: true, user: { select: { email: true, displayName: true, emailEnabledAt: true } }, activity: { select: { workspaceId: true, entityType: true, entityId: true, message: true, actorId: true, actor: { select: { displayName: true } }, workspace: { select: { name: true } } } } },
+        select: { id: true, userId: true, createdAt: true, user: { select: { email: true, displayName: true, emailEnabledAt: true, language: true } }, activity: { select: { workspaceId: true, entityType: true, entityId: true, message: true, actorId: true, actor: { select: { displayName: true } }, workspace: { select: { name: true } } } } },
       });
       if (!pending.length) return result;
 
       const memberships = await this.prisma.workspaceMember.findMany({ where: { OR: [...new Map(pending.map((r) => [`${r.activity.workspaceId}:${r.userId}`, { workspaceId: r.activity.workspaceId, userId: r.userId }])).values()] }, select: { workspaceId: true, userId: true } });
       const member = new Set(memberships.map((m) => `${m.workspaceId}:${m.userId}`));
+      const hidden = await hiddenReceiptIds(this.prisma, pending);
       const eligible = pending.filter((r) =>
-        (!r.user.emailEnabledAt || r.createdAt >= r.user.emailEnabledAt)
+        !hidden.has(r.id)
+        && (!r.user.emailEnabledAt || r.createdAt >= r.user.emailEnabledAt)
         && now.getTime() - r.createdAt.getTime() <= STALE_AFTER_MS
         && member.has(`${r.activity.workspaceId}:${r.userId}`)
         && (r.activity.actorId !== r.userId || r.activity.entityType === 'WORKFLOW'));
@@ -68,7 +71,7 @@ export class NotificationEmailer implements OnModuleInit, OnModuleDestroy {
         if (!mine.length) continue;
         const items: NotificationItem[] = mine.map((r) => ({ workspaceName: r.activity.workspace.name, actorName: r.activity.actor.displayName, message: r.activity.message, href: notificationHref(r.activity.entityType, r.activity.entityId), createdAt: r.createdAt }));
         try {
-          await this.mailer.send({ to: mine[0].user.email, idempotencyKey: `summary-${mine.map((r) => r.id).sort()[0]}-${mine.length}`, ...renderNotificationEmail({ recipientName: mine[0].user.displayName, items, webBaseUrl }) });
+          await this.mailer.send({ to: mine[0].user.email, idempotencyKey: `summary-${mine.map((r) => r.id).sort()[0]}-${mine.length}`, ...renderNotificationEmail({ recipientName: mine[0].user.displayName, items, webBaseUrl, language: mine[0].user.language }) });
           this.retryAfter.delete(userId);
           result.emails += 1;
         } catch (error) {

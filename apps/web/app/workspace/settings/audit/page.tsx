@@ -7,6 +7,7 @@ import { useT } from '../../../i18n';
 import type { Key } from '../../../i18n/en';
 import { useWorkspaceSession } from '../../workspace-shell';
 import { apiFetch } from '../../connection-error';
+import { apiMessage } from '../../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 type Entry = { id: string; createdAt: string; entityType: string; entityId: string; message: string; actor: { id: string; displayName: string; email: string } };
@@ -43,9 +44,9 @@ export default function AuditLogPage() {
     void (async () => {
       const [response, peopleResponse] = await Promise.all([request(`?${query(applied)}`), request('/people')]).catch(() => [null, null] as const);
       if (!live || !response) return;
-      if (response.status === 402) { setLocked((await response.json().catch(() => null))?.message ?? 'The audit log isn’t included in your plan.'); setLoading(false); return; }
+      if (response.status === 402) { setLocked(apiMessage(await response.json().catch(() => null), 'The audit log isn’t included in your plan.')); setLoading(false); return; }
       const body = await response.json().catch(() => null);
-      if (!response.ok) { setError(body?.message ?? 'Could not load the audit log.'); setLoading(false); return; }
+      if (!response.ok) { setError(apiMessage(body, 'Could not load the audit log.')); setLoading(false); return; }
       setEntries(body.entries); setCursor(body.nextCursor); setError(''); setLoading(false);
       if (peopleResponse?.ok) setPeople(await peopleResponse.json());
     })();
@@ -55,13 +56,13 @@ export default function AuditLogPage() {
   async function more() {
     if (!cursor) return;
     const response = await request(`?${query(applied, { cursor })}`); const body = await response.json().catch(() => null);
-    if (!response.ok) { setError(body?.message ?? 'Could not load more.'); return; }
+    if (!response.ok) { setError(apiMessage(body, 'Could not load more.')); return; }
     setEntries((list) => [...list, ...body.entries]); setCursor(body.nextCursor);
   }
   async function download() {
     setError('');
     const response = await request(`/export?${query(applied)}`);
-    if (!response.ok) { setError((await response.json().catch(() => null))?.message ?? 'Could not export.'); return; }
+    if (!response.ok) { setError(apiMessage(await response.json().catch(() => null), 'Could not export.')); return; }
     const url = URL.createObjectURL(await response.blob());
     const link = document.createElement('a'); link.href = url; link.download = 'aven-audit-log.csv'; link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000);

@@ -16,6 +16,7 @@ import { ThemeCard } from './theme-card';
 import { TimeZoneCard } from './time-zone-card';
 import { PageHeader } from '../ui';
 import { apiFetch } from '../connection-error';
+import { apiMessage } from '../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 
@@ -33,7 +34,7 @@ function AccountSettings() {
     const token = await getToken();
     const response = await apiFetch(`${apiBase}/session/me`, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.message ?? 'Could not update your settings.');
+    if (!response.ok) throw new Error(apiMessage(result, 'Could not update your settings.'));
     return result as Profile;
   }
 
@@ -102,7 +103,7 @@ export default function WorkspaceSettingsPage() {
         method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message ?? 'Could not save workspace settings.');
+      if (!response.ok) throw new Error(apiMessage(result, 'Could not save workspace settings.'));
       setStatus('Workspace name updated.'); window.location.reload();
     } catch (error) { setStatus(error instanceof Error ? error.message : 'Could not save workspace settings.'); }
     finally { setBusy(false); }

@@ -9,6 +9,7 @@ import { useT } from '../../../i18n';
 import { useWorkspaceSession } from '../../workspace-shell';
 import { safeRedirectUrl } from '../safe-redirect';
 import { apiFetch } from '../../connection-error';
+import { apiMessage } from '../../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 type Provider = { key: 'GOOGLE' | 'MICROSOFT'; label: string; configured: boolean; setup: string };
@@ -33,7 +34,7 @@ function Connections() {
     const token = await getToken();
     const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}/integrations/calendar${path}`, { method, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const json = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(json?.message ?? 'AVEN could not complete that request.');
+    if (!response.ok) throw new Error(apiMessage(json, 'AVEN could not complete that request.'));
     return json as T;
   }, [getToken, workspace.id]);
 

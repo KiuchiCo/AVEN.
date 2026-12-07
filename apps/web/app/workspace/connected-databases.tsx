@@ -12,6 +12,7 @@ import { PageHeader } from './ui';
 import { Icon } from './home-icons';
 import { aggregateCap, RecordPager, type PagingState } from './database-pager';
 import { connectionError, apiFetch } from './connection-error';
+import { apiMessage } from './api-error';
 
 type Property = { id: string; name: string; type: string; options?: string[]; relatedDatabaseId?: string; formula?: string; rollupRelationId?: string; rollupPropertyId?: string; rollupFunction?: string };
 const isComputed = (property: Property) => property.type === 'formula' || property.type === 'rollup';
@@ -123,7 +124,7 @@ export function DatabasesWorkspace() {
     });
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { message?: string } | null;
-      throw Object.assign(new Error(body?.message ?? 'AVEN could not complete that request.'), { status: response.status });
+      throw Object.assign(new Error(apiMessage(body, 'AVEN could not complete that request.')), { status: response.status });
     }
     return response.json();
   }, [getToken]);

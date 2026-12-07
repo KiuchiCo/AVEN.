@@ -12,6 +12,7 @@ import { Icon } from '../home-icons';
 import { EmptyState, PageHeader, Panel, PillTabs, StatCard, StatRow } from '../ui';
 import { ago } from '../relative-time';
 import { apiFetch } from '../connection-error';
+import { apiMessage } from '../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 type ProjectRow = { id: string; name: string; status: string; updatedAt: string };
@@ -50,8 +51,8 @@ export function AnalyticsWorkspace() {
       const token = await getToken();
       const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}/analytics?days=${days}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
       const body = await response.json().catch(() => null);
-      if (response.status === 402) return { locked: body?.message ?? 'Analytics isn’t included in your plan.' };
-      if (!response.ok) return { error: body?.message ?? 'Could not load analytics.' };
+      if (response.status === 402) return { locked: apiMessage(body, 'Analytics isn’t included in your plan.') };
+      if (!response.ok) return { error: apiMessage(body, 'Could not load analytics.') };
       return { data: body as Data };
     } catch { return { error: 'Could not load analytics.' }; }
   }, [days, getToken, workspace.id]);

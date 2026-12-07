@@ -3,6 +3,8 @@
 import { useAuth } from './use-token';
 import { useCallback } from 'react';
 import { apiFetch, connectionError } from './connection-error';
+import { apiErrorText, type ApiErrorBody } from './api-error';
+import { activeLanguage } from '../i18n/core';
 import { useWorkspaceSession } from './workspace-shell';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
@@ -19,7 +21,7 @@ export function useWorkspaceApi() {
       headers: { Authorization: `Bearer ${token}`, ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
-    if (!response.ok) { const body = await response.json().catch(() => null) as { message?: string } | null; throw new Error(body?.message ?? `HTTP ${response.status}`); }
+    if (!response.ok) { const body = await response.json().catch(() => null) as ApiErrorBody; throw new Error(apiErrorText(activeLanguage(), body, response.status)); }
     return response.status === 204 ? (undefined as T) : response.json() as Promise<T>;
   }, [getToken, workspace.id]);
   return { call, workspace, readOnly: workspace.role === 'GUEST' };

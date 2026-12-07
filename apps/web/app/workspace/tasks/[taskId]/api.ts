@@ -4,6 +4,7 @@ import { useAuth } from '../../use-token';
 import { useCallback } from 'react';
 import { useWorkspaceSession } from '../../workspace-shell';
 import { connectionError, apiFetch } from '../../connection-error';
+import { apiMessage } from '../../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 
@@ -19,7 +20,7 @@ export function useTaskCollaborationApi(taskId: string) {
     });
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { message?: string } | null;
-      throw new Error(body?.message ?? 'AVEN could not complete that request.');
+      throw new Error(apiMessage(body, 'AVEN could not complete that request.'));
     }
     return response.json() as Promise<T>;
   }, [getToken, taskId, workspace.id]);

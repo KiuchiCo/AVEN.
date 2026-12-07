@@ -11,6 +11,7 @@ import { HubNav } from './hub';
 import { PageHeader, PillTabs } from '../ui';
 import { Icon } from '../home-icons';
 import { connectionError, apiFetch } from '../connection-error';
+import { apiMessage } from '../api-error';
 
 type Briefing = {
   generatedAt: string;
@@ -52,7 +53,7 @@ export function IntelligenceWorkspace() {
     const response = await apiFetch(`${apiBase}${path}`, { ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${token}`, ...options.headers } });
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { message?: string } | null;
-      throw new Error(body?.message ?? 'AVEN could not load this workspace information.');
+      throw new Error(apiMessage(body, 'AVEN could not load this workspace information.'));
     }
     return response.json();
   }, [getToken]);

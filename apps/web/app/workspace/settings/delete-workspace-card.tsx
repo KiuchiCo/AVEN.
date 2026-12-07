@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { useT } from '../../i18n';
 import { useWorkspaceSession } from '../workspace-shell';
 import { apiFetch } from '../connection-error';
+import { apiMessage } from '../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 
@@ -26,7 +27,7 @@ export function DeleteWorkspaceCard() {
       const token = await getToken();
       const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: typed }) });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.message ?? 'Could not delete the workspace.');
+      if (!response.ok) throw new Error(apiMessage(body, 'Could not delete the workspace.'));
       await fetch('/api/active-workspace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       router.push('/workspace'); router.refresh();
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not delete the workspace.'); setBusy(false); }

@@ -37,3 +37,11 @@ export function conflictWith(item: { id: string; title: string; content: string 
   }
   return null;
 }
+
+/** A steward is reminded once per review cycle: when the item is due soon or overdue and no reminder has been sent since it was last reviewed (or created). */
+export function needsReminder(item: { createdAt: Date; reviewedAt: Date | null; reviewEveryDays: number | null; supersededById: string | null; stewardId: string | null; reviewRemindedAt: Date | null }, now: Date): boolean {
+  if (!item.stewardId) return false;
+  const { state } = freshnessOf(item, now);
+  if (state !== 'OVERDUE' && state !== 'DUE_SOON') return false;
+  return !item.reviewRemindedAt || item.reviewRemindedAt < (item.reviewedAt ?? item.createdAt);
+}

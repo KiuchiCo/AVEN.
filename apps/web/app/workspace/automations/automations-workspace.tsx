@@ -12,6 +12,7 @@ import { AutomationExtras } from './automation-extras';
 import { EmptyState, PageHeader, Panel, PillTabs, StatCard, StatRow } from '../ui';
 import { Icon } from '../home-icons';
 import { connectionError, apiFetch } from '../connection-error';
+import { apiMessage } from '../api-error';
 
 type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'COMPLETED' | 'CANCELLED';
 type Rule = { id: string; name: string; fromStatus: TaskStatus | null; toStatus: TaskStatus; action: 'SET_TASK_PRIORITY' | 'ADD_ACTIVITY_NOTE'; priority: string | null; activityMessage: string | null; enabled: boolean; createdAt: string; createdBy: { displayName: string }; _count: { runs: number } };
@@ -48,7 +49,7 @@ export function AutomationsWorkspace() {
     const token = await getToken();
     if (!token || !apiBase) throw connectionError(token);
     const response = await apiFetch(`${apiBase}${path}`, { ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${token}`, ...options.headers } });
-    if (!response.ok) { const body = await response.json().catch(() => null) as { message?: string } | null; throw new Error(body?.message ?? 'AVEN could not complete that request.'); }
+    if (!response.ok) { const body = await response.json().catch(() => null) as { message?: string } | null; throw new Error(apiMessage(body, 'AVEN could not complete that request.')); }
     return response.json();
   }, [getToken]);
 

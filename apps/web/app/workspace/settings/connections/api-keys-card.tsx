@@ -5,6 +5,7 @@ import { useAuth } from '../../use-token';
 import { useT } from '../../../i18n';
 import { useWorkspaceSession } from '../../workspace-shell';
 import { apiFetch, connectionError } from '../../connection-error';
+import { apiMessage } from '../../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 type Key = { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null; createdBy: { displayName: string } };
@@ -25,7 +26,7 @@ export function ApiKeysCard() {
     if (!token || !apiBase) throw connectionError(token);
     const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}/api-keys${path}`, { method, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const json = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(json?.message ?? 'AVEN could not complete that request.');
+    if (!response.ok) throw new Error(apiMessage(json, 'AVEN could not complete that request.'));
     return json as T;
   }, [getToken, workspace.id]);
   const load = useCallback(() => call<Key[]>().then(setKeys).catch((error) => setMessage(error instanceof Error ? error.message : '')), [call]);

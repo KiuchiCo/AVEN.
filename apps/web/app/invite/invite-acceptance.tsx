@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from '../workspace/home-icons';
 import { LanguageProvider, useT } from '../i18n';
 import type { Key } from '../i18n/en';
+import { apiMessage } from '../workspace/api-error';
 
 type Details = { email: string; role: string; workspaceName: string; expiresAt: string };
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
@@ -33,7 +34,7 @@ function Invitation({ token }: { token: string }) {
         const response = await fetch(`${apiBase}/invitations/${encodeURIComponent(token)}`);
         const body = await response.json().catch(() => null) as Details | { message?: string } | null;
         if (response.status === 404) throw new Error(t('inv.invalid'));
-        if (!response.ok) throw new Error(body && 'message' in body ? body.message ?? t('inv.gone') : t('inv.gone'));
+        if (!response.ok) throw new Error(body && 'message' in body ? apiMessage(body, t('inv.gone')) : t('inv.gone'));
         if (active) setDetails(body as Details);
       } catch (reason) { if (active) setError(reason instanceof Error ? reason.message : t('inv.checkFailed')); }
       finally { if (active) setLoading(false); }
@@ -50,7 +51,7 @@ function Invitation({ token }: { token: string }) {
       if (!setup.ok) throw new Error(t('inv.finishSetup'));
       const response = await fetch(`${apiBase}/invitations/${encodeURIComponent(token)}/accept`, { method: 'POST', headers: { Authorization: `Bearer ${authToken}` } });
       const body = await response.json().catch(() => null) as { message?: string } | null;
-      if (!response.ok) throw new Error(body?.message ?? t('inv.acceptFailed'));
+      if (!response.ok) throw new Error(apiMessage(body, t('inv.acceptFailed')));
       setAccepted(true);
       router.replace('/workspace');
       router.refresh();

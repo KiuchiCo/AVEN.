@@ -13,6 +13,7 @@ import { NavIcon, type IconName } from './nav-icon';
 import { useAuth } from './use-token';
 import { arrangeDock, dockCore, moreApps, workspaceNavigation } from './workspace-navigation';
 import { useDockOrder } from './experience-context';
+import { apiMessage } from './api-error';
 
 /** Where the navigation dock floats. Saved on the account (PATCH /session/me), so it follows the person to every device. */
 export type DockPosition = 'bottom' | 'left' | 'right';
@@ -40,7 +41,7 @@ export function useDockState(saved: string | null | undefined): DockState {
     try {
       const token = await getToken();
       const response = await apiFetch(`${apiBase}/session/me`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ dockPosition: next === 'bottom' ? null : next }) });
-      if (!response.ok) throw new Error(((await response.json().catch(() => ({}))) as { message?: string }).message ?? 'save failed');
+      if (!response.ok) throw new Error(apiMessage((await response.json().catch(() => ({}))) as { message?: string }, 'save failed'));
     } catch (error) { setLocal(before); throw error; }
   }, [getToken, position]);
   return useMemo(() => ({ position, setPosition }), [position, setPosition]);

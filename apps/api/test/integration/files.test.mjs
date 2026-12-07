@@ -76,7 +76,7 @@ describe('file storage', { skip }, () => {
     const size = Math.floor(room * 0.6);
     assert.ok(size > 0 && size <= 4 * MB, `test setup: ${size}`);
     const results = await Promise.all([1, 2].map((n) => t.upload('fay', W.id, randomBytes(size), `name=race${n}.bin`)));
-    assert.deepEqual(results.map((r) => r.status).sort(), [201, 413]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [201, 402]);
     const after = await t.prisma.storedFile.aggregate({ where: { workspaceId: W.id }, _sum: { sizeBytes: true } });
     assert.ok((after._sum.sizeBytes ?? 0) <= 6 * MB);
     const keys = (await t.prisma.storedFile.findMany({ where: { workspaceId: W.id }, select: { storageKey: true } })).map((f) => f.storageKey);

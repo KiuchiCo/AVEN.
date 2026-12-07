@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { metrics } from '../observability/metrics.js';
 import { EntitlementsService } from '../billing/entitlements.service.js';
 import type { Readable } from 'node:stream';
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, Inject, Injectable, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { viewerOf, visibleProjectWhere, visibleTaskWhere } from '../productivity/project-rules.js';
@@ -84,6 +84,12 @@ export class FilesService {
     return { usedBytes: await this.usedBytes(this.prisma, workspaceId), quotaBytes: await this.entitlements.limit(workspaceId, 'storageBytes'), maxFileBytes: this.limits.maxUploadBytes, /** Where the file contents are kept, so the app can say so plainly. */ storage: readApiEnvironment().storageDriver };
   }
 
+  /** The storage limit is a plan limit, so it is a 402 that names the plan, like every other limit. Nothing already stored is touched. */
+  private async outOfStorage(workspaceId: string, quotaBytes: number) {
+    const { plan } = await this.entitlements.forWorkspace(workspaceId);
+    return new HttpException({ message: `The ${plan.name} plan includes ${formatBytes(quotaBytes)} of file storage and this workspace has used it. Free up space or upgrade to add more.`, code: 'storage_full', params: { plan: plan.name, size: formatBytes(quotaBytes) } }, 402);
+  }
+
   /** Everything not yet permanently deleted counts: current files, files in the recycle bin, and old versions. */
   private async usedBytes(client: Pick<Prisma.TransactionClient, 'storedFile' | 'fileVersion'>, workspaceId: string) {
     // One after the other: inside a transaction both queries share a single connection.
@@ -145,7 +151,7 @@ export class FilesService {
     const { maxUploadBytes } = this.limits;
     const storageQuotaBytes = (await this.entitlements.limit(workspaceId, 'storageBytes')) ?? Infinity;
     if (Number.isFinite(declared) && declared > maxUploadBytes) throw new PayloadTooLargeException(`Files can be up to ${formatBytes(maxUploadBytes)}.`);
-    if (Number.isFinite(declared) && declared > 0 && await this.usedBytes(this.prisma, workspaceId) + declared > storageQuotaBytes) throw new PayloadTooLargeException('This workspace is out of storage space.');
+    if (Number.isFinite(declared) && declared > 0 && await this.usedBytes(this.prisma, workspaceId) + declared > storageQuotaBytes) throw await this.outOfStorage(workspaceId, storageQuotaBytes);
 
     // Sent in X-File-Mime because Content-Type must stay application/octet-stream: the JSON body parser would consume a JSON upload.
     const declaredMime = normalizeMimeType(request.headers['x-file-mime']);
@@ -156,7 +162,7 @@ export class FilesService {
       if (size === 0) throw new BadRequestException('The file is empty.');
       const file = await this.prisma.$transaction(async (transaction) => {
         await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${workspaceId}))`;
-        if (await this.usedBytes(transaction, workspaceId) + size > storageQuotaBytes) throw new PayloadTooLargeException('This workspace is out of storage space.');
+        if (await this.usedBytes(transaction, workspaceId) + size > storageQuotaBytes) throw await this.outOfStorage(workspaceId, storageQuotaBytes);
         if (replaceFileId) {
           const current = await transaction.storedFile.findFirst({ where: { id: replaceFileId, workspaceId, deletedAt: null } });
           if (!current) throw new NotFoundException('File not found in this workspace.');

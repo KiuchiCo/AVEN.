@@ -4,6 +4,7 @@ import { useAuth } from '@clerk/nextjs';
 import { useCallback, type ReactNode } from 'react';
 import { LanguageProvider, useT } from '../i18n';
 import { activeLanguage, translate } from '../i18n/core';
+import { apiMessage } from '../workspace/api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 
@@ -23,7 +24,7 @@ export function usePortalApi() {
     const token = await getToken();
     if (!token || !apiBase) throw new Error(translate(activeLanguage(), 'err.signedOut'));
     const response = await fetch(`${apiBase}${path}`, { method: options.method ?? 'GET', headers: { Authorization: `Bearer ${token}`, ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
-    if (!response.ok) { const body = await response.json().catch(() => null) as { message?: string } | null; throw Object.assign(new Error(body?.message ?? `HTTP ${response.status}`), { status: response.status }); }
+    if (!response.ok) { const body = await response.json().catch(() => null) as { message?: string } | null; throw Object.assign(new Error(apiMessage(body, `HTTP ${response.status}`)), { status: response.status }); }
     return response;
   }, [getToken]);
   const call = useCallback(async <T,>(path: string, options: { method?: string; body?: unknown } = {}) => (await raw(path, options)).json() as Promise<T>, [raw]);

@@ -2,8 +2,9 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { PrismaService } from '../database/prisma.service.js';
-import { hiddenLinksFor } from '../productivity/project-rules.js';
-import { conflictWith, freshnessOf, type Signal } from './freshness-rules.js';
+import { hiddenLinksFor, visibleProjectWhere } from '../productivity/project-rules.js';
+import { serverText } from '../email/server-text.js';
+import { conflictWith, freshnessOf, needsReminder, type Signal } from './freshness-rules.js';
 
 type Item = { id: string; title: string; content: string; createdAt: Date; updatedAt: Date; reviewedAt: Date | null; reviewEveryDays: number | null; supersededById: string | null; stewardId: string | null; reviewedById: string | null; projectId: string | null; documentId: string | null; taskId: string | null };
 const cadences = [30, 60, 90, 180, 365];
@@ -81,6 +82,32 @@ export class FreshnessService {
   }
 
   /** Freshness for knowledge items found by search, for AVEN Intelligence to say how current its sources are. */
+  /**
+   * Tells each steward about items due or overdue, once per review cycle, through the normal notification path (so email and push settings apply).
+   * Skips a steward who is gone, a guest, or who may not see the item's team-only project. Returns how many reminders were sent.
+   */
+  async remindDue(now = new Date()): Promise<number> {
+    const items = await this.prisma.knowledgeItem.findMany({ where: { archivedAt: null, supersededById: null, stewardId: { not: null }, reviewEveryDays: { not: null } }, orderBy: { updatedAt: 'desc' }, take: 1000, select: { ...select, workspaceId: true, reviewRemindedAt: true } });
+    let sent = 0;
+    for (const item of items) {
+      if (!needsReminder(item, now) || !item.stewardId) continue;
+      const member = await this.prisma.workspaceMember.findFirst({ where: { workspaceId: item.workspaceId, userId: item.stewardId, role: { not: 'GUEST' } }, select: { role: true } });
+      if (!member) continue;
+      if (item.projectId && !await this.prisma.project.findFirst({ where: { id: item.projectId, ...visibleProjectWhere({ userId: item.stewardId, role: member.role }) }, select: { id: true } })) continue;
+      // The claim comes first, so two servers running at once cannot both send.
+      const claim = await this.prisma.knowledgeItem.updateMany({ where: { id: item.id, reviewRemindedAt: item.reviewRemindedAt }, data: { reviewRemindedAt: now } });
+      if (!claim.count) continue;
+      const state = freshnessOf(item, now);
+      const language = (await this.prisma.user.findUnique({ where: { id: item.stewardId }, select: { language: true } }))?.language;
+      const words = serverText(language);
+      const message = (state.state === 'OVERDUE' ? words.reminderOverdue : words.reminderDue)(item.title.slice(0, 120), state.dueOn);
+      const activity = await this.prisma.workspaceActivity.create({ data: { workspaceId: item.workspaceId, actorId: item.stewardId, entityType: 'KNOWLEDGE', entityId: item.id, message, recipientScoped: true } });
+      await this.prisma.activityReceipt.create({ data: { activityId: activity.id, userId: item.stewardId, isNotificationTarget: true } });
+      sent += 1;
+    }
+    return sent;
+  }
+
   async notesFor(workspaceId: string, ids: string[]): Promise<Map<string, string>> {
     if (!ids.length) return new Map();
     const items = await this.prisma.knowledgeItem.findMany({ where: { workspaceId, id: { in: ids } }, select });

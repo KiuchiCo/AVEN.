@@ -1,5 +1,6 @@
 import type { Email } from './mailer.js';
 import { contactTopics } from '../contact/contact-rules.js';
+import { serverText } from './server-text.js';
 
 export const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const trim = (value: string, max: number) => (value.length > max ? `${value.slice(0, max - 1)}…` : value);
@@ -20,29 +21,30 @@ export function notificationHref(entityType: string, entityId: string): string {
 const MAX_ITEMS = 20;
 
 /** One email summarising several notifications. Everything that came from a member is escaped. */
-export function renderNotificationEmail(input: { recipientName: string; items: NotificationItem[]; webBaseUrl: string }): Omit<Email, 'to'> {
+export function renderNotificationEmail(input: { recipientName: string; items: NotificationItem[]; webBaseUrl: string; language?: string | null }): Omit<Email, 'to'> {
   const { items, webBaseUrl } = input;
+  const words = serverText(input.language);
   const base = webBaseUrl.replace(/\/$/, '');
   const shown = items.slice(0, MAX_ITEMS);
   const extra = items.length - shown.length;
   const workspaces = [...new Set(items.map((item) => item.workspaceName))];
-  const subject = `AVEN: ${items.length} new ${items.length === 1 ? 'update' : 'updates'}${workspaces.length === 1 ? ` in ${trim(workspaces[0], 60)}` : ''}`;
-  const name = trim(input.recipientName.trim() || 'there', 60);
+  const subject = words.subject(items.length, workspaces.length === 1 ? trim(workspaces[0], 60) : null);
+  const name = trim(input.recipientName.trim() || words.there, 60);
   const line = (item: NotificationItem) => `${item.actorName} ${item.message}`;
   const text = [
-    `Hi ${name},`, '', `You have ${items.length} new ${items.length === 1 ? 'update' : 'updates'} in AVEN:`, '',
+    words.hi(name), '', words.textIntro(items.length), '',
     ...shown.map((item) => `• ${trim(line(item), 200)} (${item.workspaceName})\n  ${base}${item.href}`),
-    ...(extra > 0 ? ['', `…and ${extra} more in your Inbox: ${base}/workspace/inbox`] : []),
-    '', `Open your Inbox: ${base}/workspace/inbox`, '',
-    `You’re getting this because email notifications are on. Turn them off in Settings: ${base}/workspace/settings`,
+    ...(extra > 0 ? ['', words.moreWithLink(extra, `${base}/workspace/inbox`)] : []),
+    '', words.openInboxWithLink(`${base}/workspace/inbox`), '',
+    words.footerText(`${base}/workspace/settings`),
   ].join('\n');
   const html = `<div style="font-family:Inter,Arial,sans-serif;color:#2b2a27;max-width:560px;margin:0 auto;padding:24px">
 <p style="font:600 22px Georgia,serif;margin:0 0 4px">AVEN.</p>
-<p style="color:#77766e;margin:0 0 20px">Hi ${escapeHtml(name)}, you have ${items.length} new ${items.length === 1 ? 'update' : 'updates'}.</p>
+<p style="color:#77766e;margin:0 0 20px">${escapeHtml(words.hi(name))} ${words.htmlIntro(items.length)}</p>
 <ul style="padding:0;list-style:none;margin:0">${shown.map((item) => `<li style="padding:12px 0;border-top:1px solid #dcd9d0"><a href="${escapeHtml(base + item.href)}" style="color:#2b2a27;text-decoration:none"><strong>${escapeHtml(item.actorName)}</strong> ${escapeHtml(trim(item.message, 200))}</a><br><span style="color:#77766e;font-size:12px">${escapeHtml(item.workspaceName)}</span></li>`).join('')}</ul>
-${extra > 0 ? `<p style="color:#77766e">…and ${extra} more in your Inbox.</p>` : ''}
-<p style="margin:24px 0"><a href="${escapeHtml(base)}/workspace/inbox" style="background:#292722;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Open your Inbox</a></p>
-<p style="color:#77766e;font-size:12px">You’re getting this because email notifications are on. <a href="${escapeHtml(base)}/workspace/settings" style="color:#6b5746">Change this in Settings</a>.</p>
+${extra > 0 ? `<p style="color:#77766e">${words.more(extra)}</p>` : ''}
+<p style="margin:24px 0"><a href="${escapeHtml(base)}/workspace/inbox" style="background:#292722;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">${words.openInbox}</a></p>
+<p style="color:#77766e;font-size:12px">${words.footerLead} <a href="${escapeHtml(base)}/workspace/settings" style="color:#6b5746">${words.footerLink}</a>.</p>
 </div>`;
   return { subject, text, html };
 }

@@ -627,6 +627,8 @@ model KnowledgeItem {
   reviewedAt      DateTime?      @db.Timestamptz(3)
   reviewedById    String?        @db.Uuid
   supersededById  String?        @db.Uuid
+  /// When the steward was last reminded that this item is due; a reminder is sent once per review cycle.
+  reviewRemindedAt DateTime?     @db.Timestamptz(3)
   createdAt   DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime           @updatedAt @db.Timestamptz(3)
   workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)

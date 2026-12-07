@@ -14,6 +14,7 @@ import { EmptyState, PageHeader, Panel, PillTabs, Pill, ShowMore, StatCard, Stat
 import { useExperienceContent } from './experience-context';
 import { ago } from './relative-time';
 import { connectionError, apiFetch } from './connection-error';
+import { apiMessage } from './api-error';
 
 type TaskRecord = {
   id: string;
@@ -75,7 +76,7 @@ function useWorkspaceProductivity() {
     });
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { message?: string } | null;
-      throw new Error(body?.message ?? 'AVEN could not complete that request.');
+      throw new Error(apiMessage(body, 'AVEN could not complete that request.'));
     }
     return response.json();
   }, [getToken]);
@@ -233,7 +234,7 @@ export function MyTasksWorkspace() {
     const token = await getToken();
     if (!token || !apiBase) throw connectionError(token);
     const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}${path}`, { ...options, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...options.headers } });
-    if (!response.ok) { const body = await response.json().catch(() => null) as { message?: string } | null; throw new Error(body?.message ?? 'AVEN could not complete that request.'); }
+    if (!response.ok) { const body = await response.json().catch(() => null) as { message?: string } | null; throw new Error(apiMessage(body, 'AVEN could not complete that request.')); }
     return response.json();
   }, [getToken, workspace.id]);
   const [overview, setOverview] = useState<(TaskOverview & { board: boolean }) | null>(null);
