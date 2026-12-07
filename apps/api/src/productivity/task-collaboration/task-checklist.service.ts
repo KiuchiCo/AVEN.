@@ -56,8 +56,9 @@ export class TaskChecklistService {
     return { id: itemId, deleted: true };
   }
 
-  async move(identity: AuthenticatedIdentity, workspaceId: string, taskId: string, itemId: string, direction: 'UP' | 'DOWN') {
+  async move(identity: AuthenticatedIdentity, workspaceId: string, taskId: string, itemId: string, direction: unknown) {
     const { userId, task } = await this.access.require(identity, workspaceId, taskId, true);
+    if (direction !== 'UP' && direction !== 'DOWN') throw new BadRequestException('Direction must be UP or DOWN.');
     const result = await this.ordering.move(workspaceId, taskId, itemId, direction);
     const item = await this.prisma.taskChecklistItem.findFirst({ where: { id: itemId, workspaceId, taskId }, select: { title: true } });
     await this.notifications.notify({ workspaceId, taskId, actorId: userId, entityType: 'TASK_CHECKLIST', message: `moved checklist item “${item?.title.slice(0, 64) ?? 'item'}” ${direction === 'UP' ? 'up' : 'down'} on task “${task.title.slice(0, 100)}”` });

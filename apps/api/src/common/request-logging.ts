@@ -7,7 +7,7 @@ import { requestContext } from '../observability/request-context.js';
 const logger = new Logger('Request');
 
 /** Addresses that carry a secret (a share link, an invitation) are logged without it, so the logs can never be used to open a shared document. */
-export const redactPath = (path: string) => path.replace(/(\/shared\/documents\/)[^/]+/, '$1:token').replace(/(\/invitations\/)[^/]+/, '$1:token');
+export const redactPath = (path: string) => path.replace(/(\/shared\/documents\/)[^/]+/, '$1:token').replace(/(\/invitations\/)[^/]+/, '$1:token').replace(/(\/hooks\/workflows\/)[^/]+/, '$1:token').replace(/(\/portal\/invites\/)[^/]+/, '$1:token');
 
 /** Assigns an x-request-id and writes one JSON log line per request. Query strings and bodies are never logged. */
 export function requestLogging(request: Request, response: Response, next: NextFunction) {

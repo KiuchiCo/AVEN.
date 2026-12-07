@@ -41,7 +41,7 @@ const sections = [
     points: [
       'A share link lets someone read one document without an account. You decide whether they can download it, and you can turn the link off at any time.',
       'A client space shows a client only the milestones, documents and files you pick from one project. Clients never become members of your workspace.',
-      'A Guest can read the whole workspace but can’t change anything. Choose a client space when someone should see less.',
+      'A Guest can read the workspace but can’t change anything, and can’t see team-only projects they are not on. Choose a client space when someone should see less.',
     ],
   },
   {

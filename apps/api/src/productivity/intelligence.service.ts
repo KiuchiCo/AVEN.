@@ -26,12 +26,12 @@ export class IntelligenceService {
         select: { id: true, name: true, status: true, dueAt: true, updatedAt: true, _count: { select: { tasks: true } } },
       }),
       this.prisma.calendarEvent.findMany({
-        where: { workspaceId, AND: [visibleEventWhere(viewer.userId), { OR: [{ startsAt: { gte: start, lt: end } }, { recurrence: { not: null } }] }] }, orderBy: { startsAt: 'asc' }, take: 100,
+        where: { workspaceId, AND: [visibleEventWhere(viewer.userId), visibleTaskWhere(viewer), { OR: [{ startsAt: { gte: start, lt: end } }, { recurrence: { not: null } }] }] }, orderBy: { startsAt: 'asc' }, take: 100,
         select: { id: true, title: true, startsAt: true, endsAt: true, recurrence: true, recurrenceInterval: true, recurrenceUntil: true, recurrenceTimeZone: true, task: { select: { title: true } } },
       }),
-      this.prisma.document.count({ where: { workspaceId } }),
+      this.prisma.document.count({ where: { workspaceId, AND: [visibleTaskWhere(viewer)] } }),
       this.prisma.workspaceDatabase.count({ where: { workspaceId } }),
-      this.prisma.knowledgeItem.count({ where: { workspaceId, archivedAt: null } }),
+      this.prisma.knowledgeItem.count({ where: { workspaceId, archivedAt: null, AND: [visibleTaskWhere(viewer)] } }),
     ]);
     const open = tasks.filter((task) => !['COMPLETED', 'CANCELLED'].includes(task.status));
     const overdue = open.filter((task) => task.dueAt && task.dueAt < start);

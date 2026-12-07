@@ -304,8 +304,10 @@ export class ProductivityService {
     return rows.map(({ receipts, ...row }) => ({ ...row, isRead: Boolean(receipts[0]?.readAt) }));
   }
 
-  async markWorkspaceActivityRead(identity: AuthenticatedIdentity, workspaceId: string, activityId: string, read: boolean) {
+  async markWorkspaceActivityRead(identity: AuthenticatedIdentity, workspaceId: string, activityId: string, body: unknown) {
     const userId = await this.requireMembership(identity, workspaceId);
+    if (!body || typeof body !== 'object' || Array.isArray(body) || typeof (body as { read?: unknown }).read !== 'boolean') throw new BadRequestException('read must be a boolean.');
+    const read = (body as { read: boolean }).read;
     const activity = await this.prisma.workspaceActivity.findFirst({ where: { id: activityId, workspaceId }, select: { id: true } });
     if (!activity) throw new NotFoundException('Workspace activity not found.');
     await this.prisma.activityReceipt.upsert({
@@ -1022,7 +1024,7 @@ export class ProductivityService {
   async listDocuments(identity: AuthenticatedIdentity, workspaceId: string) {
     const userId = await this.requireMembership(identity, workspaceId);
     const [found, hidden] = await Promise.all([this.prisma.document.findMany({
-      where: { workspaceId },
+      where: { workspaceId, AND: [visibleTaskWhere(await viewerOf(this.prisma, workspaceId, userId))] },
       orderBy: { updatedAt: 'desc' },
       take: ProductivityService.documentListLimit + 1,
       include: { project: { select: { id: true, name: true } }, createdBy: { select: { id: true, displayName: true } } },
@@ -1252,7 +1254,7 @@ export class ProductivityService {
   async listCalendarEvents(identity: AuthenticatedIdentity, workspaceId: string) {
     const userId = await this.requireMembership(identity, workspaceId);
     const [newestFirst, hidden] = await Promise.all([this.prisma.calendarEvent.findMany({
-      where: { workspaceId, ...visibleEventWhere(userId) },
+      where: { workspaceId, ...visibleEventWhere(userId), AND: [visibleTaskWhere(await viewerOf(this.prisma, workspaceId, userId))] },
       orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
       take: ProductivityService.eventListLimit + 1,
       include: { task: { select: { id: true, title: true } }, project: { select: { id: true, name: true } } },
@@ -1272,11 +1274,11 @@ export class ProductivityService {
     const [projects, tasks, documents, databases, records, knowledge, events, decisions] = await Promise.all([
       this.prisma.project.findMany({ where: { workspaceId, AND: [visibleProjectWhere(seer)], OR: [{ name: contains }, { description: contains }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, name: true, description: true, updatedAt: true } }),
       this.prisma.task.findMany({ where: { workspaceId, AND: [visibleTaskWhere(seer)], OR: [{ title: contains }, { description: contains }, { labels: { has: query.toLocaleLowerCase() } }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, description: true, labels: true, updatedAt: true, project: { select: { name: true } } } }),
-      this.prisma.document.findMany({ where: { workspaceId, OR: [{ title: contains }, { content: contains }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, content: true, updatedAt: true } }),
+      this.prisma.document.findMany({ where: { workspaceId, AND: [visibleTaskWhere(seer)], OR: [{ title: contains }, { content: contains }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, content: true, updatedAt: true } }),
       this.prisma.workspaceDatabase.findMany({ where: { workspaceId, OR: [{ name: contains }, { description: contains }] }, orderBy: { updatedAt: 'desc' }, take: 8, select: { id: true, name: true, description: true, updatedAt: true } }),
       this.searchDatabaseRecords(workspaceId, needle),
-      this.prisma.knowledgeItem.findMany({ where: { workspaceId, archivedAt: null, OR: [{ title: contains }, { content: contains }, { tags: { has: query.toLocaleLowerCase() } }] }, orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }], take: 12, select: { id: true, title: true, content: true, tags: true, updatedAt: true } }),
-      this.prisma.calendarEvent.findMany({ where: { workspaceId, AND: [visibleEventWhere(seer.userId), { OR: [{ title: contains }, { description: contains }, { location: contains }] }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, description: true, location: true, startsAt: true, updatedAt: true } }),
+      this.prisma.knowledgeItem.findMany({ where: { workspaceId, archivedAt: null, AND: [visibleTaskWhere(seer)], OR: [{ title: contains }, { content: contains }, { tags: { has: query.toLocaleLowerCase() } }] }, orderBy: [{ isPinned: 'desc' }, { updatedAt: 'desc' }], take: 12, select: { id: true, title: true, content: true, tags: true, updatedAt: true } }),
+      this.prisma.calendarEvent.findMany({ where: { workspaceId, AND: [visibleEventWhere(seer.userId), visibleTaskWhere(seer), { OR: [{ title: contains }, { description: contains }, { location: contains }] }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, description: true, location: true, startsAt: true, updatedAt: true } }),
       this.prisma.decision.findMany({ where: { workspaceId, OR: [{ title: contains }, { details: contains }] }, orderBy: { updatedAt: 'desc' }, take: 12, select: { id: true, title: true, details: true, status: true, kind: true, updatedAt: true } }),
     ]);
     const results = [

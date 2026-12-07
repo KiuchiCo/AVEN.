@@ -32,7 +32,7 @@ export class DashboardService {
         select: { id: true, name: true, status: true, dueAt: true, _count: { select: { tasks: true } }, tasks: { where: { status: 'COMPLETED' }, select: { id: true } } },
       }),
       this.prisma.document.findMany({
-        where: { workspaceId }, orderBy: { updatedAt: 'desc' }, take: 5,
+        where: { workspaceId, AND: [visibleTaskWhere(viewer)] }, orderBy: { updatedAt: 'desc' }, take: 5,
         select: { id: true, title: true, updatedAt: true, project: { select: { id: true, name: true } } },
       }),
       this.prisma.workspaceActivity.findMany({

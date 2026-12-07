@@ -102,10 +102,12 @@ export function readApiEnvironment(source: EnvironmentSource = process.env): Api
   for (const entry of rawOrigins.split(',').map((value) => value.trim()).filter(Boolean)) {
     try {
       const origin = new URL(entry);
-      if (!['http:', 'https:'].includes(origin.protocol) || origin.origin !== entry.replace(/\/$/, '')) throw new Error();
+      if (!['http:', 'https:'].includes(origin.protocol) || origin.origin !== entry.replace(/\/$/, '') || origin.hostname.includes('*')) throw new Error();
       webOrigins.push(origin.origin);
     } catch { errors.push('WEB_ORIGIN must contain comma-separated HTTP or HTTPS origins'); break; }
   }
+  // CORS allows credentials for these origins: in production only secure ones, and the localhost default must be replaced on purpose.
+  if (source.NODE_ENV === 'production' && webOrigins.some((origin) => !origin.startsWith('https://'))) errors.push('WEB_ORIGIN must list only https origins in production (set it to the real web address)');
   if (!webOrigins.length && !errors.some((error) => error.startsWith('WEB_ORIGIN'))) errors.push('WEB_ORIGIN must contain at least one origin');
 
   const databaseUrl = source.DATABASE_URL?.trim() ?? '';

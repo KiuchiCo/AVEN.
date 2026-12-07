@@ -45,11 +45,11 @@ test('TRUST_PROXY accepts a count or a list of proxy addresses, and production r
   assert.deepEqual(readApiEnvironment({ ...base, TRUST_PROXY: 'loopback, 10.0.0.0/8, fd00::/8, 192.168.1.5' }).trustProxy, ['loopback', '10.0.0.0/8', 'fd00::/8', '192.168.1.5']);
   for (const bad of ['10.0.0.0/33', 'banana', '1.2.3.4/8/9', 'fd00::/129']) assert.throws(() => readApiEnvironment({ ...base, TRUST_PROXY: bad }), /TRUST_PROXY/, bad);
   assert.equal(readApiEnvironment({ ...base, TRUST_PROXY: 'true' }).trustProxy, true, 'allowed for local testing');
-  assert.throws(() => readApiEnvironment({ ...base, NODE_ENV: 'production', CLERK_ISSUER: 'https://x.clerk.accounts.dev', CLERK_SECRET_KEY: 'k', TRUST_PROXY: 'true' }), /TRUST_PROXY=true/);
+  assert.throws(() => readApiEnvironment({ ...base, WEB_ORIGIN: 'https://aven.example', NODE_ENV: 'production', CLERK_ISSUER: 'https://x.clerk.accounts.dev', CLERK_SECRET_KEY: 'k', TRUST_PROXY: 'true' }), /TRUST_PROXY=true/);
 });
 
 test('production refuses the development database passwords', () => {
-  const prod = { NODE_ENV: 'production', CLERK_ISSUER: 'https://x.clerk.accounts.dev', CLERK_SECRET_KEY: 'k' };
+  const prod = { NODE_ENV: 'production', WEB_ORIGIN: 'https://aven.example', CLERK_ISSUER: 'https://x.clerk.accounts.dev', CLERK_SECRET_KEY: 'k' };
   for (const password of ['aven-local-only', 'aven_ci', 'postgres', 'password']) assert.throws(() => readApiEnvironment({ ...prod, DATABASE_URL: `postgresql://aven:${password}@db:5432/aven` }), /development password/, password);
   assert.doesNotThrow(() => readApiEnvironment({ ...prod, DATABASE_URL: 'postgresql://aven:v3ry-l0ng-and-random@db:5432/aven' }));
   assert.doesNotThrow(() => readApiEnvironment({ DATABASE_URL: 'postgresql://aven:aven-local-only@localhost:5432/aven' }), 'fine for local development');

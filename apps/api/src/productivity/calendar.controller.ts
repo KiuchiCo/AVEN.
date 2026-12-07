@@ -1,12 +1,13 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
+import { ProjectLinkGuard } from './project-link.guard.js';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { CurrentIdentity } from '../auth/current-identity.decorator.js';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { ProductivityService } from './productivity.service.js';
 
 @Controller('workspaces/:workspaceId/events')
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, ProjectLinkGuard)
 export class CalendarController {
   constructor(private readonly productivity: ProductivityService) {}
 

@@ -9,7 +9,10 @@ test('security: scripts need this request’s nonce; there is no unsafe-inline o
   const policy = contentSecurityPolicy('N0NCE', false, env);
   const scripts = directive(policy, 'script-src');
   assert.ok(scripts.includes("'nonce-N0NCE'") && scripts.includes("'strict-dynamic'") && scripts.includes("'self'"));
-  assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval|(^|\s)\*(?=\s|;|$)|\shttps:(?=\s|;|$)|\shttp:(?=\s|;|$)/, 'no bare wildcard or blanket scheme sources');
+  assert.doesNotMatch(scripts, /unsafe-inline|unsafe-eval/, 'scripts never allow inline or eval');
+  assert.doesNotMatch(policy, /unsafe-eval|(^|\s)\*(?=\s|;|$)|\shttps:(?=\s|;|$)|\shttp:(?=\s|;|$)/, 'no eval anywhere, no bare wildcard or blanket scheme sources');
+  assert.equal(directive(policy, 'default-src'), "default-src 'self'");
+  assert.equal(directive(policy, 'style-src'), "style-src 'self' 'unsafe-inline'", 'the only unsafe-inline is for styles');
   assert.ok(directive(policy, 'connect-src').includes('https://*.protect.clerk.com:*'), 'the one wildcard is Clerk’s bot protection, on any port, as Clerk documents');
   assert.doesNotMatch(directive(policy, 'connect-src'), /ws:/);
 });

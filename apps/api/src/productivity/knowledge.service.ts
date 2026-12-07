@@ -4,7 +4,7 @@ import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { freshnessOf } from '../freshness/freshness-rules.js';
 import { extractWikiLinks, tagCounts } from './knowledge-links.js';
-import { hiddenLinksFor, unlinkHidden } from './project-rules.js';
+import { hiddenLinksFor, unlinkHidden, viewerOf, visibleTaskWhere } from './project-rules.js';
 
 @Injectable()
 export class KnowledgeService {
@@ -25,6 +25,7 @@ export class KnowledgeService {
     const archived = input.archived === 'true';
     const where = {
       workspaceId,
+      AND: [visibleTaskWhere(await viewerOf(this.prisma, workspaceId, userId))],
       archivedAt: archived ? { not: null } : null,
       ...(projectId ? { projectId } : {}),
       ...(documentId ? { documentId } : {}),
@@ -43,23 +44,24 @@ export class KnowledgeService {
   }
 
   async tags(identity: AuthenticatedIdentity, workspaceId: string) {
-    await this.requireMember(identity, workspaceId);
-    return tagCounts(await this.prisma.knowledgeItem.findMany({ where: { workspaceId, archivedAt: null }, select: { tags: true } }));
+    const userId = await this.requireMember(identity, workspaceId);
+    return tagCounts(await this.prisma.knowledgeItem.findMany({ where: { workspaceId, archivedAt: null, AND: [visibleTaskWhere(await viewerOf(this.prisma, workspaceId, userId))] }, select: { tags: true } }));
   }
 
   /** Items this one links to with [[Title]], titles that match nothing, and items that link back to it. */
   async links(identity: AuthenticatedIdentity, workspaceId: string, itemId: string) {
-    await this.requireMember(identity, workspaceId);
-    const item = await this.prisma.knowledgeItem.findFirst({ where: { id: itemId, workspaceId }, select: { id: true, title: true, content: true } });
+    const userId = await this.requireMember(identity, workspaceId);
+    const seen = visibleTaskWhere(await viewerOf(this.prisma, workspaceId, userId));
+    const item = await this.prisma.knowledgeItem.findFirst({ where: { id: itemId, workspaceId, AND: [seen] }, select: { id: true, title: true, content: true } });
     if (!item) throw new NotFoundException('Knowledge item not found in this workspace.');
     const wanted = extractWikiLinks(item.content);
     const [matches, backlinks] = await Promise.all([
       wanted.length ? this.prisma.knowledgeItem.findMany({
-        where: { workspaceId, archivedAt: null, id: { not: item.id }, OR: wanted.map((title) => ({ title: { equals: title, mode: 'insensitive' as const } })) },
+        where: { workspaceId, archivedAt: null, AND: [seen], id: { not: item.id }, OR: wanted.map((title) => ({ title: { equals: title, mode: 'insensitive' as const } })) },
         select: { id: true, title: true },
       }) : Promise.resolve([]),
       this.prisma.knowledgeItem.findMany({
-        where: { workspaceId, archivedAt: null, id: { not: item.id }, content: { contains: `[[${item.title}]]`, mode: 'insensitive' } },
+        where: { workspaceId, archivedAt: null, AND: [seen], id: { not: item.id }, content: { contains: `[[${item.title}]]`, mode: 'insensitive' } },
         orderBy: { updatedAt: 'desc' }, take: 50, select: { id: true, title: true, updatedAt: true },
       }),
     ]);

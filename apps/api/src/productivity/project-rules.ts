@@ -44,11 +44,14 @@ export async function viewerOf(prisma: { workspaceMember: { findUniqueOrThrow: (
 }
 
 /** Ids of the team-only projects this member is outside, and of their tasks, so their names and activity can be kept out of feeds and notifications. */
-export async function hiddenIdsFor(prisma: { project: { findMany: (args: unknown) => Promise<{ id: string; tasks: { id: string }[] }[]> } }, workspaceId: string, viewer: ProjectAccessor): Promise<string[]> {
+export async function hiddenIdsFor(prisma: { project: { findMany: (args: unknown) => Promise<{ id: string; tasks: { id: string }[] }[]> }; fileAttachment?: { findMany: (args: unknown) => Promise<{ fileId: string }[]> } }, workspaceId: string, viewer: ProjectAccessor): Promise<string[]> {
   const visible = visibleProjectWhere(viewer);
   if (!Object.keys(visible).length) return [];
   const hidden = await prisma.project.findMany({ where: { workspaceId, NOT: visible }, select: { id: true, tasks: { select: { id: true }, take: 5000 } } });
-  return hidden.flatMap((project) => [project.id, ...project.tasks.map((task) => task.id)]);
+  const ids = hidden.flatMap((project) => [project.id, ...project.tasks.map((task) => task.id)]);
+  // Files attached to them are hidden too (their upload line in the activity feed would otherwise show the file name).
+  const files = ids.length && prisma.fileAttachment ? await prisma.fileAttachment.findMany({ where: { workspaceId, OR: [{ taskId: { in: ids } }, { projectId: { in: ids } }] }, select: { fileId: true }, take: 5000 }) : [];
+  return [...ids, ...files.map((file) => file.fileId)];
 }
 
 /** The ids of team-only projects and tasks this member is outside, as a set. */

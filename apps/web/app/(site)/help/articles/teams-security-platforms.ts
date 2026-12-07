@@ -61,7 +61,7 @@ export const teams: HelpArticle[] = [
         ),
       ),
       section('People outside the workspace',
-        list('**Share links** give read-only access to one document.', '**Client spaces** show chosen items of one project to invited people who are not members at all.', '**Guests** are members with read-only access to the whole workspace, so use them only for people who may see everything.'),
+        list('**Share links** give read-only access to one document.', '**Client spaces** show chosen items of one project to invited people who are not members at all.', '**Guests** are members with read-only access to the workspace (team-only projects they are not on stay hidden), so use them only for people who may see everything else.'),
         p('See [Sharing and external access](/help/sharing-and-external-access).'),
       ),
     ],
@@ -113,7 +113,7 @@ export const teams: HelpArticle[] = [
         table('Ways to share', ['Option', 'They see', 'Account needed', 'Best for'], [
           ['Document share link', 'One document, read-only', 'No', 'Sending a brief or report.'],
           ['Client space', 'Chosen milestones, documents and files of one project; can send requests', 'Yes, with the invited email', 'Ongoing work with a client or partner.'],
-          ['Guest role', 'The whole workspace, read-only', 'Yes', 'Trusted people who may see everything.'],
+          ['Guest role', 'The workspace except team-only projects they are not on, read-only', 'Yes', 'Trusted people who may see everything else.'],
         ]),
       ),
       section('Ending access',
@@ -200,7 +200,7 @@ export const security: HelpArticle[] = [
     sections: [
       section('Download your data',
         steps('Open **Settings → General** and find **Your data**.', 'Choose **Download my data**.'),
-        p('Included: your profile and preferences, your workspaces and roles, and the tasks, documents, Knowledge items, comments, messages, AI conversations, file names, pins and calendar connections you created or are assigned to. Not included: other people’s content, tasks of team-only projects you aren’t on, passwords or sign-in details (held by Clerk), and access tokens.'),
+        p('Included: your profile and preferences, your workspaces and roles, and the tasks, documents, Knowledge items, comments, messages, AI conversations, file names, pins, whiteboards, decisions, meetings and Intake items you created, your checklist items, your own memory, briefing settings, work preferences, plans, focus sessions, command history, AI runs and study progress, and your calendar connections (never their tokens). Not included: other people’s content, tasks of team-only projects you aren’t on, passwords or sign-in details (held by Clerk), and access tokens.'),
         tip('To keep documents themselves, export them as PDF or Word. Tasks and database records export as CSV.'),
       ),
       section('Delete your account',
