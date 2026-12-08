@@ -150,3 +150,15 @@ The API always writes with `TOKEN_ENCRYPTION_KEY` and can read with it and with 
 3. Finish the rest in one go (dry run first, it changes nothing): `npm run tokens:reencrypt --workspace @aven/api`, then `npm run tokens:reencrypt --workspace @aven/api -- --apply`. It needs `DATABASE_URL` and both keys in the environment, prints counts only (never a token, key or account name), and is safe to run twice or while the API is running. Exit code 1 means some connections could not be read with either key (those people must reconnect) or changed while running (run again).
 4. When the output says `0 would be rewritten`, remove `TOKEN_ENCRYPTION_KEY_PREVIOUS` and restart. If the key leaked, do this the same day: until step 4 the old key still opens old data.
 5. If you set a wrong value in step 2, nothing is lost: restore the old value as `TOKEN_ENCRYPTION_KEY` and retry. Rows neither key can read are never modified.
+
+
+## Releases and rollback (rehearsed in docs/release/PRODUCTION-SIMULATION.md)
+
+Tag every image with a release id and keep the previous one: `docker tag aven-api:<new> ...` and never delete the last good tag.
+
+1. Back up first (`scripts/backup.sh`), then run `migrate` for the new release, then start the new `api` and `web`.
+2. **Rolling back code**: point the image tag back to the previous release and `docker compose up -d api web`. This is safe when the new release's migrations were only additive (new tables, new nullable columns, new indexes), because the old code ignores them. Rehearsed: the old image ran against a schema one column ahead.
+3. **Never roll the database back by hand** and never run `migrate reset` or `migrate dev` in production. If a migration was wrong, write a new migration that fixes it (roll forward), review it with `prisma migrate diff --exit-code`, and deploy it the same way.
+4. A destructive migration (dropping or renaming a column or table) is done in two releases: release A stops using it, release B drops it. Only then is rolling code back to A still safe.
+5. If a release must be undone and its migration cannot be undone safely, restore the pre-release backup into a new database (`scripts/restore.sh`), start the previous images on it, and accept losing what was written since the backup. Rehearsed: restore of a backup into a fresh database and the API starting on it.
+6. The first release that has a `deploy/` directory is the first that can be rolled back by image; earlier commits (for example `ffc708f`) have no Dockerfiles.
