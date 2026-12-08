@@ -297,7 +297,7 @@ test.afterEach(async ({ page }) => {
   try {
     const listed = await api<{ id: string }[] | { workspaces: { id: string }[] }>(page, 'GET', '/session/workspaces');
     const ws = `/workspaces/${(Array.isArray(listed) ? listed : listed.workspaces)[0].id}`;
-    for (const project of await api<{ id: string; name: string }[]>(page, 'GET', `${ws}/projects`)) if (/^(Decision|Meeting|Radar|Client) project /.test(project.name)) await api(page, 'DELETE', `${ws}/projects/${project.id}`);
+    for (const project of await api<{ id: string; name: string }[]>(page, 'GET', `${ws}/projects`)) if (/^(Decision|Meeting|Radar|Client|E2E) project /.test(project.name)) await api(page, 'DELETE', `${ws}/projects/${project.id}`);
   } catch { /* the page may already be closed */ }
 });
 

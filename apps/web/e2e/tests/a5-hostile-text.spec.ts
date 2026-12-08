@@ -26,13 +26,15 @@ async function api<T>(page: Page, method: string, path: string, body?: unknown):
   }, { method, path, body, port: process.env.E2E_API_PORT ?? '4100' }) as Promise<T>;
 }
 
-/** Projects made here count against the plan's project cap (Free allows 5); later specs fail with 402 if they stay. */
+/** Projects and databases made here count against the plan caps (Free allows 5 and 3); later specs fail with 402 if they stay. */
 test.afterEach(async ({ page }) => {
   try {
+    await page.goto('/workspace'); // the last screen of the test may not have Clerk on it (window.Clerk undefined)
     const listed = await api<{ id: string }[] | { workspaces: { id: string }[] }>(page, 'GET', '/session/workspaces');
     const ws = `/workspaces/${(Array.isArray(listed) ? listed : listed.workspaces)[0].id}`;
     for (const project of await api<{ id: string; name: string }[]>(page, 'GET', `${ws}/projects`)) if (/^ProjectW{20,}/.test(project.name)) await api(page, 'DELETE', `${ws}/projects/${project.id}`);
-  } catch { /* the page may already be closed */ }
+    for (const database of await api<{ id: string; name: string }[]>(page, 'GET', `${ws}/databases`)) if (/^DatabaseW{20,}/.test(database.name)) await api(page, 'DELETE', `${ws}/databases/${database.id}`);
+  } catch (error) { console.log(`a5 cleanup failed: ${String(error).slice(0, 200)}`); }
 });
 
 for (const [width, height] of [[320, 640], [375, 812], [1440, 900]] as const) {

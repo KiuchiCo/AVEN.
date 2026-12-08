@@ -270,6 +270,42 @@ Revert-and-fail was not done for Agent 1's job leases, Agent 3's feature matrix 
 
 **Still not run by me:** a full `npm run build` of every workspace, `check:live` (only when told), responsive specs of Agent 5, a restore drill that includes a live API on the restored copy with real files (done only for the database), Dockerfile builds.
 
+### 13.6 Plan-cap leak investigation and retest on c123a11 (Agent 6, copy `agent-6-int`, one worker, ports 3460/4460)
+
+Method: fresh copy of integration `c123a11`, own build, own throwaway DB, global lock, one worker, plus a reporter (`apps/web/e2e/a6-leak-reporter.mjs`) that lists the projects and databases in the throwaway database after every test and prints a line when the set changes. Full run: **338 passed, 7 failed, 26 did not run, 6 skipped (28.0 min)**.
+
+**Free plan limits (`apps/api/src/billing/plans.ts`): 5 projects, 3 databases** (3 workflows, 0 custom agents, 3 members). Plus: 25 and 15.
+
+| After this spec | Projects left | Databases left | Who |
+|---|---|---|---|
+| experience-app, experience, a1, a3, a4 and every spec before a2 | 0 | 0 | clean (the reporter printed nothing for them) |
+| `a2-security-browser.spec.ts` (seed hostile content) | 1 | 0 | the cleanup test is skipped or "did not run" after screen 3 fails (worker restarts, module `ids` lost) |
+| `a5-hostile-text.spec.ts` x3 widths | +3 (4) | +3 (3) | its `afterEach` throws silently (`window.Clerk` is undefined on the last screen) and never deleted databases at all |
+| `authenticated.spec.ts` "create a project" | +1 (5) | 3 | the `afterEach` only deletes `Decision|Meeting|Radar|Client project`, not `E2E project` |
+
+So the Free caps are reached exactly: databases 3/3 after a5, projects 5/5 after authenticated. That produced the two 402s (a6-journey "08 database", intelligence "project recovery") and, because those groups are serial, the 26 "did not run". The cap is NOT too low for a full run: after the three leaks are fixed the suite peaks well under it, and my own journey cleans up after itself (the reporter shows no growth from a6 specs). A paid plan for the runner is therefore not needed.
+
+Fixes (in the copy; patch `scratchpad/a6-leak-fixes.patch`, files all under `apps/web/e2e/tests/`):
+1. `a2-security-browser.spec.ts`: the final cleanup test becomes `test.afterAll` with its own page, deleting project, whiteboard, document and task by the hostile-name prefix (works after a failed screen). Verified: after the seed and a failing screen 3 the reporter shows projects=0.
+2. `a5-hostile-text.spec.ts`: `afterEach` first does `page.goto('/workspace')`, also deletes `DatabaseW...` databases, and logs instead of swallowing errors (the log showed `Cannot read properties of undefined (reading 'session')` before the fix). Verified: after the 375 case the reporter shows 0 and 0.
+3. `authenticated.spec.ts`: one word in the regex (`E2E project`).
+
+Not re-verified end to end: a full single-worker run with the three patches (about 28 min). Needs one more lock slot; the targeted runs above show each leak closed.
+
+Retest of D-A6-3..9 and O-A6-10 on c123a11:
+| Id | Result |
+|---|---|
+| D-A6-3 language pollution | **Closed**: a1-i18n-lazy passes in the original order and no later signed-in spec fails for language |
+| D-A6-4 task page overflow | **Still open**: a2 screen 3 and a5 at 1440 fail on `/workspace/tasks/:id`, overflow 657 px (was 692); elements past the edge: the buttons and `.attachments-panel__upload` label of the properties side column. a5 at 320 and 375 pass. |
+| D-A6-5 Home at 200% text | **Closed**: Home passes in a6-input-modes. New finding in the same spec: `/workspace/messages` at 200% zoom fails axe `target-size` for `summary[aria-label="Conversation actions"]` (smaller than 24 px) |
+| D-A6-6 `/features`, `/demos` 404 | **Closed**: the a2 public-pages tests pass |
+| D-A6-7 CSP `unsafe-inline` | **Still open**: `public.spec.ts:137` fails, header has `style-src 'self' 'unsafe-inline'`; decide to change the test or the policy (document the style exception) |
+| D-A6-8 cap pollution | **Diagnosed, fixes above, not yet merged** |
+| D-A6-9 `.orig` file | **Closed**: none in the tree |
+| O-A6-10 JS size | Not re-measured in this round |
+| New: authenticated "messages: react..." | Failed once in the full run (reaction chip not visible 20 s after reload); another agent ran it with repeat-each in the meantime; I did not reproduce, so treat as unconfirmed flake or real persistence bug |
+| New: a5 at 320 failed once in the targeted rerun | Inbox link not visible within 45 s after sign-in: environmental, passed in the full run |
+
 ## 14. Draft certification input table (for the 19-section certification)
 
 The official titles of the 19 sections were not in the repository or in my brief, so the headings below are my proposal; each row says what evidence exists, so you can remap it. Classes: **V** verified independently; **C** completed, not independently verified; **B** blocked by an external dependency (owner); **N** not completed. State as of the last full run (integration snapshot, 8 December), before the fixes now being made for D-A6-3 to D-A6-9.
@@ -291,7 +327,7 @@ The official titles of the 19 sections were not in the repository or in my brief
 | 13 | Reliability | Concurrency and idempotency probe, SIGTERM idle exit 0.61 s, restore drill; in-flight drain live and multi-instance behaviour of single-instance runners not tested (documented gap) | V, N |
 | 14 | Observability | `/health/ready` job signals, request ids on errors, structured production logs without secrets, error reporter hook unit-tested; a real error-tracking DSN does not exist | V (logging), B (monitoring DSN) |
 | 15 | Deployment and production configuration | Production-mode start with strong DB password and https URLs works, bad config refused, previous-build rollback at API level; Dockerfiles, compose and nginx examples exist but images were not built; hosting, TLS, production Clerk, live Stripe, email domain not available | V (start, refuse, API rollback), C (artefacts), B (everything on a host) |
-| 16 | UI, UX, responsive and accessibility | Keyboard, reduced motion, 200% zoom probe passed on 9 screens on main; on integration Home fails 200% text (D-A6-5) and a task page overflows (D-A6-4); Agent 5's 375-1920 px specs not yet merged or run | C, N (until Agent 5 merges) |
+| 16 | UI, UX, responsive and accessibility (updated 13.6: Home fixed; task page overflow still open; messages target size at 200% zoom new) | Keyboard, reduced motion, 200% zoom probe passed on 9 screens on main; on integration Home fails 200% text (D-A6-5) and a task page overflows (D-A6-4); Agent 5's 375-1920 px specs not yet merged or run | C, N (until Agent 5 merges) |
 | 17 | Documentation accuracy | Not yet assessed by me: Agent 5's website and Help updates are unmerged | N |
 | 18 | Browser, device and native coverage | Chrome only; Safari, Firefox, real phones, VoiceOver not available; desktop 8 and mobile 4 unit tests pass; no signed installers | V (Chrome), B (everything else) |
 | 19 | Open defects, risks and owner actions | Section 13.3 (D-A6-3 to D-A6-9, O-A6-10) and section 11 (owner list) | V |
