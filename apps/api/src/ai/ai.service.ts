@@ -209,7 +209,7 @@ export class AiService {
     // bring in the expert model once, whose advice joins the instructions for the rest of the run.
     const request = messages.at(-1)?.content.map((block) => (block.type === 'text' ? block.text : '')).join('') ?? '';
     const route = routeTier({ purpose: context.purpose ?? 'chat', text: request, quality: policy.quality, manualTier: policy.manualTier, historyTurns: messages.length - 1 });
-    const { escalateAfter, expertCallsPerRun } = readApiEnvironment().aiRouting;
+    const aiRouting = readApiEnvironment().aiRouting; const { escalateAfter, expertCallsPerRun } = aiRouting;
     const failures: string[] = []; const evidence: string[] = []; let expertUsed = 0; let guidance = '';
 
     for (let step = 0; step < MAX_STEPS; step += 1) {
@@ -222,7 +222,7 @@ export class AiService {
       let stopReason = '';
       const meter: Meter = { workspaceId: context.workspaceId, userId: context.userId, conversationId: context.conversationId, purpose: context.purpose ?? 'chat', ...route, runId: context.runId ?? null, attempt: context.attempt ?? null };
       try {
-        for await (const event of this.budget.metered(provider, { system: guidance ? `${system}\n\n## Guidance from a senior reviewer\nEarlier steps in this run failed AVEN’s checks. Follow this advice:\n${guidance}` : system, messages, tools, maxTokens: this.settings.maxOutputTokens, signal }, meter)) {
+        for await (const event of this.budget.metered(provider, { system: guidance ? `${system}\n\n## Guidance from a senior reviewer\nEarlier steps in this run failed AVEN’s checks. Follow this advice:\n${guidance}` : system, messages, tools, maxTokens: aiRouting.maxOutputTokens[route.tier], signal }, meter)) {
           if (event.type === 'text') { pending += event.text; streamed += event.text; emit({ type: 'delta', text: event.text }); }
           else if (event.type === 'tool_use') { if (pending) { blocks.push({ type: 'text', text: pending }); pending = ''; } blocks.push({ type: 'tool_use', id: event.id, name: event.name, input: event.input, ...(event.signature ? { signature: event.signature } : {}) }); calls.push(event); }
           else if (event.type === 'usage') { inputTokens = event.inputTokens; outputTokens = event.outputTokens; }
@@ -296,7 +296,7 @@ export class AiService {
     if (!this.provider) return { guidance: '', credits: 0 };
     const expert: Meter = { ...meter, tier: 'expert', escalation: reason };
     let guidance = '';
-    for await (const event of this.budget.metered(this.provider, { system: expertSystem, messages: [{ role: 'user', content: [{ type: 'text', text: expertPrompt(task, failures) }] }], tools: [], maxTokens: 4000, signal }, expert)) if (event.type === 'text') guidance += event.text;
+    for await (const event of this.budget.metered(this.provider, { system: expertSystem, messages: [{ role: 'user', content: [{ type: 'text', text: expertPrompt(task, failures) }] }], tools: [], maxTokens: readApiEnvironment().aiRouting.maxOutputTokens.expert, signal }, expert)) if (event.type === 'text') guidance += event.text;
     return { guidance: guidance.trim().slice(0, GUIDANCE_CHARS), credits: expert.credits ?? 0 };
   }
 

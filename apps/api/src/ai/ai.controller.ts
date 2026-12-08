@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpException, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Res, UseGuards } from '@nestjs/common';
+import { AiWorkspaceLimitGuard } from './ai-workspace-limit.guard.js';
 import { RateLimitGuard } from '../common/rate-limit.guard.js';
 import type { Response } from 'express';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
@@ -22,7 +23,7 @@ export class AiController {
   constructor(private readonly ai: AiService, private readonly agents: AiAgentsService) {}
 
   @Get('status') status(@CurrentIdentity() who: AuthenticatedIdentity, @workspace() ws: string) { return this.ai.status(who, ws); }
-  @Post('assist') async assist(@CurrentIdentity() who: AuthenticatedIdentity, @workspace() ws: string, @Body() body: unknown) {
+  @Post('assist') @UseGuards(AiWorkspaceLimitGuard) async assist(@CurrentIdentity() who: AuthenticatedIdentity, @workspace() ws: string, @Body() body: unknown) {
     const release = AiController.slots.acquire(`${who.issuer}|${who.subject}`, ws);
     if (!release) throw busy();
     try { return await this.ai.assist(who, ws, body); } finally { release(); }
@@ -42,6 +43,7 @@ export class AiController {
 
   /** Streams the answer as server-sent events. Anything that can fail up front (config, credits, validation) fails as a normal HTTP error first. */
   @Post('conversations/:conversationId/messages')
+  @UseGuards(AiWorkspaceLimitGuard)
   async send(@CurrentIdentity() who: AuthenticatedIdentity, @workspace() ws: string, @conversation() id: string, @Body() body: unknown, @Res() response: Response) {
     const release = AiController.slots.acquire(`${who.issuer}|${who.subject}`, ws);
     if (!release) throw busy();

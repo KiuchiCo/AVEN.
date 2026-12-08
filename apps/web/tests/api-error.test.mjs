@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import { apiErrorText } from '../app/workspace/api-error.ts';
 import { en } from '../app/i18n/en.ts';
 import { a3En } from '../app/i18n/a3-en.ts';
+import { loadLanguage } from '../app/i18n/core.ts';
+// Other languages load on demand in the app; load them here as the browser would.
+await Promise.all(['de', 'es', 'fr'].map(loadLanguage));
 
 const limit = { message: 'The Free plan allows up to 5 projects. Upgrade to add more.', code: 'plan_limit', params: { plan: 'Free', limit: 5, resource: 'projects' } };
 

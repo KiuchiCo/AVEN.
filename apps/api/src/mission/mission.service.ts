@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthenticatedIdentity } from '../auth/auth.types.js';
+import { hiddenRunIds } from './run-privacy.js';
 import { memberContext, type MemberContext } from '../auth/member-context.js';
 import { AiService } from '../ai/ai.service.js';
 import { EntitlementsService } from '../billing/entitlements.service.js';
@@ -19,6 +20,13 @@ import { TeamRunner } from './team-runner.service.js';
 export class MissionService {
   constructor(private readonly prisma: PrismaService, private readonly runner: TeamRunner, private readonly budget: AiBudgetService, private readonly entitlements: EntitlementsService) {}
 
+  /** Runs this person may not see because they touched, or quote, work they cannot see (see run-privacy.ts). Owners and administrators see every project, so nothing is hidden from them. */
+  private async hiddenFrom(ctx: MemberContext, runs: { id: string; conversationIds: string[]; title: string; request: string; result: string | null; error: string | null }[]) {
+    if (!ctx.hidden.size || !runs.length) return new Set<string>();
+    const steps = await this.prisma.agentRunStep.findMany({ where: { runId: { in: runs.map((run) => run.id) } }, select: { runId: true, summary: true, output: true }, take: 5000 });
+    return hiddenRunIds(this.prisma, ctx.workspaceId, ctx.hidden, runs.map((run) => ({ id: run.id, conversationIds: run.conversationIds, texts: [run.title, run.request, run.result ?? '', run.error ?? '', ...steps.filter((step) => step.runId === run.id).flatMap((step) => [step.summary, step.output ?? ''])] })));
+  }
+
   private scope(ctx: MemberContext): Prisma.AgentRunWhereInput { return { workspaceId: ctx.workspaceId, ...(ctx.isAdmin ? {} : { userId: ctx.userId }) }; }
 
   async overview(identity: AuthenticatedIdentity, workspaceId: string, query: { status?: string; kind?: string }) {
@@ -27,7 +35,7 @@ export class MissionService {
     const where: Prisma.AgentRunWhereInput = { ...this.scope(ctx), ...(query.status ? { status: query.status } : {}), ...(query.kind ? { kind: query.kind } : {}) };
     const workflowWhere: Prisma.WorkflowRunWhereInput = { workspaceId, ...(ctx.isAdmin ? {} : { workflow: { createdById: ctx.userId } }) };
     const [runs, byStatus, workflowRuns, queue, approvals, budget, usage, names] = await Promise.all([
-      this.prisma.agentRun.findMany({ where, orderBy: { createdAt: 'desc' }, take: 60, select: { id: true, kind: true, title: true, status: true, agentKey: true, creditsUsed: true, creditBudget: true, stepsUsed: true, maxSteps: true, error: true, createdAt: true, startedAt: true, finishedAt: true, userId: true } }),
+      this.prisma.agentRun.findMany({ where, orderBy: { createdAt: 'desc' }, take: 60, select: { id: true, kind: true, title: true, status: true, agentKey: true, creditsUsed: true, creditBudget: true, stepsUsed: true, maxSteps: true, error: true, createdAt: true, startedAt: true, finishedAt: true, userId: true, request: true, result: true, conversationIds: true } }),
       this.prisma.agentRun.groupBy({ by: ['status'], where: this.scope(ctx), _count: true }),
       this.prisma.workflowRun.findMany({ where: workflowWhere, orderBy: { createdAt: 'desc' }, take: 40, select: { id: true, status: true, error: true, attempts: true, createdAt: true, finishedAt: true, runAt: true, workflow: { select: { id: true, name: true } } } }),
       this.prisma.workflowRun.groupBy({ by: ['status'], where: { ...workflowWhere, status: { in: ['QUEUED', 'RUNNING', 'WAITING'] } }, _count: true }),
@@ -37,9 +45,16 @@ export class MissionService {
       this.prisma.user.findMany({ where: { memberships: { some: { workspaceId } } }, select: { id: true, displayName: true } }),
     ]);
     const who = new Map(names.map((user) => [user.id, user.displayName]));
+    const gone = await this.hiddenFrom(ctx, runs);
+    let shownCounts = Object.fromEntries(byStatus.map((row) => [row.status, row._count]));
+    if (ctx.hidden.size) {
+      const every = await this.prisma.agentRun.findMany({ where: this.scope(ctx), select: { id: true, status: true, title: true, request: true, result: true, error: true, conversationIds: true }, take: 500 });
+      const goneAll = await this.hiddenFrom(ctx, every);
+      shownCounts = every.filter((run) => !goneAll.has(run.id)).reduce<Record<string, number>>((all, run) => ({ ...all, [run.status]: (all[run.status] ?? 0) + 1 }), {});
+    }
     return {
-      runs: runs.map((run) => ({ ...run, person: who.get(run.userId) ?? null, mine: run.userId === ctx.userId, controls: { pause: run.kind === 'TEAM' && canPause(run.status), resume: run.kind === 'TEAM' && canResume(run.status), cancel: canCancel(run.status) && run.status !== 'WAITING_APPROVAL' } })),
-      counts: Object.fromEntries(byStatus.map((row) => [row.status, row._count])),
+      runs: runs.filter((run) => !gone.has(run.id)).map(({ request: _request, result: _result, conversationIds: _conversationIds, ...run }) => ({ ...run, person: who.get(run.userId) ?? null, mine: run.userId === ctx.userId, controls: { pause: run.kind === 'TEAM' && canPause(run.status), resume: run.kind === 'TEAM' && canResume(run.status), cancel: canCancel(run.status) && run.status !== 'WAITING_APPROVAL' } })),
+      counts: shownCounts,
       workflowRuns: workflowRuns.map((run) => ({ ...run, canCancel: ['QUEUED', 'WAITING'].includes(run.status) })),
       queue: Object.fromEntries(queue.map((row) => [row.status, row._count])),
       approvalsWaiting: approvals,
@@ -59,7 +74,7 @@ export class MissionService {
 
   private async own(ctx: MemberContext, runId: string) {
     const run = await this.prisma.agentRun.findFirst({ where: { id: runId, ...this.scope(ctx) } });
-    if (!run) throw new NotFoundException('Run not found.');
+    if (!run || (await this.hiddenFrom(ctx, [run])).has(run.id)) throw new NotFoundException('Run not found.');
     return run;
   }
 

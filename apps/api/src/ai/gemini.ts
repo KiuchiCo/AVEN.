@@ -82,7 +82,7 @@ export class GeminiProvider implements LlmProvider {
       reportIntegrationFailure('gemini', error, { kind: 'network' });
       throw new LlmError('Could not reach the AI provider.', 'network');
     }
-    if (!response.ok || !response.body) { clearTimeout(timer); throw await this.failure(response); }
+    if (!response.ok || !response.body) { clearTimeout(timer); throw await this.failure(response, request.model ?? this.settings.model); }
 
     let inputTokens = 0; let outputTokens = 0; let toolCalls = 0; let finish = ''; let wrote = false;
     try {
@@ -115,7 +115,7 @@ export class GeminiProvider implements LlmProvider {
     yield { type: 'usage', inputTokens, outputTokens };
   }
 
-  private async failure(response: Response): Promise<LlmError> {
+  private async failure(response: Response, model = this.settings.model): Promise<LlmError> {
     const detail = await response.json().catch(() => null) as { error?: { message?: string; status?: string } } | null;
     reportIntegrationFailure('gemini', new Error(`The AI provider answered ${response.status}`), { status: response.status, reason: detail?.error?.status ?? '' });
     const message = detail?.error?.message ?? '';
@@ -124,7 +124,7 @@ export class GeminiProvider implements LlmProvider {
     if (response.status === 429) return new LlmError(detail?.error?.status === 'RESOURCE_EXHAUSTED' && /quota/i.test(message)
       ? 'The AI provider’s free-tier quota is used up for now. Try again later, or use a model or plan with more quota.'
       : 'The AI provider is rate limiting requests. Try again shortly.', 'rate_limit');
-    if (response.status === 404) return new LlmError(`The AI model “${this.settings.model}” is not available to this key. Set AI_MODEL to a model your Google AI Studio account can use.`, 'request');
+    if (response.status === 404) return new LlmError(`The AI model “${model}” is not available to this key. Set AI_MODEL to a model your Google AI Studio account can use.`, 'request');
     if (response.status >= 500) return new LlmError('The AI provider is unavailable right now. Try again shortly.', 'overloaded');
     return new LlmError(`The AI provider could not process this request${message ? `: ${message.slice(0, 160)}` : '.'}`, 'request');
   }

@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { TextGuardInterceptor } from './common/text-guard.interceptor.js';
 import { AiModule } from './ai/ai.module.js';
 import { SemanticModule } from './semantic/semantic.module.js';
 import { WorkflowsModule } from './workflows/workflows.module.js';
@@ -46,5 +48,6 @@ import { ExperienceModule } from './experience/experience.module.js';
 @Module({
   imports: [RealtimeModule, PrismaModule, SystemsModule, GraphModule, MemoryModule, PulseModule, SchedulingModule, FocusModule, MissionModule, CommandModule, ScenarioModule, DocumentsIntelModule, LearningModule, DashboardsModule, GovernanceModule, MarketplaceModule, ExperienceModule, AuthModule, ProductivityModule, FilesModule, AiModule, SemanticModule, WorkflowsModule, EmailModule, BillingModule, ContactModule, DecisionsModule, MeetingsModule, RadarModule, CaptureModule, PortalModule, WhiteboardsModule, MessagingModule, AnalyticsModule, AuditModule, CalendarSyncModule, SharingModule, ExportModule, FavouritesModule, SyncedBlocksModule, PushModule],
   controllers: [HealthController, ObservabilityController],
+  providers: [{ provide: APP_INTERCEPTOR, useClass: TextGuardInterceptor }],
 })
 export class AppModule {}

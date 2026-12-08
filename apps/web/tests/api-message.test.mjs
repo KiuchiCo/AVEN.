@@ -4,6 +4,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { apiMessage } from '../app/workspace/api-error.ts';
 import { setActiveLanguage } from '../app/i18n/core.ts';
+import { loadLanguage } from '../app/i18n/core.ts';
+// Other languages load on demand in the app; load them here as the browser would.
+await Promise.all(['de', 'es', 'fr'].map(loadLanguage));
 
 test('apiMessage (used by the screens) keeps their own wording when the server sent no message, and translates a code', () => {
   setActiveLanguage('de');

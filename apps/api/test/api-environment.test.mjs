@@ -119,9 +119,15 @@ test('production refuses development addresses for the web origin and the public
 });
 
 test('CORS origins: a wildcard or "null" is never accepted, and production takes only https origins (no silent localhost default)', () => {
-  const prod = { DATABASE_URL: 'postgresql://aven:v3ry-l0ng-and-random@db:5432/aven', NODE_ENV: 'production', CLERK_ISSUER: 'https://clerk.example', CLERK_SECRET_KEY: 'k' };
+  const prod = { DATABASE_URL: 'postgresql://aven:v3ry-l0ng-and-random@db:5432/aven', NODE_ENV: 'production', CLERK_ISSUER: 'https://clerk.example', CLERK_SECRET_KEY: 'k', API_PUBLIC_URL: 'https://api.aven.example' };
   for (const bad of ['*', 'null', 'https://*.aven.example', 'https://aven.example/path']) assert.throws(() => readApiEnvironment({ DATABASE_URL: databaseUrl, WEB_ORIGIN: bad }), /WEB_ORIGIN/, bad);
   assert.throws(() => readApiEnvironment(prod), /WEB_ORIGIN must list only https/, 'unset in production means the localhost default');
   assert.throws(() => readApiEnvironment({ ...prod, WEB_ORIGIN: 'http://aven.example' }), /https/);
   assert.deepEqual(readApiEnvironment({ ...prod, WEB_ORIGIN: 'https://aven.example' }).webOrigins, ['https://aven.example']);
+});
+
+test('KNOWLEDGE_REMINDERS_DISABLED is read through the environment module', () => {
+  const base = { DATABASE_URL: 'postgresql://aven:local-only@localhost:5432/aven?schema=public' };
+  assert.equal(readApiEnvironment(base).knowledgeRemindersDisabled, false);
+  assert.equal(readApiEnvironment({ ...base, KNOWLEDGE_REMINDERS_DISABLED: 'true' }).knowledgeRemindersDisabled, true);
 });

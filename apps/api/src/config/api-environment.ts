@@ -9,10 +9,16 @@ export type AiRouting = {
   tokensPerCredit: number; minimumCredits: number; chargePartial: boolean; timeoutSeconds: number; fallback: boolean;
   /** Provider list price per million tokens [input, output] in US dollars, for cost estimates only; null when not known. */
   prices: Record<AiTier, [number, number] | null>;
+  /** The longest answer asked of the model on each tier, in tokens. Fast and standard default to AI_MAX_OUTPUT_TOKENS, expert to 4,000 (the values before this was configurable). */
+  maxOutputTokens: Record<AiTier, number>;
+  /** AI requests (messages, writing help, command plans, team runs, document suggestions) one workspace may make per minute, all members together. */
+  workspacePerMinute: number;
 };
 
 export type ApiEnvironment = {
   apiPort: number;
+  /** KNOWLEDGE_REMINDERS_DISABLED=true turns the hourly Knowledge review reminders off. */
+  knowledgeRemindersDisabled: boolean;
   webOrigins: string[];
   databaseUrl: string;
   clerkSecretKey?: string;
@@ -245,6 +251,8 @@ export function readApiEnvironment(source: EnvironmentSource = process.env): Api
     prices: { fast: price('AI_PRICE_FAST', tierModels.fast), standard: price('AI_PRICE_STANDARD', tierModels.standard), expert: price('AI_PRICE_EXPERT', tierModels.expert) },
     // Credits per 1,000 tokens on each tier. Standard stays at 1, today's rate; the others are pending the owner's approval (docs/ai-router.md).
     weights: { fast: decimalSetting('AI_CREDIT_WEIGHT_FAST', 1, 0.01, 100), standard: decimalSetting('AI_CREDIT_WEIGHT_STANDARD', 1, 0.01, 100), expert: decimalSetting('AI_CREDIT_WEIGHT_EXPERT', 2, 0.01, 100) },
+    maxOutputTokens: { fast: byteSetting('AI_MAX_OUTPUT_TOKENS_FAST', aiMaxOutputTokens, 32_000), standard: byteSetting('AI_MAX_OUTPUT_TOKENS_STANDARD', aiMaxOutputTokens, 32_000), expert: byteSetting('AI_MAX_OUTPUT_TOKENS_EXPERT', 4000, 32_000) },
+    workspacePerMinute: byteSetting('AI_WORKSPACE_REQUESTS_PER_MINUTE', 600, 100_000),
     escalateAfter: decimalSetting('AI_ESCALATE_AFTER', 3, 1, 10),
     expertCallsPerRun: decimalSetting('AI_EXPERT_CALLS_PER_RUN', 2, 0, 5),
     rolloverPercent: decimalSetting('AI_CREDIT_ROLLOVER_PERCENT', 0, 0, 100),
@@ -331,7 +339,7 @@ export function readApiEnvironment(source: EnvironmentSource = process.env): Api
   }
   if (errors.length) throw new Error(`Invalid API environment: ${errors.join('; ')}.`);
 
-  return { stripeManagedPayments, aiProvider: aiProvider === 'anthropic' ? 'anthropic' : 'gemini', apiPort, webOrigins, databaseUrl, clerkSecretKey, clerkJwtKey, clerkIssuer, isProduction, trustProxy, apns, rateLimitStore: rateLimitRaw === 'postgres' ? 'postgres' : 'memory', realtimeBus: realtimeRaw === 'postgres' ? 'postgres' : 'memory', monitoring: { errorReportUrl, errorReportToken, errorTrackingDsn, errorTrackingEnvironment: source.ERROR_TRACKING_ENVIRONMENT?.trim() || source.NODE_ENV || 'production', release: source.APP_RELEASE?.trim() || undefined, metricsToken }, storageDriver: storageDriver === 's3' ? 's3' : 'local', s3, storageDir, maxUploadBytes, storageQuotaBytes, aiApiKey, push, webSearch, embeddings, aiModel, aiBaseUrl, aiMonthlyCredits, aiMaxOutputTokens, aiRouting, workflowAllowPrivateWebhooks, emailApiKey, emailFrom, contactInbox, emailBaseUrl, webBaseUrl: webOrigins[0] ?? 'http://localhost:3000', billingPlanOverrides: parsedOverrides.overrides, calendar, stripeSecretKey, stripeWebhookSecret, stripeBaseUrl, stripePrices, stripeYearlyPrices };
+  return { knowledgeRemindersDisabled: source.KNOWLEDGE_REMINDERS_DISABLED?.trim() === 'true', stripeManagedPayments, aiProvider: aiProvider === 'anthropic' ? 'anthropic' : 'gemini', apiPort, webOrigins, databaseUrl, clerkSecretKey, clerkJwtKey, clerkIssuer, isProduction, trustProxy, apns, rateLimitStore: rateLimitRaw === 'postgres' ? 'postgres' : 'memory', realtimeBus: realtimeRaw === 'postgres' ? 'postgres' : 'memory', monitoring: { errorReportUrl, errorReportToken, errorTrackingDsn, errorTrackingEnvironment: source.ERROR_TRACKING_ENVIRONMENT?.trim() || source.NODE_ENV || 'production', release: source.APP_RELEASE?.trim() || undefined, metricsToken }, storageDriver: storageDriver === 's3' ? 's3' : 'local', s3, storageDir, maxUploadBytes, storageQuotaBytes, aiApiKey, push, webSearch, embeddings, aiModel, aiBaseUrl, aiMonthlyCredits, aiMaxOutputTokens, aiRouting, workflowAllowPrivateWebhooks, emailApiKey, emailFrom, contactInbox, emailBaseUrl, webBaseUrl: webOrigins[0] ?? 'http://localhost:3000', billingPlanOverrides: parsedOverrides.overrides, calendar, stripeSecretKey, stripeWebhookSecret, stripeBaseUrl, stripePrices, stripeYearlyPrices };
 }
 
 

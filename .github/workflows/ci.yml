@@ -73,6 +73,6 @@ jobs:
       - name: Web image (placeholder public build values, https only)
         run: >-
           docker build -f deploy/Dockerfile.web --target runtime -t aven-web:ci
-          --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.ci.invalid
+          --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.ci.invalid/api/v1
           --build-arg NEXT_PUBLIC_SITE_URL=https://app.ci.invalid
           --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_placeholder .

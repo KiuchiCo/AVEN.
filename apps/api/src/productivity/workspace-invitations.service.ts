@@ -98,6 +98,7 @@ export class WorkspaceInvitationsService {
       if (removed.count !== 1) throw new NotFoundException('Workspace member not found.');
       await transaction.task.updateMany({ where: { workspaceId, assigneeId: memberId }, data: { assigneeId: null } });
       await leaveCalendars(transaction, workspaceId, memberId);
+      await transaction.documentShare.deleteMany({ where: { workspaceId, createdById: memberId } }); // their share links go with them
       await transaction.workspaceActivity.create({ data: { workspaceId, actorId: actor.userId, entityType: 'MEMBER', entityId: memberId, message: `removed ${target.user.displayName} from the workspace` } });
     });
     await this.billing.syncSeatsQuietly(workspaceId);
@@ -114,6 +115,7 @@ export class WorkspaceInvitationsService {
       if (removed.count !== 1) throw new NotFoundException('Workspace not found.');
       await transaction.task.updateMany({ where: { workspaceId, assigneeId: actor.userId }, data: { assigneeId: null } });
       await leaveCalendars(transaction, workspaceId, actor.userId);
+      await transaction.documentShare.deleteMany({ where: { workspaceId, createdById: actor.userId } });
       await transaction.workspaceActivity.create({ data: { workspaceId, actorId: actor.userId, entityType: 'MEMBER', entityId: actor.userId, message: `${user.displayName} left the workspace` } });
     });
     await this.billing.syncSeatsQuietly(workspaceId);

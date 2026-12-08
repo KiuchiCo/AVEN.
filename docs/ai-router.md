@@ -79,19 +79,18 @@ AVEN does not run code, so there are no type-check, lint or test steps inside th
 
 ## Decisions awaiting the owner (not decided by engineering)
 
-Seven items; the first six were already open, the seventh is cross-provider fallback.
+Ten items. Each is a server setting or a policy; the code works with today's defaults, so nothing is blocked while they wait. The owner picks, then (where it is a setting) sets it in the API environment and restarts. "Recommendation" is engineering's suggestion only.
 
-Each is a server setting or a policy; the code works with today's defaults. The owner picks, then (where it is a setting) sets it in the API environment and restarts.
-
-1. **Credit weights per tier.** Today fast = 1, main = 1, expert = 2 credits per 1,000 tokens (`AI_CREDIT_WEIGHT_FAST`, `_STANDARD`, `_EXPERT`). Price-ratio weights (about 0.05 fast, 2 expert) would make members pay less when routed to the fast model; with 1, AVEN keeps the saving. Also decide `AI_TOKENS_PER_CREDIT` and `AI_MINIMUM_CREDITS` (1,000 and 1), because a 0.05 weight is rounded up to the minimum. Publish no price or allowance change until this is chosen.
-2. **Charging attempts that fail AVEN's checks.** Today they are charged (the provider charged AVEN). Owner decides charge or absorb. Absorbing needs a code change, not a setting.
-3. **Rollover.** `AI_CREDIT_ROLLOVER_PERCENT` is 0 (off). Owner picks 0 to 100.
-4. **Escalation limits.** `AI_ESCALATE_AFTER` (3 attempts) and `AI_EXPERT_CALLS_PER_RUN` (2 consultations). Owner trades quality against expert-model cost.
-5. **Quality scope.** Set per workspace (Approvals, AI policy), not per person. A per-person choice is a product change.
-6. **Overshoot.** A call that used more than was left is clamped at zero, so AVEN absorbs the overshoot. Owner decides whether that is acceptable.
-7. **Falling back to another provider.** Not built, on purpose: it needs a decision. Today a failed fast or expert call is retried once on the main model of the same provider. If the owner wants the other provider (for example Gemini when Anthropic is down), the owner must decide (a) whether members' data may be sent to the second provider (a privacy and contract decision), (b) which model and credit weight apply there, and (c) provide both API keys. Then engineering adds one setting that names the fallback provider.
-
-Separately, an Anthropic API key (`ANTHROPIC_API_KEY`, `AI_PROVIDER=anthropic`) is needed before any Claude tier can run.
+1. **Credit weights per tier.** Today fast = 1, main = 1, expert = 2 credits per 1,000 tokens (`AI_CREDIT_WEIGHT_FAST`, `_STANDARD`, `_EXPERT`). Options: (a) keep, AVEN keeps the saving of the cheap model; (b) price-ratio weights (about 0.05 fast, 2 expert), members pay less on the fast model, and `AI_TOKENS_PER_CREDIT` and `AI_MINIMUM_CREDITS` (1,000 and 1) must be decided too because a 0.05 weight rounds up to the minimum. Recommendation: keep (a) until real usage data exists. A measured fact from the live Gemini check: a one-word question costs about 1,460 input tokens (system prompt and tool list), so the minimum and the per-call overhead dominate small questions; 2 credits for "pong". Publish nothing about credits per answer until this is decided.
+2. **Charging attempts that fail AVEN's checks.** Today charged (the provider charged AVEN). Options: charge, or absorb (needs a code change, not a setting). Recommendation: charge, and say so in the plan description.
+3. **Rollover.** `AI_CREDIT_ROLLOVER_PERCENT` is 0. Options 0 to 100. Recommendation: 0 until the plan prices are final.
+4. **Escalation limits.** `AI_ESCALATE_AFTER` (3) and `AI_EXPERT_CALLS_PER_RUN` (2). Trades quality against expert-model cost. Recommendation: keep; revisit after the first live Claude run shows how often the expert is used.
+5. **Quality scope.** Per workspace (Approvals, AI policy), not per person. Per-person is a product change. Recommendation: keep per workspace.
+6. **Overshoot.** A call that used more than was left is clamped at zero; AVEN absorbs the rest. Options: accept, or refuse calls whose estimate exceeds the remainder (worse for members). Recommendation: accept; the amount is at most one call.
+7. **Falling back to another provider.** Not built. Today a failed fast or expert call is retried once on the main model of the same provider. If the owner wants the other provider (for example Gemini when Anthropic is down), decide (a) whether members' data may go to the second provider (privacy and contract), (b) which model and credit weight apply, (c) whether members are told. Recommendation: do not build until a real outage has happened; same-provider retry covers most cases.
+8. **Retention and visibility of Mission Control run output.** Run output is free text kept until the governance retention for agent runs deletes it. It is now hidden at read time from anyone who cannot see the work it touched (`a4-run-privacy`), but administrators read every run they can see. Options: (a) keep as is; (b) expire run output after N days (owner picks N; the retention setting for agent runs already deletes whole runs); (c) administrators see only their own runs plus other people's runs redacted. Recommendation: (a) with the retention setting set to a stated number of days.
+9. **Output length per tier and the workspace request allowance.** Now settings with today's values as defaults: `AI_MAX_OUTPUT_TOKENS_FAST` and `_STANDARD` (default `AI_MAX_OUTPUT_TOKENS`, 2,048), `AI_MAX_OUTPUT_TOKENS_EXPERT` (4,000), and `AI_WORKSPACE_REQUESTS_PER_MINUTE` (600, all members together, over and above 90 a minute per account). Recommendation: keep the defaults; lower the workspace allowance only if abuse appears. Raise the expert limit if live checks show truncated advice.
+10. **Anthropic account.** There is no Anthropic key, so no Claude tier has ever run. The owner must: (a) create an Anthropic API account with billing and a spend limit; (b) set `ANTHROPIC_API_KEY` and `AI_PROVIDER=anthropic` in the API environment (never in the repository); (c) confirm the model ids in `AI_MODEL_FAST`, `AI_MODEL`, `AI_MODEL_EXPERT` against the account; (d) run the single live check (`npm run check:live --workspace @aven/api`, owned by Agent 6) and then the three things in "Not verified" below. Until then Claude tiers are verified with stand-in providers only (blocked by owner). Gemini is configured today.
 
 ## Cost and abuse guards (what exists, tested in `a4-ai-guards`)
 - Input: a member message is limited to 8,000 characters (refused before it is stored or sent). The history sent to the model is the last 40 turns and at most 100,000 characters (the oldest turns go first); tool results are cut at 12,000 characters.
@@ -118,7 +117,8 @@ Separately, an Anthropic API key (`ANTHROPIC_API_KEY`, `AI_PROVIDER=anthropic`) 
 
 ## Not verified
 
-- All tests use stand-in providers. **No live Anthropic or Gemini call was made.**
+- Anthropic: all tests use stand-in providers; **no live Anthropic call was made** (no key).
+- Gemini was validated live on a small scale (`apps/api/test/integration/a4-live-provider.test.mjs`, off unless `A4_LIVE=1` and a key are set): see the results in `docs/release/AGENT-4-REPORT.md`.
 - Claude 5.5 models think by default and the Anthropic provider drops thinking blocks. Chat tool loops resend assistant turns without them; whether Sonnet 5.5 and Haiku 5.5 accept that needs one live test. This predates the router.
 - The `ESCALATE:` signal depends on how a live model behaves.
 - The consultation allows 4,000 output tokens. Opus 5.5 always thinks, so its advice could come back truncated; only a live call can show this.

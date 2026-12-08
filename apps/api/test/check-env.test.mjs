@@ -6,7 +6,7 @@ import { checkEnv, hintFor, parseEnv } from '../../../scripts/check-env-lib.mjs'
 const good = {
   API_PUBLIC_URL: 'https://api.example.com', WEB_ORIGIN: 'https://app.example.com', DATABASE_URL: 'postgresql://aven:s3cret-Zx81-long@db.internal:5432/aven?schema=public',
   CLERK_ISSUER: 'https://clerk.example.com', CLERK_SECRET_KEY: 'sk_live_checkenvfixture', NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_live_checkenvfixture',
-  NEXT_PUBLIC_API_BASE_URL: 'https://api.example.com', NEXT_PUBLIC_SITE_URL: 'https://app.example.com', TRUST_PROXY: '1',
+  NEXT_PUBLIC_API_BASE_URL: 'https://api.example.com/api/v1', NEXT_PUBLIC_SITE_URL: 'https://app.example.com', TRUST_PROXY: '1',
 };
 
 test('parseEnv reads quoted and commented lines', () => {
@@ -37,3 +37,9 @@ test('valid but unsuitable settings are warnings: test keys, in-memory shared st
 });
 
 test('hints name who owns the value', () => { assert.match(hintFor('STRIPE_WEBHOOK_SECRET'), /Stripe/); assert.equal(hintFor('SOMETHING_ELSE'), undefined); });
+
+test('NEXT_PUBLIC_API_BASE_URL must include the /api/v1 path (a bare host makes every web call a 404)', () => {
+  const flagged = (env) => JSON.stringify(checkEnv(env, api).errors).includes('NEXT_PUBLIC_API_BASE_URL');
+  assert.equal(flagged({ ...good, NEXT_PUBLIC_API_BASE_URL: 'https://api.example.com' }), true);
+  assert.equal(flagged(good), false);
+});

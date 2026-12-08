@@ -52,9 +52,9 @@ describe('privacy lifecycle', { skip }, () => {
       shareRows: await t.prisma.documentShare.count({ where: { createdById: adm.id, workspaceId: W.id } }),
       push: await t.prisma.pushSubscription.count({ where: { userId: adm.id } }),
     };
-    console.log(`# member removal: calendar connections ${before.calendars}->${after.calendars}, API keys ${before.keys}->${after.keys}, share links kept as rows but unusable ${after.shareRows}, push devices kept (device-level, not workspace data) ${after.push}`);
-    assert.deepEqual([after.calendars, after.keys], [0, 0]);
-    // The share row stays (its creator's name is history) but is unusable; the device row belongs to the person, not to this workspace.
+    console.log(`# member removal: calendar connections ${before.calendars}->${after.calendars}, API keys ${before.keys}->${after.keys}, share links ${before.share === 200 ? 'worked' : '?'} -> rows left ${after.shareRows}, push devices kept (device-level, not workspace data) ${after.push}`);
+    assert.deepEqual([after.calendars, after.keys, after.shareRows], [0, 0, 0]);
+    // The device row belongs to the person, not to this workspace.
     assert.equal(after.push, 1);
     await t.member(W.id, 'adm', 'ADMINISTRATOR');
   });
@@ -146,5 +146,22 @@ describe('privacy lifecycle', { skip }, () => {
     assert.equal(await t.prisma.workspace.count({ where: { id: D.id } }), 0);
     await assert.rejects(() => storage.get(file.storageKey), 'the stored bytes are removed too');
     void owner;
+  });
+
+  test('deleting an account also removes their share links and takes their name out of the membership notes of the activity feed', async () => {
+    const name = `Zqname${t.run}`;
+    const who = await t.user('leaver'); await t.prisma.user.update({ where: { id: who.id }, data: { displayName: name } });
+    await t.member(W.id, 'leaver', 'MEMBER');
+    const doc = (await t.call('leaver', 'POST', `${ws()}/documents`, { title: 'leaver doc', content: '' })).body;
+    assert.equal((await t.call('leaver', 'POST', `${ws()}/documents/${doc.id}/shares`, {})).status < 300, true);
+    assert.equal((await t.call('leaver', 'POST', `${ws()}/members/leave`)).status, 201);
+    const notes = (where) => t.prisma.workspaceActivity.findMany({ where: { workspaceId: W.id, message: { contains: name }, ...where } });
+    assert.ok((await notes({})).length >= 1, 'the feed said who left');
+    await t.prisma.workspaceMember.deleteMany({ where: { userId: who.id } });
+    const res = await t.call('leaver', 'POST', '/session/delete-account', { confirmEmail: who.email });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    console.log(`# account deletion: activity notes naming the person ${1}->${(await notes({})).length}, share rows left ${await t.prisma.documentShare.count({ where: { createdById: who.id } })}`);
+    assert.equal((await notes({})).length, 0, 'their name is gone from the feed');
+    assert.equal(await t.prisma.documentShare.count({ where: { createdById: who.id } }), 0);
   });
 });

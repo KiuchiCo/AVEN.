@@ -3,6 +3,7 @@ import { AiModule } from '../ai/ai.module.js';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard.js';
 import { CurrentIdentity } from '../auth/current-identity.decorator.js';
 import type { AuthenticatedIdentity as Who } from '../auth/auth.types.js';
+import { AiWorkspaceLimitGuard } from '../ai/ai-workspace-limit.guard.js';
 import { RateLimitGuard } from '../common/rate-limit.guard.js';
 import { MissionService } from './mission.service.js';
 import { TeamRunner } from './team-runner.service.js';
@@ -24,7 +25,7 @@ export class MissionController {
   @Post('teams') createTeam(@CurrentIdentity() who: Who, @ws() id: string, @Body() body: unknown) { return this.mission.createTeam(who, id, body); }
   @Patch('teams/:teamId') updateTeam(@CurrentIdentity() who: Who, @ws() id: string, @Param('teamId', new ParseUUIDPipe()) teamId: string, @Body() body: unknown) { return this.mission.updateTeam(who, id, teamId, body); }
   @Delete('teams/:teamId') removeTeam(@CurrentIdentity() who: Who, @ws() id: string, @Param('teamId', new ParseUUIDPipe()) teamId: string) { return this.mission.removeTeam(who, id, teamId); }
-  @Post('teams/:teamId/runs') startRun(@CurrentIdentity() who: Who, @ws() id: string, @Param('teamId') teamId: string, @Body() body: unknown) { return this.mission.startTeamRun(who, id, teamId, body); }
+  @Post('teams/:teamId/runs') @UseGuards(AiWorkspaceLimitGuard) startRun(@CurrentIdentity() who: Who, @ws() id: string, @Param('teamId') teamId: string, @Body() body: unknown) { return this.mission.startTeamRun(who, id, teamId, body); }
 }
 
 @Module({ imports: [AiModule], controllers: [MissionController], providers: [MissionService, TeamRunner, ClerkAuthGuard], exports: [MissionService, TeamRunner] })

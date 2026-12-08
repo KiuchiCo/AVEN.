@@ -122,4 +122,20 @@ describe('AI cost and abuse guards, and model misbehaviour (stub model)', { skip
       assert.match(refused.body.message, /included in the .+ plan for this billing month\. They reset on /);
     } finally { await t.prisma.subscription.update({ where: { workspaceId: W.id }, data: { limitsOverride: null } }); }
   });
+
+  test('over HTTP, a workspace past its per-minute AI allowance gets a 429 with a code and a retry time; the model is not called', async () => {
+    const { AiWorkspaceLimitGuard } = await import('../../dist/ai/ai-workspace-limit.guard.js');
+    let called = 0;
+    ai.provider = { name: 's', model: 'm', async *stream() { called += 1; yield usage; } };
+    AiWorkspaceLimitGuard.limitOverride = 2;
+    try {
+      const conversation = await ai.create(who, W.id, {});
+      const send = () => fetch(`${t.base}${ws}/ai/conversations/${conversation.id}/messages`, { method: 'POST', headers: t.headers('lead'), body: JSON.stringify({ text: 'hello' }) });
+      const first = await send(); await first.text(); const second = await send(); await second.text();
+      const third = await send(); const body = await third.json();
+      assert.equal(third.status, 429); assert.equal(body.code, 'ai_workspace_rate_limited'); assert.equal(body.params.limit, 2);
+      assert.ok(Number(third.headers.get('retry-after')) >= 1);
+      assert.ok(called >= 1 && called <= 2, `only the two allowed requests can reach the model (${called})`);
+    } finally { AiWorkspaceLimitGuard.limitOverride = null; }
+  });
 });

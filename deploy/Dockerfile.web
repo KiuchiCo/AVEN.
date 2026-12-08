@@ -1,6 +1,6 @@
 # AVEN. web image (Next.js). Build from the repository root:
 #   docker build -f deploy/Dockerfile.web -t aven-web:<release> \
-#     --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.example.com \
+#     --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.example.com/api/v1 \
 #     --build-arg NEXT_PUBLIC_SITE_URL=https://app.example.com \
 #     --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=<publishable key> .
 # NEXT_PUBLIC_* values are compiled into the browser code, so they are build arguments: one image per environment. The publishable key is public by design.

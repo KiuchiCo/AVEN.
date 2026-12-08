@@ -11,7 +11,8 @@ COPY apps/api/package.json apps/api/
 RUN npm ci --workspace @aven/api --workspace @aven/collab --include-workspace-root
 COPY packages/collab packages/collab
 COPY apps/api apps/api
-RUN npm run db:generate --workspace @aven/api && npm run build --workspace @aven/api
+# `prisma generate` never connects, but prisma.config.ts insists DATABASE_URL exists: a placeholder for this one command only (not stored in the image).
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build npm run db:generate --workspace @aven/api && npm run build --workspace @aven/api
 
 # One-shot job: build this target as aven-api-migrate and run it with DATABASE_URL to apply pending migrations (prisma migrate deploy), then it exits.
 # Never `migrate dev`, never `migrate reset`.

@@ -7,6 +7,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import { reportIntegrationFailure } from '../observability/error-reporter.js';
 import { metrics } from '../observability/metrics.js';
 import { withTimeout } from '../observability/with-timeout.js';
+import { hiddenRunIds } from '../mission/run-privacy.js';
 import { hiddenIdsFor, visibleTaskWhere } from '../productivity/project-rules.js';
 import type { AuthenticatedIdentity } from './auth.types.js';
 
@@ -64,7 +65,7 @@ export class AccountService {
       this.prisma.schedulePlan.findMany({ where: { userId: user.id, ...inMine }, take: 100, select: { workspaceId: true, name: true, strategy: true, status: true, horizonStart: true, horizonEnd: true, createdAt: true } }),
       this.prisma.focusSession.findMany({ where: { userId: user.id, ...inMine }, take, select: { workspaceId: true, startedAt: true, endedAt: true, minutes: true, notes: true, outcome: true } }),
       this.prisma.commandRun.findMany({ where: { userId: user.id, ...inMine }, take, select: { workspaceId: true, text: true, intent: true, status: true, createdAt: true } }),
-      this.prisma.agentRun.findMany({ where: { userId: user.id, ...inMine }, take: 200, select: { workspaceId: true, kind: true, title: true, agentKey: true, status: true, request: true, result: true, createdAt: true } }),
+      this.prisma.agentRun.findMany({ where: { userId: user.id, ...inMine }, take: 200, select: { id: true, workspaceId: true, kind: true, title: true, agentKey: true, status: true, request: true, result: true, conversationIds: true, createdAt: true } }),
       this.prisma.learningCardState.count({ where: { userId: user.id, ...inMine } }),
       this.prisma.nativePushDevice.count({ where: { userId: user.id } }),
     ]);
@@ -79,6 +80,14 @@ export class AccountService {
       this.prisma.taskChecklistItem.findMany({ where: { createdById: user.id, ...inMine, task: taskScope }, take, select: { taskId: true, title: true, completedAt: true, createdAt: true } }),
       this.prisma.learningReview.count({ where: { userId: user.id, ...inMine } }),
     ]);
+    // A run is shown only while its person can still see everything it touched (same rule as Mission Control).
+    const hiddenRuns = new Set<string>();
+    for (const member of memberships) {
+      const mine = agentRuns.filter((run) => run.workspaceId === member.workspace.id);
+      const hiddenHere = new Set(await hiddenIdsFor(this.prisma as never, member.workspace.id, { userId: user.id, role: member.role }));
+      for (const id of await hiddenRunIds(this.prisma, member.workspace.id, hiddenHere, mine.map((run) => ({ id: run.id, conversationIds: run.conversationIds, texts: [run.title, run.request, run.result ?? ''] })))) hiddenRuns.add(id);
+    }
+    const agentRunsShown = agentRuns.filter((run) => !hiddenRuns.has(run.id)).map(({ id: _id, conversationIds: _conversations, ...run }) => run);
     const meetings = meetingRows.filter((row) => !(row.projectId && hiddenProjects.has(row.projectId))).map(({ projectId: _project, ...row }) => row);
     const capturesShown = captures.filter((row) => !(row.projectId && hiddenProjects.has(row.projectId))).map(({ projectId: _project, ...row }) => row);
     const cut = <T>(rows: T[]) => ({ items: rows.slice(0, EXPORT_ROWS), truncated: rows.length > EXPORT_ROWS });
@@ -89,7 +98,7 @@ export class AccountService {
       workspaces: memberships.map((member) => ({ id: member.workspace.id, name: member.workspace.name, role: member.role, joinedAt: member.createdAt })),
       tasksCreated: cut(tasksCreated), tasksAssigned: cut(tasksAssigned), documents: cut(documents), knowledgeItems: cut(knowledge),
       taskComments: cut(taskComments), documentComments: cut(documentComments), messages: cut(messages), aiConversations: conversations,
-      favourites, dashboards, experience, whiteboards: cut(whiteboards), decisions: cut(decisions), meetings: cut(meetings), intakeSubmitted: cut(capturesShown), checklistItems: cut(checklistItems), studyReviews: learningReviews, notIncluded: 'Calendar events and database records record no author, so they cannot be attributed to one person. Other people\'s words and secrets are never included.', personalMemory: cut(personalMemory), pulse: { preferences: pulse[0], digests: pulse[1] }, workPreferences, schedulePlans, focusSessions: cut(focusSessions), commandRuns: cut(commandRuns), agentRuns: cut(agentRuns), studyCards: learningCards, nativePushDevices: nativeDevices, files: cut(files), calendarConnections, pushDevices, activityEntries: activityCount,
+      favourites, dashboards, experience, whiteboards: cut(whiteboards), decisions: cut(decisions), meetings: cut(meetings), intakeSubmitted: cut(capturesShown), checklistItems: cut(checklistItems), studyReviews: learningReviews, notIncluded: 'Calendar events and database records record no author, so they cannot be attributed to one person. Other people\'s words and secrets are never included.', personalMemory: cut(personalMemory), pulse: { preferences: pulse[0], digests: pulse[1] }, workPreferences, schedulePlans, focusSessions: cut(focusSessions), commandRuns: cut(commandRuns), agentRuns: cut(agentRunsShown), studyCards: learningCards, nativePushDevices: nativeDevices, files: cut(files), calendarConnections, pushDevices, activityEntries: activityCount,
     };
   }
 
@@ -116,6 +125,9 @@ export class AccountService {
       // Events imported from their own calendars that only they could see go with them.
       await transaction.calendarEvent.deleteMany({ where: { privateToId: user.id } });
       await transaction.apiKey.deleteMany({ where: { createdById: user.id } });
+      // Links they made would stay as unusable rows; remove them. Their name written into membership notes of the activity feed becomes "Deleted user".
+      await transaction.documentShare.deleteMany({ where: { createdById: user.id } });
+      if (user.displayName.trim().length >= 2) await transaction.$executeRaw`update workspace_activity set message = replace(message, ${user.displayName}, 'Deleted user') where "entityType" = 'MEMBER' and (position(${user.displayName} in message) > 0) and ("entityId" = ${user.id}::uuid or "actorId" = ${user.id}::uuid)`;
       await transaction.workspaceMember.deleteMany({ where: { userId: user.id } });
       await transaction.task.updateMany({ where: { assigneeId: user.id }, data: { assigneeId: null } });
       await transaction.pushSubscription.deleteMany({ where: { userId: user.id } });

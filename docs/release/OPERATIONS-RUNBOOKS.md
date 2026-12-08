@@ -15,7 +15,7 @@ Before you start: you have the new release's commit, the production env file on 
 3. **Build images from the commit being released** (from the repository root):
    - `docker build -f deploy/Dockerfile.api --target runtime -t aven-api:<release> .`
    - `docker build -f deploy/Dockerfile.api --target migrate -t aven-api-migrate:<release> .`
-   - `docker build -f deploy/Dockerfile.web --target runtime -t aven-web:<release> --build-arg NEXT_PUBLIC_API_BASE_URL=<https api address> --build-arg NEXT_PUBLIC_SITE_URL=<https web address> --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=<publishable key> --build-arg NEXT_PUBLIC_APP_RELEASE=<release> .`
+   - `docker build -f deploy/Dockerfile.web --target runtime -t aven-web:<release> --build-arg NEXT_PUBLIC_API_BASE_URL=<https api address>/api/v1 --build-arg NEXT_PUBLIC_SITE_URL=<https web address> --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=<publishable key> --build-arg NEXT_PUBLIC_APP_RELEASE=<release> .`
    Keep the previous release's tags. (The Dockerfiles are written and linted by reading, but have never been built: see section 9.)
 4. **Check the schema is in step.** On the build machine with a scratch database: `cd apps/api && DATABASE_URL=<scratch url> npx prisma migrate deploy && DATABASE_URL=<scratch url> npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code`. Exit code 0 is required (CI runs the same check).
 5. **Migrate production** with the migration image, once: `docker run --rm -e DATABASE_URL=<production url> aven-api-migrate:<release>`. It runs `prisma migrate deploy` only. Never `migrate dev`, never `migrate reset`. If it fails, stop and go to section 2(b).

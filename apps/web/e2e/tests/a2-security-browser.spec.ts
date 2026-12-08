@@ -38,7 +38,7 @@ async function api<T>(page: Page, method: string, path: string, body?: unknown):
 }
 
 test.describe('public pages run under the enforced policy', () => {
-  for (const path of ['/', '/pricing', '/help', '/faq', '/sign-in']) {
+  for (const path of ['/', '/pricing', '/help', '/faq', '/sign-in', '/about', '/contact', '/security', '/features', '/product', '/integrations', '/enterprise', '/teams', '/demos', '/legal/privacy', '/legal/terms']) {
     test(`${path}: no policy violation`, async ({ page }) => {
       const problems = watch(page);
       const response = await page.goto(path); expect(response?.status()).toBeLessThan(400);
@@ -83,10 +83,7 @@ test.describe('signed in: pages run under the enforced policy, and hostile text 
       const response = await page.goto(path); expect(response?.status(), path).toBeLessThan(400);
       await page.waitForLoadState('load'); await page.waitForTimeout(2500);
       expect(await executed(page), `${path}: a script ran`).toBeNull();
-      const overflow = await sidewaysOverflow(page);
-      // Known layout defect, owned by Agent 5: the task page does not wrap an unbroken hostile token (477 px sideways). Reported, not hidden: when it is fixed this note says so.
-      if (index === 2) test.info().annotations.push({ type: 'known-failure', description: overflow > 1 ? `task page overflows sideways by ${overflow}px (Agent 5)` : 'fixed: remove this exception' });
-      else expect(overflow, `${path}: sideways overflow`).toBeLessThanOrEqual(1);
+      expect(await sidewaysOverflow(page), `${path}: sideways overflow`).toBeLessThanOrEqual(1);
       expect([...problems, ...(await violations(page))], path).toEqual([]);
     });
   }

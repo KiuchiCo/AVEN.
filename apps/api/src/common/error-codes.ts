@@ -17,6 +17,7 @@ const rules: { status: number; pattern: RegExp; build: (match: RegExpMatchArray)
   { status: 404, pattern: /^(Not found|That item was not found, or you cannot see it)\.$/, build: () => ({ code: 'not_found' }) },
   { status: 404, pattern: /^([A-Za-z ]+?) not found( (?:in|on|for) this (?:workspace|database|project|task|document))?\.$/, build: (m) => { const thing = m[1].toLowerCase(); return things.includes(thing) ? { code: 'not_found_thing', params: { thing } } : { code: 'not_found' }; } },
   { status: 429, pattern: /^Too many (requests|attempts)\b/, build: () => ({ code: 'rate_limited' }) },
+  { status: 400, pattern: /^Text contains characters that are not allowed\.$/, build: () => ({ code: 'invalid_characters' }) },
   { status: 400, pattern: /^A JSON object is required\.$/, build: () => ({ code: 'json_object' }) },
   { status: 400, pattern: /^(.+) must be between 1 and (\d+) characters\.$/, build: (m) => ({ code: 'length_between', params: { label: m[1], max: Number(m[2]) } }) },
   { status: 400, pattern: /^(.+) is required\.$/, build: (m) => ({ code: 'required', params: { label: m[1] } }) },

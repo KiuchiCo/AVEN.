@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { apiErrorText } from '../app/workspace/api-error.ts';
 import { a3En } from '../app/i18n/a3-en.ts';
+import { loadLanguage } from '../app/i18n/core.ts';
+// Other languages load on demand in the app; load them here as the browser would.
+await Promise.all(['de', 'es', 'fr'].map(loadLanguage));
 
 const codes = ['version_missing', 'file_contents_missing', 'proposal_handled', 'plan_decided', 'folder_exists', 'assignee_not_member', 'api_key_invalid', 'own_messages_only', 'invitation_invalid', 'invitation_used', 'task_gone', 'records_gone', 'tasks_unavailable', 'items_not_found', 'risk_gone', 'no_workspace', 'team_admin_only', 'proposal_recipient_only', 'settings_changed', 'email_linked', 'not_undoable', 'unknown_status', 'bad_device_token', 'task_ids_required', 'subtasks_repeat', 'task_label_invalid', 'server_error', 'already_exists', 'item_gone', 'service_unavailable', 'search_length', 'name_exists', 'template_invalid', 'unknown_field'];
 

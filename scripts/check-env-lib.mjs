@@ -42,7 +42,7 @@ const isLocal = (value) => { try { const h = new URL(value).hostname; return ['l
 export function checkWeb(env) {
   const problems = [];
   const need = (name, ok, why) => { if (!env[name]?.trim()) problems.push({ name, message: `${name} is missing`, hint: hintFor(name) }); else if (!ok(env[name].trim())) problems.push({ name, message: `${name} ${why}`, hint: hintFor(name) }); };
-  need('NEXT_PUBLIC_API_BASE_URL', (v) => v.startsWith('https://') && !isLocal(v), 'must be the public https address of the API');
+  need('NEXT_PUBLIC_API_BASE_URL', (v) => v.startsWith('https://') && !isLocal(v) && /\/api\/v1\/?$/.test(v), 'must be the public https address of the API including the /api/v1 path (for example https://api.example.com/api/v1)');
   need('NEXT_PUBLIC_SITE_URL', (v) => v.startsWith('https://') && !isLocal(v), 'must be the public https address of the web app');
   need('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', (v) => /^pk_(live|test)_/.test(v), 'does not look like a Clerk publishable key');
   need('CLERK_SECRET_KEY', (v) => /^sk_(live|test)_/.test(v), 'does not look like a Clerk secret key');

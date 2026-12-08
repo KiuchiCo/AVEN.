@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   // The browser tests use their own folder so they can run while a normal dev server is open.
   distDir: process.env.NEXT_DIST_DIR || '.next',
   poweredByHeader: false,
+  // The monorepo root, so `next dev` also works inside a git worktree (Next otherwise guesses from the lockfiles it finds).
+  turbopack: { root: fileURLToPath(new URL('../../', import.meta.url)) },
   // The browser tests open the dev server by IP address; without this Next blocks its client scripts from that address.
   allowedDevOrigins: ['127.0.0.1'],
   async headers() {
