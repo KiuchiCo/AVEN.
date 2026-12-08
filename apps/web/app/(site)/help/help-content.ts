@@ -5,13 +5,14 @@ import { plansBilling } from './articles/plans-billing.ts';
 import { projectsTasks } from './articles/projects-tasks.ts';
 import { platforms, security, teams } from './articles/teams-security-platforms.ts';
 import { troubleshooting } from './articles/troubleshooting.ts';
+import { workspaceSystems } from './articles/workspace-systems.ts';
 import { articleText, type CategoryId, helpCategories, type HelpArticle } from './help-model.ts';
 import type { SearchDoc } from './help-search.ts';
 
 export { helpCategories, type HelpArticle } from './help-model.ts';
 
 /** Every Help Centre article, in category order. */
-export const helpArticles: HelpArticle[] = [...gettingStarted, ...plansBilling, ...projectsTasks, ...documentsKnowledge, ...databases, ...calendar, ...intelligence, ...automations, ...teams, ...security, ...platforms, ...troubleshooting];
+export const helpArticles: HelpArticle[] = [...gettingStarted, ...plansBilling, ...projectsTasks, ...documentsKnowledge, ...databases, ...calendar, ...intelligence, ...workspaceSystems, ...automations, ...teams, ...security, ...platforms, ...troubleshooting];
 
 export const helpBySlug = (slug: string) => helpArticles.find((article) => article.slug === slug);
 export const categoryById = (id: string) => helpCategories.find((category) => category.id === id);

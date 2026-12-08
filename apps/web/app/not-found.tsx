@@ -19,11 +19,11 @@ export default async function NotFound() {
         <div className="site-wrap">
           <Link href="/" className="site-wordmark">{brand}</Link>
           <p className="site-eyebrow">{t('nf.title')}</p>
-          <h1 className="site-h1">{t('nf.heading')}</h1>
-          <p className="site-lead">{t('nf.body')}</p>
+          <h1 className="site-h1">{t('a5.nf.heading')}</h1>
+          <p className="site-lead">{t('a5.nf.body')}</p>
           <div className="site-actions">
-            <Link className="site-button site-button-large" href="/workspace">{t('nf.open')}</Link>
-            <Link className="site-button-quiet site-button-large" href="/">{t('nf.home')}</Link>
+            <Link className="site-button site-button-large" href="/">{t('a5.nf.home')}</Link>
+            <Link className="site-button-quiet site-button-large" href="/workspace">{t('nf.open')}</Link>
           </div>
         </div>
       </main>

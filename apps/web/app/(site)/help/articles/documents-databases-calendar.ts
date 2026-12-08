@@ -147,7 +147,7 @@ export const documentsKnowledge: HelpArticle[] = [
       ),
       section('Signs it needs a look',
         list('The linked document changed after the last review.', 'The linked task or project was closed.', 'A decision about the linked work changed.', 'The steward left the workspace.', '**Possible conflict:** another item with a near-identical title gives different figures. Both are shown side by side for a person to judge.'),
-        limit('Conflict checks are simple rules, not a judgement of what is true. There are no automatic reminders yet: open **Knowledge → Review due** to see what needs attention.'),
+        limit('Conflict checks are simple rules, not a judgement of what is true. When a review comes due or goes overdue, the steward gets one in-app notification (checked hourly, one per item). Open **Knowledge → Review due** to see everything that needs attention.'),
       ),
     ],
   },

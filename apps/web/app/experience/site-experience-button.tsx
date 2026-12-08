@@ -2,13 +2,13 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useT } from '../i18n';
-import { Onboarding } from './onboarding';
+import dynamic from 'next/dynamic';
+// The dialog, and the phrases it needs, load only when someone opens it: public pages carry none of the app's dictionary.
+const Onboarding = dynamic(() => import('./onboarding').then((module) => module.Onboarding));
 import { cookieFor, track, visitorCookie, type Selection } from './shared';
 
 /** The website's way into the dialog. A visitor's choices stay on this browser; a signed-in person's are saved to their account. */
-export function ExperienceButton({ signedIn, initial, className = 'xp-link' }: Readonly<{ signedIn: boolean; initial: Selection | null; className?: string }>) {
-  const t = useT();
+export function ExperienceButton({ signedIn, initial, label, className = 'xp-link' }: Readonly<{ signedIn: boolean; initial: Selection | null; label: string; className?: string }>) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
@@ -23,7 +23,7 @@ export function ExperienceButton({ signedIn, initial, className = 'xp-link' }: R
   }
 
   return <>
-    <button type="button" className={className} onClick={() => setOpen(true)}>{t('exp.open')}</button>
+    <button type="button" className={className} onClick={() => setOpen(true)}>{label}</button>
     {open ? <Onboarding initial={initial} visitor={!signedIn} onSave={save} onClose={() => setOpen(false)} /> : null}
   </>;
 }

@@ -36,6 +36,12 @@ const groups: string[][] = [
   ['code', 'verification', 'verify', 'email'],
   ['mobile', 'phone', 'iphone', 'ipad', 'android', 'tablet', 'app'],
   ['owner', 'ownership', 'transfer'],
+  ['pulse', 'briefing', 'digest', 'insight', 'insights', 'attention'],
+  ['graph', 'links', 'connections', 'dependencies', 'impact'],
+  ['command', 'commands', 'palette'],
+  ['memory', 'remember', 'forget', 'preferences'],
+  ['marketplace', 'template', 'templates', 'recipe', 'recipes'],
+  ['webhook', 'webhooks', 'hook', 'incoming', 'outgoing'],
   ['seat', 'seats', 'member', 'members', 'user', 'users'],
 ];
 const groupOf = new Map<string, number>();
