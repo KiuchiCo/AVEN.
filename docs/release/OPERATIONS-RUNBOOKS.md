@@ -162,3 +162,17 @@ Tag every image with a release id and keep the previous one: `docker tag aven-ap
 4. A destructive migration (dropping or renaming a column or table) is done in two releases: release A stops using it, release B drops it. Only then is rolling code back to A still safe.
 5. If a release must be undone and its migration cannot be undone safely, restore the pre-release backup into a new database (`scripts/restore.sh`), start the previous images on it, and accept losing what was written since the backup. Rehearsed: restore of a backup into a fresh database and the API starting on it.
 6. The first release that has a `deploy/` directory is the first that can be rolled back by image; earlier commits (for example `ffc708f`) have no Dockerfiles.
+
+
+## AI usage limits (optional settings)
+
+All have safe defaults; set them only to change cost or abuse limits, then restart the API.
+
+| Setting | Default | What it limits |
+|---|---|---|
+| `AI_MONTHLY_CREDITS` | plan allowance | credits per workspace per month |
+| `AI_MAX_OUTPUT_TOKENS` | 2048 | longest answer for the fast and standard tiers (maximum 32000) |
+| `AI_MAX_OUTPUT_TOKENS_FAST`, `_STANDARD`, `_EXPERT` | 2048, 2048, 4000 | the same limit set per tier (fast and standard follow `AI_MAX_OUTPUT_TOKENS`) |
+| `AI_WORKSPACE_REQUESTS_PER_MINUTE` | 600 | AI requests per workspace per minute, all members together; each person also has a personal limit. Answered 429 over the limit. |
+
+An invalid value (not a whole number, or above the maximum) stops the API at start-up with a message naming the setting.
