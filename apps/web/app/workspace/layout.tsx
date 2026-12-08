@@ -8,6 +8,7 @@ import { AuthSetupNotice } from '../auth-setup-notice';
 import { WorkspaceShell } from './workspace-shell';
 import { WithClerk } from '../clerk-provider';
 import { InitialTokenProvider } from './use-token';
+import { withOneRetry } from './bootstrap-retry';
 
 export interface WorkspaceSession {
   user: { id: string; displayName: string; email: string; timeZone?: string | null; language?: string | null; dockPosition?: string | null };
@@ -34,12 +35,13 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
   let expired = false;
   try {
     const activeWorkspaceId = (await cookies()).get('aven-workspace-id')?.value;
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/session/bootstrap`, {
+    // A server error or a dropped connection is asked once more after 500 ms; the dead-end page below is for a second failure.
+    const response = await withOneRetry(() => fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/session/bootstrap`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(activeWorkspaceId ? { workspaceId: activeWorkspaceId } : {}),
       cache: 'no-store',
-    });
+    }));
     if (response.ok) session = (await response.json()) as WorkspaceSession;
     else expired = response.status === 401; // a stale sign-in cookie, not a missing API: a full reload refreshes it
   } catch {

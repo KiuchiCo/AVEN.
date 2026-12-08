@@ -1,6 +1,6 @@
 // Runs the browser tests against a throwaway database and a fresh API and web server, then cleans up.
 // Usage: npm run test:e2e --workspace @aven/web   (needs Postgres running, a built API, and Google Chrome installed)
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -67,8 +67,15 @@ try {
     const built = spawnSync('npx', ['next', 'build', '--webpack'], { cwd: webDir, stdio: 'inherit', env: { ...process.env, NEXT_DIST_DIR: '.next-perf', NEXT_TELEMETRY_DISABLED: '1', NEXT_PUBLIC_API_BASE_URL: `http://127.0.0.1:${ports.api}/api/v1`, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '' } });
     if (built.status !== 0) throw new Error('The production build failed.');
   }
-  const result = spawnSync('npx', ['playwright', 'test', '--config', 'e2e/playwright.config.ts', ...process.argv.slice(2)], { cwd: webDir, env: shared, stdio: 'inherit' });
-  status = result.status ?? 1;
+  // Output is passed through as it comes; the last 40 server lines are kept and printed again if the run fails, so a rare failure leaves evidence.
+  const serverLines = [];
+  const child = spawn('npx', ['playwright', 'test', '--config', 'e2e/playwright.config.ts', ...process.argv.slice(2)], { cwd: webDir, env: shared, stdio: ['inherit', 'pipe', 'pipe'] });
+  for (const [stream, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
+    let rest = '';
+    stream.on('data', (chunk) => { out.write(chunk); const lines = (rest + chunk).split('\n'); rest = lines.pop() ?? ''; for (const line of lines) if (line.startsWith('[WebServer]')) { serverLines.push(line); if (serverLines.length > 40) serverLines.shift(); } });
+  }
+  status = await new Promise((resolve) => child.on('close', (code) => resolve(code ?? 1)));
+  if (status !== 0 && serverLines.length) console.log(`\nLast ${serverLines.length} API and web server lines before the failed run ended:\n${serverLines.join('\n')}`);
 } catch (error) { console.error(error instanceof Error ? error.message : error); } finally {
   for (const [file, content] of touched) writeFileSync(file, content);
   if (clerkUserId) {
