@@ -292,6 +292,15 @@ async function api<T>(page: Page, method: string, path: string, body?: unknown):
   }, { method, path, body, port: process.env.E2E_API_PORT ?? '4100' }) as Promise<T>;
 }
 
+/** Projects made here count against the plan's project cap (Free allows 5); later specs fail with 402 if they stay. */
+test.afterEach(async ({ page }) => {
+  try {
+    const listed = await api<{ id: string }[] | { workspaces: { id: string }[] }>(page, 'GET', '/session/workspaces');
+    const ws = `/workspaces/${(Array.isArray(listed) ? listed : listed.workspaces)[0].id}`;
+    for (const project of await api<{ id: string; name: string }[]>(page, 'GET', `${ws}/projects`)) if (/^(Decision|Meeting|Radar|Client) project /.test(project.name)) await api(page, 'DELETE', `${ws}/projects/${project.id}`);
+  } catch { /* the page may already be closed */ }
+});
+
 test.describe('meeting-to-work', () => {
   test('prepare from an event, keep chosen agenda items, turn notes into a reviewed task linked back to the meeting', async ({ page }) => {
     test.setTimeout(120_000);

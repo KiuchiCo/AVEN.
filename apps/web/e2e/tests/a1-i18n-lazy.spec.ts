@@ -41,21 +41,17 @@ test.describe('the workspace in each language', () => {
   test.use({ bypassCSP: true });
   test.beforeAll(async () => { await clerkSetup(); });
 
+  // The signed-in test account is shared by every spec and these run in parallel, so this spec never changes the account's saved language (that leaked into other specs).
+  // With no saved language the workspace follows this device's choice, the `aven-lang` cookie, which belongs to this test's own browser context only.
   for (const code of codes) {
-    test(`workspace page in ${code}: phrases are the chosen language, one language downloaded, no console errors`, async ({ page }) => {
+    test(`workspace page in ${code}: phrases are the chosen language, one language downloaded, no console errors`, async ({ page, context, baseURL }) => {
       test.setTimeout(120_000);
+      await context.addCookies([{ name: 'aven-lang', value: code, url: baseURL! }]);
       const problems = watch(page);
       const downloaded: string[] = [];
       page.on('response', (response) => { if (/\/_next\/static\/chunks\/.*\.js/.test(response.url())) downloaded.push(response.url()); });
       await page.goto('/sign-in');
       await clerk.signIn({ page, emailAddress: email! });
-      await page.goto('/workspace/settings');
-      await expect(page.locator('#language-select')).toBeVisible({ timeout: 45_000 });
-      // Save the language on the account through the API (what the language card does), then open the page fresh.
-      await page.waitForFunction(() => Boolean((window as unknown as { Clerk?: { session?: unknown } }).Clerk?.session), undefined, { timeout: 30_000 });
-      const token = await page.evaluate(() => (window as unknown as { Clerk: { session: { getToken: () => Promise<string> } } }).Clerk.session.getToken());
-      const saved = await page.request.patch(`http://127.0.0.1:${process.env.E2E_API_PORT ?? '4100'}/api/v1/session/me`, { headers: { Authorization: `Bearer ${token}` }, data: { language: code === 'en' ? null : code } });
-      expect(saved.ok()).toBe(true);
       downloaded.length = 0;
       await page.goto('/workspace/tasks');
       const expected = dictionaries[code]['nav.tasks'];
@@ -65,8 +61,7 @@ test.describe('the workspace in each language', () => {
       expect(ours(problems)).toEqual([]);
       // Only this language's file came down: each non-English dictionary has a phrase that is unique to it.
       const bodies = await Promise.all([...new Set(downloaded)].map(async (url) => (await page.request.get(url)).text()));
-      const has = (dictionary: typeof de, text: string) => bodies.some((body) => body.includes(JSON.stringify(dictionary['nav.projects']).slice(1, -1)) && body.includes(text));
-      const marker = (language: 'de' | 'es' | 'fr') => has(dictionaries[language], JSON.stringify(dictionaries[language]['nav.projects']).slice(1, -1));
+      const marker = (language: 'de' | 'es' | 'fr') => bodies.some((body) => body.includes(JSON.stringify(dictionaries[language]['nav.projects']).slice(1, -1)));
       for (const other of ['de', 'es', 'fr'] as const) if (other !== code && dictionaries[other]['nav.tasks'] !== en['nav.tasks']) expect(marker(other), `${other} must not be downloaded for ${code}`).toBe(false);
     });
   }

@@ -4,7 +4,7 @@ import { HttpException } from '@nestjs/common';
 import { readApiEnvironment } from '../dist/config/api-environment.js';
 import { AiWorkspaceLimitGuard } from '../dist/ai/ai-workspace-limit.guard.js';
 
-const databaseUrl = 'postgresql://aven:local-only@localhost:5432/aven?schema=public';
+const databaseUrl = 'postgresql://localhost:5432/aven?schema=public';
 
 test('output limits per tier default to today’s values, and each can be set on its own', () => {
   const defaults = readApiEnvironment({ DATABASE_URL: databaseUrl }).aiRouting;

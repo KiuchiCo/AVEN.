@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { boot, skip } from './harness.mjs';
 
@@ -7,7 +7,7 @@ import { boot, skip } from './harness.mjs';
 // Documented rules checked: documents refuse a stale edit (409); webhooks and intake are idempotent; an invitation joins one person once;
 // a queued workflow run is executed once. Where the product has NO idempotency rule (a plain double submit), the test records the
 // observed behaviour in the output instead of inventing a rule.
-const SECRET = 'whsec_a6_concurrency';
+const SECRET = `whsec_${randomBytes(12).toString('hex')}`; // generated per run: never a literal
 const par = (n, make) => Promise.all(Array.from({ length: n }, (_, i) => make(i)));
 
 describe('A6 concurrency and idempotency', { skip }, () => {

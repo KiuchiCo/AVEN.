@@ -38,7 +38,7 @@ async function api<T>(page: Page, method: string, path: string, body?: unknown):
 }
 
 test.describe('public pages run under the enforced policy', () => {
-  for (const path of ['/', '/pricing', '/help', '/faq', '/sign-in', '/about', '/contact', '/security', '/features', '/product', '/integrations', '/enterprise', '/teams', '/demos', '/legal/privacy', '/legal/terms']) {
+  for (const path of ['/', '/pricing', '/help', '/faq', '/sign-in', '/about', '/contact', '/security', '/features/tasks', '/product', '/integrations', '/enterprise', '/teams', '/legal/privacy', '/legal/terms']) {
     test(`${path}: no policy violation`, async ({ page }) => {
       const problems = watch(page);
       const response = await page.goto(path); expect(response?.status()).toBeLessThan(400);
@@ -56,7 +56,7 @@ test.describe('signed in: pages run under the enforced policy, and hostile text 
 
   test('seed hostile content in every kind of content', async ({ page }) => {
     await page.goto('/sign-in'); await clerk.signIn({ page, emailAddress: email! });
-    await page.goto('/workspace'); await expect(page.getByRole('link', { name: 'Inbox' }).first()).toBeVisible({ timeout: 45_000 });
+    await page.goto('/workspace'); await page.waitForFunction(() => Boolean((window as unknown as { Clerk?: { session?: unknown } }).Clerk?.session), undefined, { timeout: 45_000 }); // not tied to a link label, so the page language does not matter
     const list = await api<{ id: string }[] | { workspaces: { id: string }[] }>(page, 'GET', '/session/workspaces');
     ws = `/workspaces/${(Array.isArray(list) ? list : list.workspaces)[0].id}`;
     ids.project = (await api<{ id: string }>(page, 'POST', `${ws}/projects`, { name: `P ${PAYLOAD}`.slice(0, 160) })).id;

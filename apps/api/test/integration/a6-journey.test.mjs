@@ -11,7 +11,7 @@ import { boot, skip } from './harness.mjs';
 // database. Stubs stand in for what cannot be reached here: the AI model (no Anthropic key; Gemini is stubbed), Stripe (a local server plus signed
 // webhook fixtures) and Clerk (the harness replaces only token verification). The browser half is apps/web/e2e/tests/a6-journey.spec.ts.
 // Steps 1 (registration) and the hosted card page of step 10 need a person: they are listed in docs/release/AGENT-6-REPORT.md, not faked here.
-const SECRET = 'whsec_a6_journey';
+const SECRET = `whsec_${randomBytes(12).toString('hex')}`; // generated per run: never a literal
 const stub = { name: 'stub', model: 'stub-1', async *stream(request) {
   const prompt = JSON.stringify(request.messages.at(-1));
   yield { type: 'text', text: prompt.includes('Reply with ONLY a JSON list') ? '[{"role":"Researcher","instruction":"Look up the launch notes"}]' : 'Launch notes found; one task is open.' };

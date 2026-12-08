@@ -77,6 +77,10 @@ test.describe('A6 journey: 20 steps', () => {
     await page.getByRole('dialog').getByLabel(/name/i).first().fill(names.project);
     await page.getByRole('dialog').getByRole('button', { name: /create project/i }).click();
     await expect(page.getByText(names.project).first()).toBeVisible({ timeout: 20_000 });
+    // The shared test workspace is on the Free plan (5 projects): leave nothing behind that could push later specs over the limit.
+    const own = await workspaceId(page); const list = (await api(page, 'GET', `/workspaces/${own}/projects`)).body as { id: string; name: string }[];
+    const mine = list.find((project) => project.name === names.project); expect(mine).toBeTruthy();
+    expect((await api(page, 'DELETE', `/workspaces/${own}/projects/${mine!.id}`)).status).toBeLessThan(300);
   });
 
   test('06 tasks: quick-add, open it, and it survives a reload', async ({ page }) => {

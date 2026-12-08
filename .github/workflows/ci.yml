@@ -57,7 +57,7 @@ jobs:
           INTEGRATION_DATABASE_URL: ${{ env.DATABASE_URL }}
       - run: npm run build
       - name: 'Browser tests (installed Chrome: public pages, accessibility, responsive; signed-in tests are skipped without a Clerk test user)'
-        run: npm run test:e2e --workspace @aven/web
+        run: npm run test:e2e --workspace @aven/web -- --workers=1
 
   # Proves the production images still build (nothing is pushed or deployed). Not part of `verify` so a registry or network blip cannot hide a real test failure.
   images:
