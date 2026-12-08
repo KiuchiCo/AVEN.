@@ -134,7 +134,10 @@ test.describe('the script policy', () => {
     const second = (await request.get('/shared/not-a-link')).headers()['content-security-policy'] ?? '';
     const nonce = (policy: string) => /'nonce-([^']+)'/.exec(policy)?.[1];
     expect(nonce(first)).toBeTruthy(); expect(nonce(first)).not.toBe(nonce(second));
-    expect(first).not.toMatch(/unsafe-inline/); expect(first).toMatch(/object-src 'none'/); expect(first).toMatch(/frame-ancestors 'self'/);
+    // style-src keeps 'unsafe-inline' (React and the editor set style attributes, which a nonce cannot cover); what must never be allowed is inline or eval script
+    const scriptSrc = /(?:^|;\s*)script-src ([^;]*)/.exec(first)?.[1] ?? '';
+    expect(scriptSrc).toBeTruthy(); expect(scriptSrc).not.toMatch(/unsafe-inline/); expect(scriptSrc).not.toMatch(/unsafe-eval/);
+    expect(first).toMatch(/object-src 'none'/); expect(first).toMatch(/frame-ancestors 'self'/);
     const violations: string[] = []; page.on('console', (message) => { if (/Content Security Policy/i.test(message.text())) violations.push(message.text()); });
     await page.goto('/shared/not-a-link');
     await page.evaluate(() => { const box = document.createElement('div'); box.innerHTML = '<img src="x" onerror="window.__pwned=1">'; document.body.appendChild(box); });

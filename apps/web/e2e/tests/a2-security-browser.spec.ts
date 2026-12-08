@@ -90,8 +90,23 @@ test.describe('signed in: pages run under the enforced policy, and hostile text 
 
   test('clean up the seeded content', async ({ page }) => {
     await page.goto('/sign-in'); await clerk.signIn({ page, emailAddress: email! }); await page.goto('/workspace');
-    test.skip(!ids.board, 'the seed ran in another worker; the throwaway database is dropped after the run anyway');
-    await api(page, 'DELETE', `${ws}/whiteboards/${ids.board}`); await api(page, 'DELETE', `${ws}/documents/${ids.document}`);
-    await api(page, 'DELETE', `${ws}/tasks/${ids.task}`); await api(page, 'DELETE', `${ws}/projects/${ids.project}`);
+    // finds what the seed made by its marker, not by ids kept in this worker, so it also cleans up after a failed screen, a restarted worker or a half-finished seed
+    await page.waitForFunction(() => Boolean((window as unknown as { Clerk?: { session?: unknown } }).Clerk?.session), undefined, { timeout: 45_000 });
+    const list = await api<{ id: string }[] | { workspaces: { id: string }[] }>(page, 'GET', '/session/workspaces');
+    const base = `/workspaces/${(Array.isArray(list) ? list : list.workspaces)[0].id}`;
+    const mine = async (path: string) => {
+      const body = await api<unknown>(page, 'GET', `${base}${path}`).catch(() => []);
+      const rows = Array.isArray(body) ? body : (Object.values(body as object).find(Array.isArray) as unknown[] | undefined) ?? [];
+      return (rows as { id: string }[]).filter((row) => JSON.stringify(row).includes('window.__xss=1'));
+    };
+    const gone: Record<string, number> = {};
+    for (const [kind, path] of [['whiteboards', '/whiteboards'], ['documents', '/documents'], ['tasks', '/tasks'], ['projects', '/projects']] as const) {
+      const rows = await mine(path); gone[kind] = rows.length;
+      for (const row of rows) await api(page, 'DELETE', `${base}${path}/${row.id}`);
+    }
+    for (const file of await mine('/files')) { await api(page, 'DELETE', `${base}/files/${file.id}`); await api(page, 'DELETE', `${base}/files/${file.id}/permanent`).catch(() => undefined); }
+    const channels = await api<{ id: string }[] | { channels: { id: string }[] }>(page, 'GET', `${base}/channels`);
+    for (const channel of Array.isArray(channels) ? channels : channels.channels) for (const message of await mine(`/channels/${channel.id}/messages`)) await api(page, 'DELETE', `${base}/channels/${channel.id}/messages/${message.id}`).catch(() => undefined);
+    for (const [kind, path] of [['whiteboards', '/whiteboards'], ['documents', '/documents'], ['tasks', '/tasks'], ['projects', '/projects'], ['files', '/files']] as const) expect(await mine(path), `${kind} left behind (deleted ${gone[kind] ?? 0})`).toEqual([]);
   });
 });
