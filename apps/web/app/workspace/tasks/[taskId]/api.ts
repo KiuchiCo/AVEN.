@@ -20,7 +20,7 @@ export function useTaskCollaborationApi(taskId: string) {
     });
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { message?: string } | null;
-      throw new Error(apiMessage(body, 'AVEN could not complete that request.'));
+      throw Object.assign(new Error(apiMessage(body, 'AVEN could not complete that request.')), { status: response.status });
     }
     return response.json() as Promise<T>;
   }, [getToken, taskId, workspace.id]);

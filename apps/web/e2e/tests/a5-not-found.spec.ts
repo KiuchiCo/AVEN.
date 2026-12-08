@@ -1,5 +1,6 @@
 import { clerk, clerkSetup } from '@clerk/testing/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { accessibilityProblems } from '../helpers';
 
 /**
@@ -131,9 +132,8 @@ test.describe('signed in', () => {
     const plain = ['/workspace/nope', '/workspace/nope/', '/workspace/intelligence/nope', '/workspace/help/nope', '/workspace/%3Cscript%3E', '/workspace/..%2f..%2fx', `/workspace/${'a'.repeat(1500)}`];
     // An id that is not shaped like one is a wrong link: the shared page (status 200 here, see below).
     const badIds = ['/workspace/projects/bad', '/workspace/documents/bad', '/workspace/tasks/bad', '/portal/bad'];
-    // A well-formed id that matches nothing (or nothing this person may see) is only known after the record is fetched, so the screen says so in place with status 200.
-    // Recorded here, and required to show a message and a way out; it is not the shared page (known limit, see the report).
-    const unknownRecords = [`/workspace/projects/${uuid}`, `/workspace/documents/${uuid}`, `/workspace/tasks/${uuid}`, `/portal/${uuid}`];
+    // A well-formed id that matches nothing (or nothing this person may see) is only known after the record is fetched. The screen then shows the same page in place (status 200: the shell was already sent).
+    const unknownRecords = ['/workspace/projects', '/workspace/documents', '/workspace/tasks', '/portal'].map((base) => `${base}/${randomUUID()}`);
     for (const path of [...plain, ...badIds]) {
       const response = await page.goto(path, { waitUntil: 'domcontentloaded' });
       const shown = await page.getByRole('heading', { level: 1 }).filter({ hasText: heading.en }).first().waitFor({ timeout: 20_000 }).then(() => true, () => false);
@@ -144,13 +144,15 @@ test.describe('signed in', () => {
       if (plain.includes(path) && response?.status() !== 404) problems.push(line); // a bad id on a detail screen is found after the shell streams, so its page arrives with 200
       if (new URL(page.url()).pathname === '/') problems.push(`${line} (landed on the homepage)`);
     }
-    for (const path of unknownRecords) {
+    for (const path of [...unknownRecords, ...badIds]) {
       const response = await page.goto(path, { waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(6000);
-      const text = (await page.locator('main, [role="main"]').first().innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-      const links = await page.locator('main a, [role="main"] a').count();
-      report.push(`${path.slice(0, 50)} (well-formed, unknown) -> ${response?.status()} shows "${text.slice(0, 90)}" links:${links}`);
-      if (!text || /undefined|stack|\.tsx?:\d|Error:/.test(text)) problems.push(`${path} shows no clear message: "${text.slice(0, 80)}"`);
+      const shown = await page.getByRole('heading', { level: 1 }).filter({ hasText: heading.en }).first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+      const button = page.getByRole('link', { name: home.en });
+      const primary = (await button.count()) ? /\brd-btn\b(?!--soft)/.test((await button.first().getAttribute('class')) ?? '') || /site-button\b/.test((await button.first().getAttribute('class')) ?? '') : false;
+      const text = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+      const line = `${path.slice(0, 50)} (${unknownRecords.includes(path) ? 'unknown record' : 'bad id'}) -> ${response?.status()} page:${shown} home-primary:${primary} raw-text:${/Not found: |unavailable|not available/i.test(text)}`;
+      report.push(line);
+      if (!shown || !primary || /Not found: /.test(text)) problems.push(line);
     }
     console.log(report.join('\n'));
     expect(problems, problems.join('\n')).toEqual([]);

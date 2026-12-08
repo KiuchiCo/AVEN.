@@ -9,6 +9,7 @@ import { useT } from '../../../i18n';
 import { baseFor } from '../../task-offline';
 import type { TaskSummary } from './types';
 import { useTaskSync } from '../../task-sync';
+import { NotFoundView } from '../../../shared/not-found-view';
 import { TaskDetailError } from './components/task-detail-error';
 import { TaskDetailLoading } from './components/task-detail-loading';
 import { TaskDetailView } from './components/task-detail-view';
@@ -20,7 +21,7 @@ import { apiMessage } from '../../api-error';
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 export default function TaskDetailPage() {
   const { taskId } = useParams<{ taskId: string }>(); const router = useRouter(); const { getToken } = useAuth(); const { workspace, user } = useWorkspaceSession(); const t = useT();
-  const { members } = useTaskMembers(); const { task, loading, error, reload, patchLocal } = useTaskDetail(taskId); const taskSync = useTaskSync(); const handledSync = useRef(0); const [errorMessage, setErrorMessage] = useState(''); const [busy, setBusy] = useState(false); const [projectTasks, setProjectTasks] = useState<{ id: string; title: string; status: string; project: { id: string; name: string } | null }[]>([]);
+  const { members } = useTaskMembers(); const { task, loading, error, missing, reload, patchLocal } = useTaskDetail(taskId); const taskSync = useTaskSync(); const handledSync = useRef(0); const [errorMessage, setErrorMessage] = useState(''); const [busy, setBusy] = useState(false); const [projectTasks, setProjectTasks] = useState<{ id: string; title: string; status: string; project: { id: string; name: string } | null }[]>([]);
   useEffect(() => {
     const projectId = task?.project?.id; if (!projectId) return;
     let live = true;
@@ -73,6 +74,7 @@ export default function TaskDetailPage() {
   async function deleteTask() { if (!window.confirm(t('td.deleteConfirm'))) return; const token = await getToken(); if (!token || !apiBase) return; setBusy(true); setErrorMessage(''); try { const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}/tasks/${taskId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }); const body = await response.json().catch(() => null) as { message?: string } | null; if (!response.ok) throw new Error(apiMessage(body, t('td.err.delete'))); router.push(task?.project ? `/workspace/projects/${task.project.id}` : '/workspace/tasks'); } catch (reason) { setErrorMessage(reason instanceof Error ? reason.message : t('td.err.delete')); } finally { setBusy(false); } }
   async function saveDependencies(ids: string[]) { const token = await getToken(); if (!token || !apiBase) return; setBusy(true); setErrorMessage(''); try { const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}/tasks/${taskId}/dependencies`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ dependsOnTaskIds: ids }) }); const body = await response.json().catch(() => null) as { message?: string } | null; if (!response.ok) throw new Error(apiMessage(body, t('td.err.prereqs'))); await reload(); } catch (reason) { setErrorMessage(reason instanceof Error ? reason.message : t('td.err.prereqs')); } finally { setBusy(false); } }
   if (loading) return <TaskDetailLoading />;
+  if (missing) return <NotFoundView />;
   if (error || !task) return <div className="workspace-section-page task-detail"><TaskDetailError message={error || errorMessage || t('td.unavailable')} /><Link href="/workspace/tasks">{t('td.backToMy')}</Link></div>;
   return <TaskDetailView task={task} currentUserId={user.id} members={members} projectTasks={projectTasks} busy={busy} errorMessage={errorMessage} onUpdate={(fields) => void updateTask(fields)} onAddSubtask={addSubtask} onToggleSubtask={toggleSubtask} onDuplicate={() => void duplicateTask()} onDelete={() => void deleteTask()} onSaveDependencies={(ids) => void saveDependencies(ids)} />;
 }

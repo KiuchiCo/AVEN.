@@ -5,6 +5,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useT } from '../../i18n';
 import type { Key } from '../../i18n/en';
 import { usePortalApi } from '../portal-frame';
+import { NotFoundView } from '../../shared/not-found-view';
+import { isMissing } from '../../shared/missing';
 
 type View = { id: string; name: string; intro: string; projectName: string; workspaceName: string; milestones: { id: string; title: string; dueAt: string | null; completedAt: string | null }[]; documents: { id: string; title: string; updatedAt: string }[]; files: { id: string; name: string; sizeBytes: number }[]; requests: { id: string; title: string; status: 'RECEIVED' | 'ACCEPTED' | 'CLOSED'; createdAt: string }[] };
 const day = (value: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
@@ -16,10 +18,10 @@ export function PortalSpace({ spaceId }: { spaceId: string }) {
   const [view, setView] = useState<View | null>(null);
   const [reading, setReading] = useState<{ title: string; text: string } | null>(null);
   const [text, setText] = useState(''); const [notice, setNotice] = useState('');
-  const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [tick, setTick] = useState(0);
+  const [missing, setMissing] = useState(false); const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true;
-    call<View>(`/portal/spaces/${spaceId}`).then((found) => { if (live) setView(found); }, (reason: unknown) => { if (live) setError(reason instanceof Error ? reason.message : String(reason)); });
+    call<View>(`/portal/spaces/${spaceId}`).then((found) => { if (live) setView(found); }, (reason: unknown) => { if (live) { setError(reason instanceof Error ? reason.message : String(reason)); setMissing(isMissing(reason)); } });
     return () => { live = false; };
   }, [call, spaceId, tick]);
   async function download(file: View['files'][number]) {
@@ -32,6 +34,7 @@ export function PortalSpace({ spaceId }: { spaceId: string }) {
     try { await call(`/portal/spaces/${spaceId}/requests`, { method: 'POST', body: { content: text, idempotencyKey: crypto.randomUUID().replace(/-/g, '') } }); setText(''); setNotice(t('po.sent')); setTick((n) => n + 1); }
     catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); } finally { setBusy(false); }
   }
+  if (!view && missing) return <NotFoundView />;
   if (!view) return <section className="portal__card"><p role={error ? 'alert' : 'status'}>{error ? t('po.noAccess') : t('dc.loading')}</p><Link href="/portal">← {t('po.mine')}</Link></section>;
   return <div className="portal__space">
     <Link href="/portal">← {t('po.mine')}</Link>

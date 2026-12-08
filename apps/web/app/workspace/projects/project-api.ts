@@ -19,7 +19,7 @@ export function useProjectApi() {
     const response = await apiFetch(`${apiBase}/workspaces/${workspace.id}${path}`, { ...options, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...options.headers } });
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { message?: string } | null;
-      throw new Error(apiMessage(body, 'AVEN could not save that change. Please try again.'));
+      throw Object.assign(new Error(apiMessage(body, 'AVEN could not save that change. Please try again.')), { status: response.status });
     }
     return (response.status === 204 ? null : await response.json()) as never;
   }, [getToken, workspace.id]);

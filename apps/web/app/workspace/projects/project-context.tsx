@@ -7,6 +7,7 @@ import { useTaskSync } from '../task-sync';
 import { messageOf, useProjectApi, type Request } from './project-api';
 import { importLegacyViews } from './legacy-views';
 import { defaultFilters, type ActivityEntry, type Member, type Milestone, type Project, type SavedTaskView, type Task, type TaskViewFilters, type TeamMember } from './project-model';
+import { isMissing } from '../../shared/missing';
 
 export type TaskLayout = 'BOARD' | 'LIST' | 'CALENDAR';
 export type TaskPreset = { status?: string; milestoneId?: string };
@@ -93,7 +94,7 @@ export function ProjectProvider({ projectId, children, fallback }: { projectId: 
       } catch (reason) {
         if (cancelled) return;
         const message = messageOf(reason, t('ph.unavailableBody'));
-        setLoadError(message); setState(/not found/i.test(message) ? 'missing' : 'failed');
+        setLoadError(message); setState(isMissing(reason) ? 'missing' : 'failed');
       }
     })();
     return () => { cancelled = true; };

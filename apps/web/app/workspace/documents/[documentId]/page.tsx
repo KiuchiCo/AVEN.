@@ -25,6 +25,8 @@ import { draftKey, readDraft, removeDraft, writeDraft } from './offline-draft';
 
 import type { Block } from './editor-model';
 import { connectionError, apiFetch } from '../../connection-error';
+import { NotFoundView } from '../../../shared/not-found-view';
+import { isMissing } from '../../../shared/missing';
 import { applyPrintPaper, readPaper } from '../paper';
 import { apiMessage } from '../../api-error';
 type Document = { id: string; title: string; content: string; updatedAt: string; project: { id: string; name: string } | null };
@@ -75,6 +77,7 @@ export default function DocumentEditorPage() {
   const [browserOpen, setBrowserOpen] = useState(false);
   const [creatingTask, setCreatingTask] = useState('');
   const [loading, setLoading] = useState(true);
+  const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -264,7 +267,7 @@ export default function DocumentEditorPage() {
         // Text others may be editing live right now must go in as live edits, or the live text would replace it on the next save.
         if (!readOnlyRole(workspace.role)) for (const block of unseen) void liveEngine.current?.join(block.id, { base: block.base, mine: block.mine });
       }
-    }).catch((reason) => { if (!cancelled) setError(reason instanceof Error ? reason.message : 'Could not open document.'); })
+    }).catch((reason) => { if (cancelled) return; if (isMissing(reason)) setMissing(true); else setError(reason instanceof Error ? reason.message : 'Could not open document.'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [documentId, local, request, t, user.id, workspace.id, workspace.role]);
@@ -615,6 +618,7 @@ export default function DocumentEditorPage() {
     finally { setCreatingTask(''); }
   }
 
+  if (missing) return <NotFoundView />;
   return <div className="workspace-section-page document-studio">
     <DocumentHeader title={title} onTitle={(next) => editorApi.current?.setTitle(next)} readOnly={readOnlyRole(workspace.role) || viewing} where={document?.project?.name ?? workspace.name} documentId={document?.id} status={saving ? 'saving' : saveFailed && dirty ? 'failed' : offline && dirty ? 'offline' : dirty ? 'unsaved' : 'saved'} message={success}
       onRetry={() => { setError(''); void saveDocument(); }} local={local} aiReady={aiReady && !readOnlyRole(workspace.role)} onAi={() => editorApi.current?.askAi()} onShare={() => { setPanelOpen(true); setActivePanel('SHARE'); window.requestAnimationFrame(() => window.document.querySelector('.document-studio__sidebar')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); }}

@@ -8,6 +8,7 @@ import type { Key } from '../../../i18n/en';
 import { FavouriteStar } from '../../favourites';
 import { Icon, type IconName } from '../../home-icons';
 import { EmptyState } from '../../ui';
+import { NotFoundView } from '../../../shared/not-found-view';
 import { ProjectProvider, useProject } from '../project-context';
 import { LoadingBlock, Notice, PersonChip, StatusPill, formatDate } from '../project-ui';
 import { TaskDialog } from '../tasks/task-dialog';
@@ -21,9 +22,9 @@ const tabs: { slug: string; label: Key; icon: IconName }[] = [
 export default function ProjectShell({ children }: { children: ReactNode }) {
   const { projectId } = useParams<{ projectId: string }>();
   const t = useT();
-  return <ProjectProvider key={projectId} projectId={projectId} fallback={(state, message) => <div className="pw-page">
+  return <ProjectProvider key={projectId} projectId={projectId} fallback={(state, message) => state === 'missing' ? <NotFoundView /> : <div className="pw-page">
     <nav className="pw-crumbs" aria-label={t('pw.breadcrumb')}><Link href="/workspace/projects"><Icon name="back" size={16} />{t('pw.allProjects')}</Link></nav>
-    {state === 'loading' ? <LoadingBlock rows={4} label={t('ph.loading')} /> : <EmptyState art="folder" title={state === 'missing' ? t('ph.unavailable') : t('pw.loadFailed')} text={state === 'missing' ? t('ph.unavailableBody') : message}><Link className="rd-btn rd-btn--soft" href="/workspace/projects">{t('ph.backToProjects')}</Link></EmptyState>}
+    {state === 'loading' ? <LoadingBlock rows={4} label={t('ph.loading')} /> : <EmptyState art="folder" title={t('pw.loadFailed')} text={message}><Link className="rd-btn rd-btn--soft" href="/workspace/projects">{t('ph.backToProjects')}</Link></EmptyState>}
   </div>}><Frame>{children}</Frame></ProjectProvider>;
 }
 
