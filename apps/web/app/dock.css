@@ -180,7 +180,7 @@
   .dock[data-position] .dock__items { --dock-item-w: 56px; --dock-peek: 0px; /* four destinations always fit, so nothing peeks */ flex: none; width: calc(var(--dock-visible, 5) * (var(--dock-item-w) + 2px) + var(--dock-peek)); max-width: max-content; flex-direction: row; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; touch-action: pan-x; -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); }
   .dock[data-position] .dock__item { width: var(--dock-item-w); height: calc(var(--dock-bar-h) - 8px); padding: 0 3px; gap: 3px; border-radius: 16px; font-size: 10.5px; }
   .dock[data-position] .dock__item svg { width: 21px; height: 21px; }
-  .dock[data-position] .dock__arrow { width: 22px; height: calc(var(--dock-bar-h) - 8px); }
+  .dock[data-position] .dock__arrow { width: 24px; height: calc(var(--dock-bar-h) - 8px); }
   .dock[data-position] .dock__arrow svg { transform: none; }
   .dock[data-position][data-prev] .dock__items { --fade-a: 10px; } .dock[data-position][data-prev]:not([data-next]) .dock__items { --fade-a: var(--dock-peek); } .dock[data-position][data-next] .dock__items { --fade-b: var(--dock-peek); }
   .dock[data-position] .dock__items > li:nth-child(n + 5) { display: none; } /* the rest are at the top of More apps */

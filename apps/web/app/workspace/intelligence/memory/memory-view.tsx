@@ -29,7 +29,7 @@ export function MemoryView() {
   };
   const review = (id: string, decision: string) => void action.run((call) => call(`/memory/${id}/review`, { method: 'POST', body: { decision } }), () => { list.reload(); detail.reload(); });
 
-  return <div className="dc-page">
+  return <div className="dc-page sy-page sy-page--memory">
     <HubNav />
     <PageHeader title={t('sy.memory.title')} description={t('sy.memory.lead')}>
       {action.readOnly ? null : <button type="button" className="rd-btn rd-btn--soft" disabled={action.busy} onClick={() => void action.run((call) => call<{ created: number; skippedSensitive: number }>('/memory/scan', { method: 'POST' }), (result) => { action.setNotice(t('sy.memory.scanned', { n: result.created, s: result.skippedSensitive })); list.reload(); })}>{t('sy.memory.scan')}</button>}

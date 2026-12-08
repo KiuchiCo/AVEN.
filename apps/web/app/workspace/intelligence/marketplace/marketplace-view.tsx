@@ -24,7 +24,7 @@ export function MarketplaceView() {
   const sources = useLoad<{ id: string; name?: string; title?: string }[]>(publish.kind === 'RECIPE' ? '/workflows' : publish.kind === 'TEMPLATE' ? '/projects/project-templates' : null);
   const submit = (event: FormEvent) => { event.preventDefault(); void action.run((call) => call<{ note: string }>('/marketplace/listings', { method: 'POST', body: publish }), (result) => { action.setNotice(result.note); list.reload(); }); };
 
-  return <div className="dc-page">
+  return <div className="dc-page sy-page sy-page--marketplace">
     <HubNav />
     <PageHeader title={t('sy.market.title')} description={t('sy.market.lead')} />
     <form className="sy-toolbar" role="search" onSubmit={(event) => { event.preventDefault(); setSearch(q.trim()); }}>

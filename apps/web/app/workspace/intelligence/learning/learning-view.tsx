@@ -36,7 +36,7 @@ export function LearningView() {
   const answer = (body: Record<string, unknown>) => void action.run((call) => call<Result>('/learning/answers', { method: 'POST', body: { itemId: card!.id, ...body } }), (value) => { setResult(value); setRevealed(true); });
   const search = (event: FormEvent) => { event.preventDefault(); void action.run((call) => call<{ type: string; id: string; title: string }[]>(`/graph/search?q=${encodeURIComponent(query)}`), (rows) => setFound(rows.filter((row) => row.type === 'DOCUMENT' || row.type === 'KNOWLEDGE'))); };
 
-  return <div className="dc-page">
+  return <div className="dc-page sy-page sy-page--learning">
     <HubNav />
     <PageHeader title={t('sy.learning.title')} description={t('sy.learning.lead')}>
       {action.readOnly ? null : <button type="button" className="rd-btn rd-btn--soft" disabled={action.busy} onClick={() => void action.run((call) => call<{ proposed: unknown[]; note: string }>('/learning/schedule', { method: 'POST', body: { days: 5 } }), (value) => action.setNotice(value.note))}>{t('sy.learning.schedule')}</button>}

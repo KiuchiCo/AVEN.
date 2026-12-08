@@ -30,7 +30,7 @@ export function PulseView() {
   const savePrefs = (next: Partial<Prefs>) => void action.run((call) => call('/pulse/preferences', { method: 'PUT', body: { frequency: next.frequency ?? prefs.data?.frequency, categories: next.categories ?? prefs.data?.categories ?? [] } }), () => { prefs.reload(); brief.reload(); });
   const scopes = (prefs.data?.scopes ?? ['PERSONAL', 'PROJECT']).map((key) => ({ key, label: t(`sy.pulse.scope.${key}` as Key) }));
 
-  return <div className="dc-page">
+  return <div className="dc-page sy-page sy-page--pulse">
     <HubNav />
     <PageHeader eyebrow={workspace.name} title={t('sy.pulse.title')} description={t('sy.pulse.lead')}>
       <button type="button" className="rd-btn rd-btn--soft" aria-expanded={showPrefs} onClick={() => setShowPrefs((open) => !open)}>{t('sy.pulse.settings')}</button>

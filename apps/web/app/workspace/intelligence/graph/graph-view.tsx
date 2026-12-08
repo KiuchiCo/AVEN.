@@ -50,7 +50,7 @@ export function GraphView() {
   }, [hood.data, filter]);
   const types = useMemo(() => ['ALL', ...new Set(hood.data?.nodes.map((node) => node.type) ?? [])], [hood.data]);
 
-  return <div className="dc-page">
+  return <div className="dc-page sy-page sy-page--graph">
     <HubNav />
     <PageHeader title={t('sy.graph.title')} description={t('sy.graph.lead')} />
     <form className="sy-toolbar" onSubmit={submit} role="search">
