@@ -248,7 +248,7 @@ test.describe('dashboard builder', () => {
     await signIn(page);
     const ws = await workspacePath(page);
     const catalog = await api<{ widgets: { key: string; minW: number; minH: number }[] }>(page, 'GET', `${ws}/dashboards`);
-    const project = (await api<{ id: string }[]>(page, 'GET', `${ws}/projects`))[0];
+    const project = (await api<{ id: string }[]>(page, 'GET', `${ws}/projects`))[0] ?? await api<{ id: string }>(page, 'POST', `${ws}/projects`, { name: 'Dashboard widgets project' });
     const original = (await home(page, ws)).id;
     const make = async (name: string, keys: { key: string; minW: number; minH: number }[]) => {
       const layout = keys.map((def, index) => ({ id: `w${index}`, widget: def.key, x: (index % 2) * 6, y: Math.floor(index / 2) * 4, w: 6, h: Math.max(3, def.minH), config: ['projectOverview', 'connections'].includes(def.key) ? { projectId: project.id } : {} }));

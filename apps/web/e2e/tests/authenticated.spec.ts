@@ -297,12 +297,20 @@ async function api<T>(page: Page, method: string, path: string, body?: unknown):
 
 /** Projects made here count against the plan's project cap (Free allows 5); later specs fail with 402 if they stay. */
 test.afterEach(async ({ page }) => {
+  await cleanProjects(page, /^(Decision|Meeting|Radar|Client) project /);
+});
+// "E2E project" is made by one test and read by later ones, so it is removed only after the last test, with a page of its own (the Free plan allows 5 projects).
+test.afterAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  try { await page.goto('/sign-in'); await clerk.signIn({ page, emailAddress: email! }); await page.goto('/workspace'); await cleanProjects(page, /^E2E project /); } finally { await page.close(); }
+});
+async function cleanProjects(page: Page, pattern: RegExp) {
   try {
     const listed = await api<{ id: string }[] | { workspaces: { id: string }[] }>(page, 'GET', '/session/workspaces');
     const ws = `/workspaces/${(Array.isArray(listed) ? listed : listed.workspaces)[0].id}`;
-    for (const project of await api<{ id: string; name: string }[]>(page, 'GET', `${ws}/projects`)) if (/^(Decision|Meeting|Radar|Client|E2E) project /.test(project.name)) await api(page, 'DELETE', `${ws}/projects/${project.id}`);
+    for (const project of await api<{ id: string; name: string }[]>(page, 'GET', `${ws}/projects`)) if (pattern.test(project.name)) await api(page, 'DELETE', `${ws}/projects/${project.id}`);
   } catch { /* the page may already be closed */ }
-});
+}
 
 test.describe('meeting-to-work', () => {
   test('prepare from an event, keep chosen agenda items, turn notes into a reviewed task linked back to the meeting', async ({ page }) => {
