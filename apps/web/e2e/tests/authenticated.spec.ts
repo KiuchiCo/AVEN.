@@ -239,6 +239,7 @@ test.describe('phase 7 journeys', () => {
     const event = page.locator('.aven-calendar__timeline-event', { hasText: 'E2E drag' });
     await expect(event).toContainText(/10:00/);
     const handle = event.locator('.aven-calendar__resize'); const row = (await page.locator('.aven-calendar__hour').first().boundingBox())!;
+    await handle.evaluate((element) => element.scrollIntoView({ block: 'center' })); // same as above: a crowded day pushes the edge below the window
     const from = await centre(handle); await dragBetween(page, from, { x: from.x, y: from.y + row.height });
     await expect(event).toContainText(/11:00/, { timeout: 15_000 });
     await page.reload(); await page.getByRole('button', { name: 'Day', exact: true }).click();
