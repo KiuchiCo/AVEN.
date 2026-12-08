@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { config } from 'dotenv';
 import { fileURLToPath } from 'node:url';
 import { NestFactory } from '@nestjs/core';
+import type { Request, Response } from 'express';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
@@ -41,6 +42,9 @@ async function bootstrap() {
 
   jobLeases.bind(app.get(PrismaService)); // from here on, timer-driven jobs run on one API instance at a time
   app.enableShutdownHooks();
+  // Nest answers an unknown address with the standard error only under /api/v1; anything else would get Express's HTML page. Added after the routes, so it only sees what nothing matched.
+  await app.init();
+  app.use((request: Request, response: Response) => { response.status(404).json({ statusCode: 404, error: 'Not Found', message: 'This address does not exist.', requestId: response.getHeader('x-request-id') }); });
   await app.listen(environment.apiPort);
   const status = integrationStatus(environment);
   const senderWarning = status.find((item) => item.name === 'Email')?.on ? emailSenderWarning(environment.emailFrom) : undefined;

@@ -45,12 +45,22 @@ for (const [width, height] of sizes) {
 
 test('200 percent text: nothing overflows sideways on any screen', async ({ page }) => {
   test.setTimeout(600_000);
-  await page.setViewportSize({ width: 640, height: 900 }); // 1280 css px at 200 percent is a 640 px reflow
   await signIn(page);
   const problems: string[] = [];
-  for (const path of screens) {
-    await open(page, path); await page.addStyleTag({ content: 'html { font-size: 200% !important; }' }); await page.waitForTimeout(400);
-    const wide = await sidewaysOverflow(page); if (wide > 1) problems.push(`${path} overflows by ${wide}px`);
+  // 640: a 1280 px window at 200 percent zoom. 1440: a wide window whose text alone is doubled (the browser's "text size" setting).
+  for (const width of [640, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of screens) {
+      await open(page, path); await page.addStyleTag({ content: 'html { font-size: 200% !important; }' }); await page.waitForTimeout(400);
+      const wide = await sidewaysOverflow(page);
+      if (wide > 1) {
+        const culprits = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('body *')].filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 && getComputedStyle(el).position !== 'fixed').slice(0, 5).map((el) => `${el.tagName}.${String(el.className).slice(0, 40)}`));
+        // The widest box that sticks out and the boxes above it, with their left and right edges and column definition: enough to see which one is too wide.
+        const chain = await page.evaluate(() => { const out: string[] = []; let el = [...document.querySelectorAll<HTMLElement>('body *')].find((node) => node.getBoundingClientRect().right > window.innerWidth + 1 && getComputedStyle(node).position !== 'fixed') ?? null; for (let i = 0; el && i < 8; i += 1, el = el.parentElement) { const r = el.getBoundingClientRect(); out.push(`${el.tagName}.${String(el.className).slice(0, 24)}[${Math.round(r.left)}-${Math.round(r.right)}${getComputedStyle(el).display === 'grid' ? ' cols ' + getComputedStyle(el).gridTemplateColumns.slice(0, 40) : ''}]`); } return out.join(' < '); });
+        console.log(`${path} at ${width}: ${chain}`);
+        problems.push(`${path} at ${width} overflows by ${wide}px: ${culprits.join(', ')}`);
+      }
+    }
   }
   expect(problems).toEqual([]);
 });

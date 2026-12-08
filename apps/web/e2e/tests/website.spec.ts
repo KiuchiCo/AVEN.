@@ -365,16 +365,16 @@ test.describe('website clarity essentials', () => {
     }
   });
 
-  test('the Product menu shows the six everyday parts first, and still reaches all 21', async ({ page }) => {
+  test('the Product menu shows the six everyday parts first, and still reaches all 28', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await page.getByRole('button', { name: 'Product' }).click();
     const menu = page.locator('#site-product-menu');
     await expect(menu.locator('.site-mega2-start a')).toHaveCount(6);
     await expect(menu.locator('.site-mega2-start')).toContainText('Your to-do list');
-    await expect(menu.locator('.site-mega2-more a')).toHaveCount(15);
+    await expect(menu.locator('.site-mega2-more a')).toHaveCount(22);
     const hrefs = await menu.locator('.site-mega2-groups a').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-    expect(new Set(hrefs).size).toBe(21);
+    expect(new Set(hrefs).size).toBe(28);
   });
 
   test('the teams and security pages answer roles, outside people, plan size and what is not claimed', async ({ page }) => {

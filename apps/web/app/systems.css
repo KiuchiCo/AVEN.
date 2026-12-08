@@ -187,11 +187,19 @@
 .workspace-content :is(p, li, td, th, dt, dd, label, summary, figcaption, blockquote, .workspace-eyebrow, strong) { overflow-wrap: anywhere; }
 .workspace-content :is(select, input, textarea) { max-inline-size: 100%; }
 .workspace-content :is(header, li, .task-detail__header, .database-picker) > * { min-inline-size: 0; }
+/* The task page: neither the page, its two columns nor the title row may be made wider than the window by one long unbroken word (seen at 1440 px). */
+.workspace-content .task-detail, .workspace-content .task-detail__grid { min-inline-size: 0; max-inline-size: 100%; }
+.workspace-content .task-detail :is(h1, h2, h3, .task-detail__header, .task-detail__main, .task-detail__side) { min-inline-size: 0; overflow-wrap: anywhere; }
 .workspace-content .database-picker { max-inline-size: 100%; min-inline-size: 0; }
 .workspace-content .database-picker select { inline-size: 100%; text-overflow: ellipsis; }
 /* Row links and sort buttons in lists: 24px high at least (WCAG 2.2 target size), and a long name wraps instead of widening the page. */
 .home-card li a, .dl-name { display: inline-block; min-block-size: 24px; max-inline-size: 100%; vertical-align: middle; }
-.dl-sortbtn { min-block-size: 24px; }
+/* Home's Intelligence rail may shrink when larger text leaves less room (200% text size at 1440 px overflowed by 50 px), and its words wrap. */
+@media (min-width: 1281px) { .home { grid-template-columns: minmax(0, 1fr) minmax(0, 336px); } }
+.home-ai { min-inline-size: 0; overflow-wrap: anywhere; grid-template-columns: minmax(0, 1fr); }
+.dl-sortbtn, .msgs-replies { min-block-size: 24px; }
+/* Links that stand alone in a row (task titles, history and plan lists) are targets too; titles written by people can be long. */
+.workspace-content :is(li, h4) > a:not([class]) { display: inline-block; min-block-size: 24px; max-inline-size: 100%; overflow-wrap: anywhere; vertical-align: middle; }
 .home-card li a { overflow-wrap: anywhere; }
 .sy-page--focus .dc-form-row > *, .sy-page--focus .dc-form-row select { min-inline-size: 0; max-inline-size: 100%; }
 .sy-page--focus .dc-form-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }

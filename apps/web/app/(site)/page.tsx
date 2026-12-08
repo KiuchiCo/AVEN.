@@ -13,6 +13,8 @@ import { DayStory } from './demos/day-story';
 import { AiDemo } from './demos/ai-demo';
 import { everydayFeatures } from './site-content';
 import { Icon } from '../workspace/home-icons';
+import { translate } from '../i18n/core';
+import { requestLanguage } from '../i18n/request-language';
 import type { IconName } from '../workspace/home-icons';
 
 export const metadata = { ...pageMeta('/', 'AVEN. Your entire world, organised.', 'One app for your to-do list, projects, notes, files, calendar and team chat, with an AI helper that asks before it changes anything. For students, freelancers and small teams. Free plan, no card needed.'), title: { absolute: 'AVEN. Your entire world, organised.' } };
@@ -44,6 +46,7 @@ const steps = [
 const words = (text: string) => text.split(' ').map((word, i) => <span key={word + i} className="site-line site-word"><span style={{ ['--i' as string]: i }}>{word}</span></span>);
 
 export default async function HomePage() {
+  const language = await requestLanguage();
   const [plans, signedIn, experience, choices] = await Promise.all([loadPlans(), isSignedIn(), getExperience(['home.hero', ...defaultObjectiveSlots]), visitorChoices()]);
   const hero = experience?.content['home.hero'];
   const priorities = experience?.config.featurePriorities ?? [];
@@ -73,7 +76,7 @@ export default async function HomePage() {
               <Link className="site-button-quiet site-button-large" href="#how">{hero?.ctaSecondary ?? 'See how it works'}</Link>
             </div>
             <p className="site-hero2-meta"><span>Free plan, no card needed</span>{from?.length ? <span>Paid plans from {formatPrice(Math.min(...from))} a month</span> : null}<span>English, Deutsch, Français, Español</span></p>
-            <div className="xp-flush"><ExperienceButton signedIn={signedIn} initial={choices.own} /></div>
+            <div className="xp-flush"><ExperienceButton signedIn={signedIn} initial={choices.own} label={translate(language, 'exp.open')} /></div>
             {experience ? <PageViewed audience={experience.config.audience} page="/" /> : null}
           </div>
           <HeroStage />
@@ -130,7 +133,7 @@ export default async function HomePage() {
             <h2 className="site-statement" id="core-title">The parts you’ll use <em>every day</em>.</h2>
           </div>
           <ul className="site-core">{everyday.map((item) => <li key={item.slug}><Link className="site-core-link" href={`/features/${item.slug}`}><Icon name={item.icon} size={22} /><strong>{item.name}</strong><span>{item.everyday}</span></Link></li>)}</ul>
-          <p className="site-actions"><Link className="site-arrow-link" href="/product#modules">See all 21 parts</Link></p>
+          <p className="site-actions"><Link className="site-arrow-link" href="/product#modules">See all 28 parts</Link></p>
         </div>
       </section>
 
