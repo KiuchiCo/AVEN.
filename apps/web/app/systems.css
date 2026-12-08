@@ -205,3 +205,14 @@
 .sy-page--focus .dc-form-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 /* Icon-only links (an arrow, a glyph) get a 28px target. */
 .workspace-content a[aria-label]:has(> svg:only-child) { display: inline-flex; align-items: center; justify-content: center; min-block-size: 28px; min-inline-size: 28px; }
+/* Attachments panel: a long unbroken file name wraps instead of widening the task side column. */
+.attachments-panel { min-inline-size: 0; max-inline-size: 100%; }
+.attachments-panel :is(strong, small, h2) { overflow-wrap: anywhere; }
+.attachments-panel__heading, .attachments-panel__actions { flex-wrap: wrap; }
+.attachments-panel li > div:first-child { min-inline-size: 0; max-inline-size: 100%; }
+.attachments-panel form select { max-inline-size: 100%; text-overflow: ellipsis; }
+.attachments-panel__upload { max-inline-size: 100%; overflow-wrap: anywhere; }
+/* Message header tools never shrink below a 28px target when the header is narrow (200% zoom). */
+.msgs-head__tools { flex-shrink: 0; }
+.msgs-head__tools > * { flex: none; }
+.msgs-head__tools .rd-iconbtn { min-inline-size: 28px; min-block-size: 28px; }

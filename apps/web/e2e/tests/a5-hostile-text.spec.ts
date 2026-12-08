@@ -51,6 +51,17 @@ for (const [width, height] of [[320, 640], [375, 812], [1440, 900]] as const) {
 
     const project = await seed('project', () => api<{ id: string }>(page, 'POST', `${ws}/projects`, { name: long('Project', 160) }));
     const task = await seed('task', () => api<{ id: string }>(page, 'POST', `${ws}/tasks`, { title: long('Task', 200), description: long('Desc'), assigneeId: me, ...(project ? { projectId: project.id } : {}) }));
+    if (task) await seed('attachment', async () => {
+      const name = `${long('File', 120)}.txt`;
+      const file = await page.evaluate(async ({ ws, port, name }) => {
+        const clerkOf = () => (window as unknown as { Clerk?: { session?: { getToken: () => Promise<string> } } }).Clerk;
+        const token = await clerkOf()!.session!.getToken();
+        const response = await fetch(`http://127.0.0.1:${port}/api/v1${ws}/files/upload?name=${encodeURIComponent(name)}`, { method: 'POST', body: 'plain text', headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream', 'x-file-mime': 'text/plain' } });
+        if (!response.ok) throw new Error(`upload ${response.status}`);
+        return response.json() as Promise<{ id: string }>;
+      }, { ws, port: process.env.E2E_API_PORT ?? '4100', name });
+      return api(page, 'POST', `${ws}/files/attachments`, { fileId: file.id, taskId: task.id });
+    });
     const doc = await seed('document', () => api<{ id: string }>(page, 'POST', `${ws}/documents`, { title: long('Doc', 200), content: JSON.stringify({ format: 'aven-doc-v1', blocks: [{ id: 'a', type: 'PARAGRAPH', text: long('Body') }] }) }));
     if (doc) await seed('document comment', () => api(page, 'POST', `${ws}/documents/${doc.id}/comments`, { body: long('Comment'), blockId: 'a' }));
     const board = await seed('whiteboard', () => api<{ id: string }>(page, 'POST', `${ws}/whiteboards`, { name: long('Board', 80) }));

@@ -195,8 +195,10 @@ test.describe('phase 7 journeys', () => {
   test('messages: react to a message, see who reacted, and take it back', async ({ page }) => {
     await signIn(page); await page.goto('/workspace/messages');
     await page.getByRole('button', { name: 'Add a channel' }).click();
-    await page.getByLabel('New channel').fill(`e2e-${Date.now().toString(36)}`); await page.getByLabel('New channel').press('Enter');
-    const composer = page.getByRole('textbox', { name: /^Message/ });
+    const channelName = `e2e-${Date.now().toString(36)}`;
+    await page.getByLabel('New channel').fill(channelName); await page.getByLabel('New channel').press('Enter');
+    // Wait for the new channel's composer: the old channel's composer is still on screen for a moment and would take the message.
+    const composer = page.getByRole('textbox', { name: `Message # ${channelName}` });
     await composer.fill('Reaction test'); await composer.press('Enter');
     const message = page.locator('.msgs-message', { hasText: 'Reaction test' });
     await expect(message).toBeVisible({ timeout: 20_000 });
@@ -205,7 +207,8 @@ test.describe('phase 7 journeys', () => {
     const chip = message.getByRole('button', { name: /^Celebrate: 1, from you$/ });
     await expect(chip).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: 'Celebrate', exact: true })).toBeHidden(); // the picker closed
-    await page.reload(); await expect(page.locator('.msgs-message', { hasText: 'Reaction test' }).getByRole('button', { name: /^Celebrate: 1/ })).toBeVisible({ timeout: 20_000 }); // saved
+    await page.reload(); await page.getByRole('button', { name: `# ${channelName}` }).click(); // a reload opens the first channel, which is not this one when others exist
+    await expect(page.locator('.msgs-message', { hasText: 'Reaction test' }).getByRole('button', { name: /^Celebrate: 1/ })).toBeVisible({ timeout: 20_000 }); // saved
     await page.locator('.msgs-message', { hasText: 'Reaction test' }).getByRole('button', { name: /^Celebrate: 1/ }).click();
     await expect(page.locator('.msgs-message', { hasText: 'Reaction test' }).getByRole('button', { name: /^Celebrate/ })).toHaveCount(0);
   });
