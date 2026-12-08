@@ -37,7 +37,7 @@ export function FocusView() {
   const left = session ? session.plannedMinutes * 60 - elapsed : 0;
   const clock = (seconds: number) => `${seconds < 0 ? '+' : ''}${Math.floor(Math.abs(seconds) / 60)}:${String(Math.abs(seconds) % 60).padStart(2, '0')}`;
 
-  return <div className="dc-page">
+  return <div className="dc-page sy-page sy-page--focus">
     <HubNav />
     <PageHeader title={t('sy.focus.title')} description={t('sy.focus.lead')} />
     <Status error={action.error || current.error} />

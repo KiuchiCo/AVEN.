@@ -36,7 +36,7 @@
 .hc-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(32px, 6vw, 96px); }
 .hc-links { display: grid; margin-top: 16px; border-top: 1px solid var(--s-border); }
 .hc-links li { border-bottom: 1px solid var(--s-border); padding: 12px 0; }
-.hc-links a { text-decoration: none; color: var(--s-ink); font-weight: 500; }
+.hc-links a { display: inline-block; min-block-size: 24px; text-decoration: none; color: var(--s-ink); font-weight: 500; }
 .hc-links a:hover { color: var(--s-umber); text-decoration: underline; text-underline-offset: 3px; }
 .hc-links small { color: var(--s-muted); }
 .hc-links--lead li { padding: 16px 0; }

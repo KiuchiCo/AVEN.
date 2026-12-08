@@ -27,7 +27,7 @@ export function MissionView() {
   const control = (id: string, verb: 'pause' | 'resume' | 'cancel') => void action.run((call) => call(`/mission/runs/${id}/${verb}`, { method: 'POST' }), () => { data.reload(); detail.reload(); });
   const start = (event: FormEvent) => { event.preventDefault(); void action.run((call) => call<Run>(`/mission/teams/${teamId}/runs`, { method: 'POST', body: { request } }), (run) => { setRequest(''); setRunId(run.id); data.reload(); }); };
 
-  return <div className="dc-page">
+  return <div className="dc-page sy-page sy-page--mission">
     <HubNav />
     <PageHeader title={t('sy.mission.title')} description={t('sy.mission.lead')}><button type="button" className="rd-btn rd-btn--soft" onClick={() => { data.reload(); detail.reload(); }}>{t('sy.refresh')}</button></PageHeader>
     <Status error={action.error || data.error} />

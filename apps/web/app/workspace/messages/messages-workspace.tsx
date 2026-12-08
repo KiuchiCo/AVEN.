@@ -264,7 +264,7 @@ export function MessagesWorkspace() {
         <header className="msgs-head">
           <div className="msgs-head__title"><h2>{label(channel)}</h2><p>{channel.topic || t(channel.kind === 'CHANNEL' ? 'msg.kind.channel' : channel.kind === 'GROUP' ? 'msg.kind.group' : 'msg.kind.direct')}</p></div>
           <div className="msgs-head__tools">
-            <div className="msgs-stack" aria-label={t('msg.members')}>{stack.map((person) => <Avatar key={'userId' in person ? person.userId : ''} name={person.displayName} size={32} />)}{roster.length > 3 && <span>+{roster.length - 3}</span>}</div>
+            <div className="msgs-stack" role="group" aria-label={t('msg.members')}>{stack.map((person) => <Avatar key={'userId' in person ? person.userId : ''} name={person.displayName} size={32} />)}{roster.length > 3 && <span>+{roster.length - 3}</span>}</div>
             <details className="rd-menu"><summary className="rd-iconbtn rd-iconbtn--boxed" aria-label={t('msg.moreActions')}><Icon name="more" size={20} /></summary><div className="rd-menu__list">
               <button type="button" onClick={() => void call(`/${channel.id}/read`, 'POST').then(() => setChannels((list) => list.map((item) => (item.id === channel.id ? { ...item, unread: 0 } : item)))).catch(fail)}><Icon name="checkCircle" size={16} />{t('msg.markRead')}</button>
               {hasMore && <button type="button" onClick={() => void older()}><Icon name="history" size={16} />{t('msg.loadOlder')}</button>}</div></details>

@@ -16,7 +16,7 @@ export function WorkloadView() {
   const t = useT();
   const [weeks, setWeeks] = useState(6);
   const data = useLoad<Data>(`/workload?weeks=${weeks}`);
-  return <div className="dc-page">
+  return <div className="dc-page sy-page sy-page--workload">
     <HubNav />
     <PageHeader title={t('sy.workload.title')} description={t('sy.workload.lead')}>
       <label className="sy-inline">{t('sy.workload.weeks')}<select value={weeks} onChange={(event) => setWeeks(Number(event.target.value))}>{[4, 6, 8, 12].map((value) => <option key={value} value={value}>{value}</option>)}</select></label>

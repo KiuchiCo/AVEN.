@@ -323,3 +323,4 @@
   .site-fx-editorial.is-centred .site-actions { justify-content: stretch; }
 }
 @media (prefers-reduced-motion: reduce) { .site-fx-notes li { transition: none; } }
+.site-breadcrumb a { display: inline-flex; align-items: center; min-block-size: 24px; }

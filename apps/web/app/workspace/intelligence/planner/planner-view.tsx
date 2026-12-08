@@ -36,7 +36,7 @@ export function PlannerView() {
   const saveBlocks = (blocks: Block[]) => void action.run((call) => call<Plan>(`/planner/plans/${planId}`, { method: 'PATCH', body: { blocks: blocks.map(({ id, startsAt, endsAt, locked }) => ({ id, startsAt, endsAt, locked })) } }), (next) => plan.setData(next));
   const reloadAll = () => { plans.reload(); plan.reload(); candidates.reload(); };
 
-  return <div className="dc-page">
+  return <div className="dc-page sy-page sy-page--planner">
     <HubNav />
     <PageHeader title={t('sy.planner.title')} description={t('sy.planner.lead')} />
     <Status error={action.error || pref.error || plan.error} notice={action.notice} />

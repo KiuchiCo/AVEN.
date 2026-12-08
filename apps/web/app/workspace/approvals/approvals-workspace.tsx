@@ -59,7 +59,7 @@ export function ApprovalsWorkspace() {
       <div className="dc-grid">
         <div className="dc-main">
           <Panel title={t('ap.pending')} subtitle={t('ap.pendingHelp')}>
-            {pending === null ? <p className="dc-muted">{t('dc.loading')}</p> : pending.length === 0 ? <EmptyState compact art="check" title={t('ap.none')} /> : (
+            {pending === null ? <p className="dc-muted">{t('dc.loading')}</p> : pending.length === 0 ? <EmptyState compact art="check" title={t('ap.none')} text={t('a5.ap.noneText')}><Link className="rd-btn rd-btn--soft rd-btn--small" href="/workspace/intelligence">{t('a5.ap.noneLink')}</Link></EmptyState> : (
               <ul className="dc-impacts">
                 {pending.map((record) => {
                   const fields = editable[record.tool] ?? {};

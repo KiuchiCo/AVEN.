@@ -288,6 +288,7 @@
 .site-footer ul { display: grid; gap: 10px; }
 .site-footer nav a { color: var(--s-muted); text-decoration: none; }
 .site-footer nav a:hover { color: var(--s-ink); }
+.site-footer nav a, .site-footer-brand a { display: inline-flex; align-items: center; min-block-size: 28px; } /* WCAG 2.2 target size (24px minimum) for link lists */
 .site-footer-base { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--s-border-soft); color: var(--s-muted); font-size: .875rem; }
 .site-footer-base nav { display: flex; gap: 20px; }
 

@@ -110,3 +110,90 @@
   :root[data-theme='system'] :is(.sy-basis--measured, .sy-level--low, .sy-ins, .sy-diff-added) { background: #26331f; color: #c3dbb0; }
   :root[data-theme='system'] :is(.sy-level--high, .sy-level--critical, .sy-del, .sy-diff-removed) { background: #43271d; color: #f0b59a; }
 }
+
+/* ---- Per-page interfaces (Phase A): each Intelligence page has its own shape, same tokens ---- */
+.sy-page { min-inline-size: 0; }
+/* Pulse: an editorial briefing. One reading column, numbered insights, serif headlines. */
+.workspace-content > .sy-page.sy-page--pulse.dc-page > :not(.sy-nav) { max-inline-size: 760px; margin-inline: auto; inline-size: 100%; }
+.sy-page--pulse .sy-cards { gap: 0; counter-reset: insight; border-block-start: 1px solid var(--m-border); }
+.sy-page--pulse .sy-card { counter-increment: insight; border: 0; border-block-end: 1px solid var(--m-border); border-radius: 0; background: transparent; padding: 22px 0 22px 44px; position: relative; }
+.sy-page--pulse .sy-card::before { content: counter(insight, decimal-leading-zero); position: absolute; inset-inline-start: 0; inset-block-start: 22px; font-family: var(--aven-display-font, Georgia, serif); color: var(--m-muted); font-size: 1.1rem; }
+.sy-page--pulse .sy-card h3 { font-family: var(--aven-display-font, Georgia, serif); font-size: 1.35rem; font-weight: 500; line-height: 1.25; }
+.sy-page--pulse .sy-card--high, .sy-page--pulse .sy-card--medium { border-inline-start: 0; padding-inline-start: 50px; }
+.sy-page--pulse .sy-card--high { box-shadow: inset 3px 0 0 #b4532a; }
+.sy-page--pulse .sy-card--medium { box-shadow: inset 3px 0 0 #c7923e; }
+.sy-page--pulse .sy-card--high::before, .sy-page--pulse .sy-card--medium::before { inset-inline-start: 10px; }
+/* Graph: an explorer. Results in columns, links as chips in a ruled list. */
+.sy-page--graph .sy-results { max-block-size: 260px; columns: 2 220px; column-gap: 24px; }
+.sy-page--graph .sy-group { break-inside: avoid; }
+.sy-page--graph :is(.dc-impacts, .dc-links) > li { border-inline-start: 2px solid var(--m-border); padding-inline-start: 10px; }
+.sy-page--graph .sy-link { padding: 2px 8px; border-radius: 999px; background: var(--m-chip); text-decoration: none; }
+/* Planner: a day timeline. A rail with dots, times in a fixed column. */
+.sy-page--planner .sy-blocks { position: relative; padding-inline-start: 22px; border-inline-start: 2px solid var(--m-border); margin-inline-start: 6px; }
+.sy-page--planner .sy-blocks > li { position: relative; }
+.sy-page--planner .sy-blocks > li::before { content: ''; position: absolute; inset-inline-start: -29px; inset-block-start: 14px; inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--m-focus, #a48766); }
+.sy-page--planner .sy-when { min-inline-size: 110px; font-weight: 600; color: var(--m-ink); }
+/* Workload: a capacity board. Big numbers, roomy heat map and bars. */
+.sy-page--workload .sy-facts { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.sy-page--workload .sy-fact strong { font-size: 2rem; }
+.sy-page--workload .sy-heat :is(th, td) { padding: 12px 10px; }
+.sy-page--workload .sy-bars li { grid-template-columns: 90px 1fr auto auto; }
+.sy-page--workload .sy-bars i { block-size: 14px; }
+/* Focus: a quiet stage. Narrow and centred; the timer is the page. */
+.workspace-content > .sy-page.sy-page--focus.dc-page > :not(.sy-nav) { max-inline-size: 640px; margin-inline: auto; inline-size: 100%; }
+.sy-page--focus .sy-timer { text-align: center; font-size: clamp(3.5rem, 16vw, 6.5rem); margin-block: 8px; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.sy-page--focus .sy-card-actions { justify-content: center; }
+/* Learning: study cards. Centred column, larger type, large answer targets. */
+.workspace-content > .sy-page.sy-page--learning.dc-page > :not(.sy-nav) { max-inline-size: 820px; margin-inline: auto; inline-size: 100%; }
+.sy-page--learning :is(.sy-answer, .dc-form textarea) { font-size: 1.15rem; }
+.sy-page--learning .sy-choices > * { min-block-size: 48px; padding: 10px 16px; border-radius: 14px; text-align: start; }
+/* Memory: a notebook. Entries in columns with a bronze tab. */
+.sy-page--memory .sy-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.sy-page--memory .sy-card { border-block-start: 3px solid var(--m-focus, #a48766); border-radius: 4px 4px 14px 14px; }
+/* Mission Control: a console. Dense run rows, monospace meta, numbered steps. */
+.sy-page--mission .sy-runs li { border-radius: 8px; padding-block: 10px; }
+.sy-page--mission .sy-run-meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .75rem; }
+.sy-page--mission .sy-steps li { counter-increment: step; position: relative; padding-inline-start: 44px; border-radius: 8px; }
+.sy-page--mission .sy-steps li::before { content: counter(step); position: absolute; inset-inline-start: 12px; inset-block-start: 10px; inline-size: 22px; block-size: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--m-card-solid); border: 1px solid var(--m-border); font-size: .75rem; font-weight: 600; }
+/* Dashboards: the builder owns the whole canvas. Marketplace: a shop front of tiles. */
+.sy-page--marketplace .sy-presets { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+.sy-page--marketplace .sy-presets li { padding: 20px; border-radius: 18px; min-block-size: 190px; transition: border-color .15s; }
+.sy-page--marketplace .sy-presets li:hover { border-color: var(--m-focus, #a48766); }
+.sy-page--marketplace .sy-presets h3 { font-family: var(--aven-display-font, Georgia, serif); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .sy-page--marketplace .sy-presets li { transition: none; } }
+@media (max-width: 640px) {
+  .sy-page--pulse .sy-card { padding-inline-start: 34px; }
+  .sy-page--pulse :is(.sy-card--high, .sy-card--medium) { padding-inline-start: 40px; }
+  .sy-page--planner .sy-blocks { padding-inline-start: 16px; }
+  .sy-page--planner .sy-blocks > li::before { inset-inline-start: -23px; }
+}
+/* Touch targets and navigation on small screens: 24px minimum everywhere, 40px for nav. */
+.workspace-topbar__brand { display: inline-flex; align-items: center; min-block-size: 32px; }
+.intelligence-panel > header > a { display: inline-flex; align-items: center; min-block-size: 28px; }
+.sy-nav a { min-block-size: 32px; display: inline-flex; align-items: center; }
+@media (max-width: 768px) { .sy-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; } .sy-nav a { white-space: nowrap; min-block-size: 40px; } .sy-rate button, .sy-block-actions button { min-block-size: 36px; } }
+.sy-link, .sy-fact strong a { display: inline-flex; align-items: center; justify-content: center; min-block-size: 24px; min-inline-size: 24px; }
+.home-card header a, .home-card [role='tab'] { display: inline-flex; align-items: center; justify-content: center; min-block-size: 28px; min-inline-size: 28px; }
+/* Phones: the workspace chip and the search icon must not overlap (the leading group may shrink below its content otherwise). */
+@media (max-width: 480px) { .workspace-topbar__leading { flex: none; gap: 8px; } .workspace-topbar__actions { gap: 4px; } }
+.home-recent > header :is(a, [role='tab']), .home-card header a, .home-card [role='tab'] { display: inline-flex; align-items: center; justify-content: center; min-block-size: 28px; min-inline-size: 28px; }
+/* 360px and under: brand, chip, search, bell, Create and the account all fit (the account was pushed off a 320px screen). */
+@media (max-width: 360px) { .workspace-topbar { padding-inline: 10px; } .workspace-topbar__brand { font-size: 18px; } .workspace-topbar__leading { gap: 6px; } .workspace-topbar__search { width: 40px; } .workspace-topbar .workspace-switcher { max-width: 40px; padding: 0 6px; } .workspace-topbar .workspace-create-button { padding-inline: 10px; } .workspace-topbar__actions { gap: 2px; } }
+/* A long unbroken title or project name must not push the top bar (nowrap breadcrumb) or any heading past the window. */
+.workspace-breadcrumb { min-width: 0; max-width: 32vw; overflow: hidden; text-overflow: ellipsis; }
+.workspace-topbar__leading { min-width: 0; max-width: 100%; }
+.workspace-content :is(h1, h2, h3, h4) { overflow-wrap: anywhere; }
+/* Hostile text: any run of characters without a break wraps inside its box instead of widening the page. */
+.workspace-content :is(p, li, td, th, dt, dd, label, summary, figcaption, blockquote, .workspace-eyebrow, strong) { overflow-wrap: anywhere; }
+.workspace-content :is(select, input, textarea) { max-inline-size: 100%; }
+.workspace-content :is(header, li, .task-detail__header, .database-picker) > * { min-inline-size: 0; }
+.workspace-content .database-picker { max-inline-size: 100%; min-inline-size: 0; }
+.workspace-content .database-picker select { inline-size: 100%; text-overflow: ellipsis; }
+/* Row links and sort buttons in lists: 24px high at least (WCAG 2.2 target size), and a long name wraps instead of widening the page. */
+.home-card li a, .dl-name { display: inline-block; min-block-size: 24px; max-inline-size: 100%; vertical-align: middle; }
+.dl-sortbtn { min-block-size: 24px; }
+.home-card li a { overflow-wrap: anywhere; }
+.sy-page--focus .dc-form-row > *, .sy-page--focus .dc-form-row select { min-inline-size: 0; max-inline-size: 100%; }
+.sy-page--focus .dc-form-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+/* Icon-only links (an arrow, a glyph) get a 28px target. */
+.workspace-content a[aria-label]:has(> svg:only-child) { display: inline-flex; align-items: center; justify-content: center; min-block-size: 28px; min-inline-size: 28px; }
