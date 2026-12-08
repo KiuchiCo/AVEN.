@@ -226,7 +226,10 @@ test.describe('phase 7 journeys', () => {
     await page.getByRole('button', { name: 'Week', exact: true }).click();
     const chip = page.locator('.aven-calendar__week-event', { hasText: 'E2E drag' });
     await expect(page.locator(`section[data-cal-date="${dayKey(today)}"]`).getByText('E2E drag')).toBeVisible();
-    await dragBetween(page, await centre(chip), await centre(page.locator(`section[data-cal-date="${dayKey(other)}"]`)));
+    // Earlier specs leave many events on today, so the chip can sit below the window or under the dock: scroll it to the middle, then drop on the other day at the same height.
+    await chip.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const chipAt = await centre(chip); const target = (await page.locator(`section[data-cal-date="${dayKey(other)}"]`).boundingBox())!;
+    await dragBetween(page, chipAt, { x: target.x + target.width / 2, y: chipAt.y });
     await expect(page.locator(`section[data-cal-date="${dayKey(other)}"]`).getByText('E2E drag')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('dialog')).toHaveCount(0); // a drag does not also open the event
     await page.getByRole('status').filter({ hasText: 'Moved “E2E drag”' }).getByRole('button', { name: 'Undo' }).click();
