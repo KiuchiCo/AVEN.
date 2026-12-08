@@ -34,7 +34,7 @@ const describeFocus = (page: Page) => page.evaluate(() => {
   const outline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
   const shadow = style.boxShadow !== 'none'; const border = el.matches(':focus-visible') && (style.borderColor !== '' && style.borderStyle !== 'none');
   const name = (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || (el as HTMLInputElement).labels?.[0]?.textContent || el.textContent || el.getAttribute('title') || (el as HTMLInputElement).placeholder || el.getAttribute('alt') || '').trim();
-  return { tag: el.tagName.toLowerCase(), id: el.id || el.getAttribute('href') || name.slice(0, 30), name, visibleIndicator: outline || shadow || border, onScreen: rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth };
+  return { dom: [...document.querySelectorAll('*')].indexOf(el), tag: el.tagName.toLowerCase(), id: el.id || el.getAttribute('href') || name.slice(0, 30), name, visibleIndicator: outline || shadow || border, onScreen: rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth };
 });
 
 for (const path of screens) {
@@ -45,11 +45,11 @@ for (const path of screens) {
 
     // keyboard only
     await page.mouse.move(0, 0); await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    const seen: string[] = []; const noName: string[] = []; const noIndicator: string[] = []; const offscreen: string[] = [];
+    let lastDom = -1; const seen: string[] = []; const noName: string[] = []; const noIndicator: string[] = []; const offscreen: string[] = [];
     for (let i = 0; i < 40; i += 1) {
       await page.keyboard.press('Tab'); const focus = await describeFocus(page);
       if (!focus) { if (i === 0) noName.push('first Tab left focus on the document body'); continue; }
-      seen.push(`${focus.tag}:${focus.id}`);
+      seen.push(`${focus.tag}:${focus.id}`); lastDom = focus.dom;
       if (!focus.name) noName.push(`${focus.tag}:${focus.id}`);
       if (!focus.visibleIndicator) noIndicator.push(`${focus.tag}:${focus.id}`);
       if (!focus.onScreen) offscreen.push(`${focus.tag}:${focus.id}`);
@@ -58,8 +58,9 @@ for (const path of screens) {
     expect.soft(noName, 'focused controls without an accessible name').toEqual([]);
     expect.soft(noIndicator, 'focused controls with no visible focus indicator').toEqual([]);
     expect.soft(offscreen, 'focus moved to something outside the viewport without scrolling it in').toEqual([]);
-    const last = seen.at(-1); await page.keyboard.press('Shift+Tab'); const back = await describeFocus(page);
-    expect.soft(back && `${back.tag}:${back.id}` !== last, 'Shift+Tab goes back').toBeTruthy();
+    await page.keyboard.press('Shift+Tab'); const back = await describeFocus(page);
+    // The element itself, not its label: two stops may share a label or a link address (a task title and its open link).
+    expect.soft(back && back.dom !== lastDom, 'Shift+Tab goes back').toBeTruthy();
     await page.keyboard.press('Escape');
 
     // reduced motion
