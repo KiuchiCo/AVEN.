@@ -114,6 +114,7 @@ describe('calendar sync', { skip }, () => {
   test('Outlook works the same way through the same engine', async () => {
     const { location } = await connect('MICROSOFT', true); assert.match(location, /connected=microsoft/);
     const c = (await connections()).find((x) => x.provider === 'MICROSOFT'); assert.equal(c.accountEmail, 'graph@calendar.test');
+    await idle(c.id); // connecting starts a first sync in the background; wait for it, or it can import the events below before this test's own sync does
     stub.addGraph('m1', 'Outlook meeting', soon(4), soon(4, 11)); stub.addGraph('m2', 'Outlook two', soon(5), soon(5, 11)); stub.addGraph('m3', 'Outlook three', soon(6), soon(6, 11));
     const first = await sync(c.id); assert.equal(first.imported, 3); assert.ok(stub.graph.calls.some((x) => x.includes('calendarView')));
     assert.equal((await sync(c.id)).imported, 0);
