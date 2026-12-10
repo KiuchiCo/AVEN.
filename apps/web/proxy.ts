@@ -28,6 +28,9 @@ const clerkProxy = clerkMiddleware(async (auth, request) => {
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   if (nativeShell(request)) return NextResponse.redirect(new URL('/workspace', request.url));
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    // Without a Clerk key nobody can sign in: the app and client spaces stay closed (the sign-in page explains the setup) instead of rendering a shell.
+    try { if (isProtectedRoute(request)) return NextResponse.redirect(new URL('/sign-in', request.url)); }
+    catch { return new NextResponse('Bad request', { status: 400 }); } // a malformed percent sequence cannot be matched: refuse it, as the Clerk path does
     return withPolicy(request);
   }
   return clerkProxy(request, event);

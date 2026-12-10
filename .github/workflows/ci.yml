@@ -58,6 +58,8 @@ jobs:
       - run: npm run build
       - name: 'Browser tests (installed Chrome: public pages, accessibility, responsive; signed-in tests are skipped without a Clerk test user)'
         run: npm run test:e2e --workspace @aven/web -- --workers=1
+        env:
+          E2E_WEB_PROD: '1' # the production build, as users get it: `next dev` allows 'unsafe-eval' in the policy and compiles on demand, which fails the policy and timing checks
 
   # Proves the production images still build (nothing is pushed or deployed). Not part of `verify` so a registry or network blip cannot hide a real test failure.
   images:
