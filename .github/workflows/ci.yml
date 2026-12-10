@@ -43,7 +43,7 @@ jobs:
       - name: Dependency audit (production dependencies, high and critical)
         run: npm audit --omit=dev --audit-level=high
       - name: Package signatures (registry signatures and provenance of what was installed)
-        run: npm audit signatures
+        run: for attempt in 1 2 3; do npm audit signatures && exit 0; echo "attempt $attempt failed"; sleep 20; done; exit 1 # the registry sometimes answers an attestation lookup with plain text (FETCH_ERROR); a real signature mismatch fails all three
       - name: Secret scan (every line ever added to Git; prints locations only, never values)
         run: node scripts/secret-scan.mjs history
       - run: npm run lint
