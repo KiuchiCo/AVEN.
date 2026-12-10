@@ -23,7 +23,7 @@ export async function boot(env = {}) {
     request.authenticatedIdentity = { issuer: 'https://integration.test', subject };
     return true;
   };
-  const app = await NestFactory.create(AppModule, { bodyParser: false, rawBody: true, logger: false });
+  const app = await NestFactory.create(AppModule, { bodyParser: false, rawBody: true, logger: process.env.TEST_API_LOG ? ['error', 'warn'] : false });
   app.use(compress);
   app.use(requestLogging);
   app.useBodyParser('json', { limit: '4mb' });

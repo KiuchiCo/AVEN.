@@ -183,20 +183,22 @@ describe('calendar sync', { skip }, () => {
 
   test('background sync: a due connection is synced with nobody pressing Sync now, a recent one is left alone, and failures back off', async () => {
     const c = await google(); await idle(c.id); stub.addGoogle('b1', 'Background one', soon(11), soon(11, 11));
-    await makeDue(c.id, 1e7); assert.ok(await svc.syncDue() >= 1); assert.ok((await titles()).includes('Background one')); // longest-waiting, so ahead of earlier runs' connections in a reused database
+    await makeDue(c.id, 1e7); assert.ok(await svc.syncDue(1000) >= 1); assert.ok((await titles()).includes('Background one')); // longest-waiting, so ahead of earlier runs' connections in a reused database
     // syncDue() works through every due connection in the database, and the integration database is reused between runs, so the
     // checks below look at this connection (its own lastSyncedAt), and each step makes it the longest-waiting so it is in the batch.
+    // Longest-waiting is not enough: connections never synced (lastSyncedAt null) sort before it, and other test files leave some behind in the same database, so the default
+    // batch of 10 could be full of them. These calls ask for a batch big enough to hold every due connection.
     const synced = async () => (await t.prisma.calendarConnection.findUniqueOrThrow({ where: { id: c.id } })).lastSyncedAt.getTime();
-    stub.addGoogle('b2', 'Background two', soon(12), soon(12, 11)); const justSynced = await synced(); await svc.syncDue();
+    stub.addGoogle('b2', 'Background two', soon(12), soon(12, 11)); const justSynced = await synced(); await svc.syncDue(1000);
     assert.equal(await synced(), justSynced, 'just synced, so not due');
     assert.ok(!(await titles()).includes('Background two'));
     // Google is busy: the failure is recorded and the next attempt is pushed back, not hammered
-    stub.google.failWith = 503; await makeDue(c.id, 1e7); await svc.syncDue();
+    stub.google.failWith = 503; await makeDue(c.id, 1e7); await svc.syncDue(1000);
     let row = await t.prisma.calendarConnection.findUniqueOrThrow({ where: { id: c.id } });
     assert.equal(row.failureCount, 1); assert.equal(row.status, 'ACTIVE'); assert.ok(row.nextAttemptAt.getTime() > Date.now() + 4 * 60_000, 'about five minutes');
-    stub.google.failWith = 0; await makeDue(c.id, 1e7); const waiting = await synced(); await svc.syncDue();
+    stub.google.failWith = 0; await makeDue(c.id, 1e7); const waiting = await synced(); await svc.syncDue(1000);
     assert.equal(await synced(), waiting, 'waiting out the delay'); assert.equal((await t.prisma.calendarConnection.findUniqueOrThrow({ where: { id: c.id } })).failureCount, 1);
-    await t.prisma.calendarConnection.update({ where: { id: c.id }, data: { nextAttemptAt: null } }); await makeDue(c.id, 1e7); assert.ok(await svc.syncDue() >= 1);
+    await t.prisma.calendarConnection.update({ where: { id: c.id }, data: { nextAttemptAt: null } }); await makeDue(c.id, 1e7); assert.ok(await svc.syncDue(1000) >= 1);
     row = await t.prisma.calendarConnection.findUniqueOrThrow({ where: { id: c.id } }); assert.deepEqual([row.failureCount, row.nextAttemptAt, row.lastError], [0, null, null]);
     assert.ok((await titles()).includes('Background two'), 'recovered and caught up');
     const { retryDelayMs } = await import('../../dist/calendar-sync/calendar-sync.service.js');

@@ -17,7 +17,7 @@ describe('the key-rotation script', { skip }, () => {
     t = await boot(); owner = await t.user('rot'); W = await t.workspace('rot');
     rows.old = await make('old@example.test', oldKey); rows.current = await make('current@example.test', newKey); rows.stranger = await make('stranger@example.test', strangerKey);
   });
-  after(async () => { await t?.close(); });
+  after(async () => { await t?.prisma.calendarConnection.deleteMany({ where: { workspaceId: W?.id } }); await t?.close(); }); // leave no never-synced rows behind for the background-sync test (they sort first)
 
   test('dry run changes nothing and prints counts only; --apply rewrites old-key tokens, keeps the rest, flags the unreadable, and never prints a token', async () => {
     const before = await t.prisma.calendarConnection.findMany({ where: { workspaceId: W.id }, orderBy: { accountEmail: 'asc' } });

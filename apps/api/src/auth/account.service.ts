@@ -149,7 +149,7 @@ export class AccountService {
       await transaction.workspaceInvite.deleteMany({ where: { email: user.email } });
       await transaction.user.update({ where: { id: user.id }, data: { email: anonymousEmail, displayName: 'Deleted user', identityIssuer: null, identitySubject: null, emailNotifications: false, notifyTeamActivity: false, notifyTaskUpdates: false, emailEnabledAt: null, timeZone: null, language: null, dashboardHiddenWidgets: [] } });
       return queued;
-    });
+    }, { maxWait: 10_000, timeout: 60_000 }); // Prisma's default of 5 seconds is too short for a busy database or an account with a lot in it: the whole deletion would roll back and answer 500
     await this.files.drainStorageDeletions({ keys }).catch(() => undefined); // anything left is retried by the storage sweep
     this.logger.log(JSON.stringify({ event: 'account-deleted', userId: user.id, workspacesDeleted: aloneIds.length }));
     metrics.inc('account_deletions_total');
