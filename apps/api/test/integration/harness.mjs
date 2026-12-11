@@ -32,6 +32,22 @@ export async function boot(env = {}) {
   await app.listen(0, '127.0.0.1');
   const base = `http://127.0.0.1:${app.getHttpServer().address().port}/api/v1`;
   const prisma = app.get(PrismaService);
+  // Test files share one database, and the runner's tick claims every due run in it, so one file's tick would run another file's runs with the wrong model, environment and plan. Each file's tick claims only runs of workflows its own users created.
+  const { WorkflowRunner } = await import('../../dist/workflows/workflow-runner.service.js');
+  const runner = app.get(WorkflowRunner, { strict: false }); const mine = `%-${run}@integration.test`;
+  runner.tick = async function tick(now = new Date()) {
+    if (this.ticking) return; this.ticking = true;
+    try {
+      await this.enqueueDueSchedules(now);
+      for (let processed = 0; processed < 100; ) {
+        const claimed = await prisma.$queryRaw`UPDATE workflow_runs SET status = 'RUNNING', "lockedAt" = ${now}, "startedAt" = COALESCE("startedAt", ${now})
+          WHERE id IN (SELECT r.id FROM workflow_runs r JOIN workflows w ON w.id = r."workflowId" JOIN users u ON u.id = w."createdById" WHERE r.status IN ('QUEUED', 'WAITING') AND r."runAt" <= ${now} AND u.email LIKE ${mine} ORDER BY r."runAt" ASC LIMIT 5 FOR UPDATE OF r SKIP LOCKED) RETURNING id`;
+        if (!claimed.length) break;
+        for (const { id } of claimed) await this.processRun(id, now);
+        processed += claimed.length;
+      }
+    } finally { this.ticking = false; }
+  };
 
   const users = new Map();
   const ctx = {

@@ -10,7 +10,8 @@ describe('automation matrix', { skip }, () => {
   const ws = () => `/workspaces/${W.id}`;
   const uniq = () => `wf-${++n}`;
   const make = async (who, body) => { const r = await t.call(who, 'POST', `${ws()}/workflows`, { name: uniq(), description: '', enabled: true, steps: [{ id: 'n1', type: 'notify', message: 'ran {{trigger.type}}', recipients: 'creator' }], ...body }); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body; };
-  const runsOf = (id) => t.prisma.workflowRun.findMany({ where: { workflowId: id }, orderBy: { createdAt: 'asc' }, include: { stepRuns: { orderBy: { startedAt: 'asc' } } } });
+  // A run another tick (this app's timer or another test file's) is executing is RUNNING for a moment: wait, bounded, instead of reading it mid-flight.
+  const runsOf = async (id) => { let runs; for (const end = Date.now() + 15_000; ; await new Promise((resolve) => setTimeout(resolve, 100))) { runs = await t.prisma.workflowRun.findMany({ where: { workflowId: id }, orderBy: { createdAt: 'asc' }, include: { stepRuns: { orderBy: { startedAt: 'asc' } } } }); if (!runs.some((run) => run.status === 'RUNNING') || Date.now() > end) return runs; } };
   const only = async (id, later = false, type = '') => { await runner.tick(); if (later) await runner.tick(new Date(Date.now() + 5000)); const runs = await runsOf(id); assert.equal(runs.length, 1, `runs for ${id} (${type})`); return runs[0]; };
   const off = (who, id) => t.call(who, 'PATCH', `${ws()}/workflows/${id}`, { enabled: false });
   const task = async (who, fields = {}) => (await t.call(who, 'POST', `${ws()}/tasks`, { title: `Task ${++n}`, ...fields })).body;

@@ -11,7 +11,8 @@ describe('workflow engine', { skip }, () => {
   const create = async (who, body) => { const r = await t.call(who, 'POST', `${ws()}/workflows`, { name: `wf ${++counter}`, description: '', trigger: { type: 'task_status_changed', toStatus: 'COMPLETED' }, steps: [notify()], enabled: true, ...body }); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body; };
   const task = async (fields = {}) => (await t.call('wren', 'POST', `${ws()}/tasks`, { title: `Task ${++counter}`, ...fields })).body;
   const complete = (item) => t.call('wren', 'PATCH', `${ws()}/tasks/${item.id}`, { status: 'COMPLETED' });
-  const runs = (workflowId) => t.prisma.workflowRun.findMany({ where: { workflowId }, orderBy: { createdAt: 'asc' }, include: { stepRuns: { orderBy: { startedAt: 'asc' } } } });
+  // A run another tick is executing is RUNNING for a moment: wait, bounded, instead of reading it mid-flight.
+  const runs = async (workflowId) => { let found; for (const end = Date.now() + 15_000; ; await new Promise((resolve) => setTimeout(resolve, 100))) { found = await t.prisma.workflowRun.findMany({ where: { workflowId }, orderBy: { createdAt: 'asc' }, include: { stepRuns: { orderBy: { startedAt: 'asc' } } } }); if (!found.some((run) => run.status === 'RUNNING') || Date.now() > end) return found; } };
   const inbox = async (who) => (await t.call(who, 'GET', `${ws()}/activity/inbox`)).body;
 
   before(async () => {
@@ -136,7 +137,10 @@ describe('workflow engine', { skip }, () => {
     try {
       const sneaky = await t.prisma.workflow.create({ data: { workspaceId: W.id, createdById: (await t.prisma.user.findFirstOrThrow({ where: { displayName: 'wren', email: { contains: t.run } } })).id, name: 'Sneaky', enabled: true, trigger: { type: 'task_status_changed', toStatus: 'COMPLETED' }, steps: [{ id: 'w1', type: 'webhook', url: hook('/ok') }] } });
       const before = hits.length;
-      await complete(await task()); await runner.tick();
+      await complete(await task());
+      // Claim and run it here: another test file's runner would run it with its own WORKFLOW_ALLOW_PRIVATE_WEBHOOKS=true and succeed.
+      for (let i = 0; i < 50 && !(await t.prisma.workflowRun.count({ where: { workflowId: sneaky.id } })); i += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+      for (const queued of await t.prisma.workflowRun.findMany({ where: { workflowId: sneaky.id, status: 'QUEUED' } })) { if ((await t.prisma.workflowRun.updateMany({ where: { id: queued.id, status: 'QUEUED' }, data: { status: 'RUNNING', lockedAt: new Date() } })).count) await runner.processRun(queued.id); }
       assert.equal(hits.length, before, 'no request reached the internal server');
       assert.equal((await runs(sneaky.id)).at(-1).status, 'FAILED');
       assert.equal((await t.call('wren', 'POST', `${ws()}/workflows`, { name: 'internal', trigger: { type: 'manual' }, steps: [{ id: 'w', type: 'webhook', url: 'https://169.254.169.254/latest/meta-data' }] })).status, 400);

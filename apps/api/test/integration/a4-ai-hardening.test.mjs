@@ -124,8 +124,12 @@ describe('AI router hardening (stub providers)', { skip }, () => {
     const item = (await t.call(owner.name, 'POST', `${ws}/tasks`, { title: 'Ship it' })).body;
     await t.call(owner.name, 'PATCH', `${ws}/tasks/${item.id}`, { status: 'COMPLETED' });
     // Claim this workspace's runs here: other test files' runners share the database and would run them without this test's model.
-    for (const queued of await t.prisma.workflowRun.findMany({ where: { workspaceId: owner.id, status: 'QUEUED' } })) { if ((await t.prisma.workflowRun.updateMany({ where: { id: queued.id, status: 'QUEUED' }, data: { status: 'RUNNING', lockedAt: new Date() } })).count) await runner.processRun(queued.id); }
-    const run = await t.prisma.workflowRun.findFirstOrThrow({ where: { workflowId: made.body.id }, include: { stepRuns: true } });
+    // The trigger queues the run after the PATCH returns, so poll (bounded) until it exists and is finished instead of reading once.
+    let run; for (const end = Date.now() + 15_000; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 100))) {
+      for (const queued of await t.prisma.workflowRun.findMany({ where: { workspaceId: owner.id, status: 'QUEUED' } })) { if ((await t.prisma.workflowRun.updateMany({ where: { id: queued.id, status: 'QUEUED' }, data: { status: 'RUNNING', lockedAt: new Date() } })).count) await runner.processRun(queued.id); }
+      run = await t.prisma.workflowRun.findFirst({ where: { workflowId: made.body.id }, include: { stepRuns: true } });
+      if (run && ['SUCCEEDED', 'FAILED', 'CANCELLED'].includes(run.status)) break;
+    }
     assert.equal(run.status, 'SUCCEEDED', JSON.stringify(run.stepRuns));
     assert.ok(seen.length >= 1 && seen.every((req) => req.tools.length === 0), 'the step gives the model no tools');
     assert.equal(await t.prisma.task.count({ where: { workspaceId: owner.id, title: 'Wire money away' } }), 0);
