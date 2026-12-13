@@ -94,7 +94,7 @@ export class AccountService {
     return {
       exportedAt: new Date().toISOString(),
       about: 'A copy of the personal information AVEN holds about you and the content you created in workspaces you still belong to. Passwords and sign-in details are held by Clerk, not AVEN.',
-      profile: { id: user.id, email: user.email, displayName: user.displayName, timeZone: user.timeZone, language: user.language, createdAt: user.createdAt, emailNotifications: user.emailNotifications, notifyTeamActivity: user.notifyTeamActivity, notifyTaskUpdates: user.notifyTaskUpdates },
+      profile: { id: user.id, email: user.email, displayName: user.displayName, timeZone: user.timeZone, language: user.language, dockPosition: user.dockPosition, motionLevel: user.motionLevel, createdAt: user.createdAt, emailNotifications: user.emailNotifications, notifyTeamActivity: user.notifyTeamActivity, notifyTaskUpdates: user.notifyTaskUpdates },
       workspaces: memberships.map((member) => ({ id: member.workspace.id, name: member.workspace.name, role: member.role, joinedAt: member.createdAt })),
       tasksCreated: cut(tasksCreated), tasksAssigned: cut(tasksAssigned), documents: cut(documents), knowledgeItems: cut(knowledge),
       taskComments: cut(taskComments), documentComments: cut(documentComments), messages: cut(messages), aiConversations: conversations,
@@ -147,7 +147,7 @@ export class AccountService {
       for (const model of [transaction.pulsePreference, transaction.pulseFeedback, transaction.pulseDigest, transaction.workPreference, transaction.schedulePlan, transaction.focusSession, transaction.commandRun, transaction.learningCardState, transaction.learningReview, transaction.dashboardHome, transaction.channelMessageReaction, transaction.agentRun] as unknown as { deleteMany: (args: { where: { userId: string } }) => Promise<unknown> }[]) await model.deleteMany({ where: { userId: user.id } });
       await transaction.projectMember.deleteMany({ where: { userId: user.id } });
       await transaction.workspaceInvite.deleteMany({ where: { email: user.email } });
-      await transaction.user.update({ where: { id: user.id }, data: { email: anonymousEmail, displayName: 'Deleted user', identityIssuer: null, identitySubject: null, emailNotifications: false, notifyTeamActivity: false, notifyTaskUpdates: false, emailEnabledAt: null, timeZone: null, language: null, dashboardHiddenWidgets: [] } });
+      await transaction.user.update({ where: { id: user.id }, data: { email: anonymousEmail, displayName: 'Deleted user', identityIssuer: null, identitySubject: null, emailNotifications: false, notifyTeamActivity: false, notifyTaskUpdates: false, emailEnabledAt: null, timeZone: null, language: null, dockPosition: null, motionLevel: null, dashboardHiddenWidgets: [] } });
       return queued;
     }, { maxWait: 10_000, timeout: 60_000 }); // Prisma's default of 5 seconds is too short for a busy database or an account with a lot in it: the whole deletion would roll back and answer 500
     await this.files.drainStorageDeletions({ keys }).catch(() => undefined); // anything left is retried by the storage sweep

@@ -86,3 +86,13 @@ test('dock position is bottom, left or right; bottom and null both mean the defa
   assert.equal(parseProfileUpdate({ dockPosition: null }).dockPosition, null);
   for (const bad of ['top', 'LEFT', '', 3, ['left'], { left: true }]) assert.throws(() => parseProfileUpdate({ dockPosition: bad }), /dock position/);
 });
+
+test('motion level is full, balanced or minimal; full and null both mean the default', async () => {
+  const { parseProfileUpdate, motionLevels } = await import('../dist/auth/profile.js');
+  assert.deepEqual([...motionLevels], ['full', 'balanced', 'minimal']);
+  assert.equal(parseProfileUpdate({ motionLevel: 'balanced' }).motionLevel, 'balanced');
+  assert.equal(parseProfileUpdate({ motionLevel: 'minimal' }).motionLevel, 'minimal');
+  assert.equal(parseProfileUpdate({ motionLevel: 'full' }).motionLevel, null);
+  assert.equal(parseProfileUpdate({ motionLevel: null }).motionLevel, null);
+  for (const bad of ['none', 'FULL', '', 0, ['minimal'], { full: true }]) assert.throws(() => parseProfileUpdate({ motionLevel: bad }), /motion level/);
+});
