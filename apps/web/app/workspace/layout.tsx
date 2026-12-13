@@ -7,6 +7,8 @@ import { requestLanguage } from '../i18n/request-language';
 import { AuthSetupNotice } from '../auth-setup-notice';
 import { WorkspaceShell } from './workspace-shell';
 import './motion.css';
+import './motion-productivity.css';
+import './motion-comms.css';
 import { WithClerk } from '../clerk-provider';
 import { InitialTokenProvider } from './use-token';
 import { withOneRetry } from './bootstrap-retry';
