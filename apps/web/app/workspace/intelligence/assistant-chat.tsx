@@ -164,7 +164,7 @@ export function AssistantChat() {
       <div className="assistant__thread">
         <div className="assistant__messages" aria-live="polite">
           {messages.length === 0 && <div className="assistant__empty"><p>{t('as.tryAsking')}</p><ul>{[t('as.ex1'), t('as.ex2'), t('as.ex3'), t('as.ex4')].map((example) => <li key={example}><button type="button" onClick={() => setDraft(example)}>{example}</button></li>)}</ul></div>}
-          {messages.map((message) => <article key={message.id} className={`assistant__message assistant__message--${message.role}`}>
+          {messages.map((message) => <article key={message.id} className={`assistant__message assistant__message--${message.role}${/^(local|reply)-/.test(message.id) ? ' mo-enter' : ''}`}>
             {message.text ? <p>{message.text}</p> : message.role === 'assistant' && busy && !message.actions.length ? <p className="assistant__working">{working || t('as.thinking')}</p> : null}
             {message.usage && <p className="assistant__usage">{t('as.usage', { credits: message.usage.creditsUsed, model: t(message.usage.tier === 'fast' ? 'ai.tier.fast' : 'ai.tier.standard') })}{message.usage.escalated ? ` · ${t('as.escalated')}` : ''}</p>}
             {message.citations.length > 0 && <div className="assistant__sources"><span>{t('as.sources')}</span>{message.citations.map((source) => source.type === 'web' && /^https?:\/\//i.test(source.href)

@@ -52,7 +52,7 @@ export function MeetingsWorkspace() {
   }
 
   if (eventId) return (
-    <div className="dc-page">
+    <div className="dc-page mo-comms">
       <Link className="dc-back" href="/workspace/meetings">← {t('mt.back')}</Link>
       {prep ? <>
         <PageHeader eyebrow={t('mt.eyebrow')} title={t('mt.prepTitle', { title: prep.event.title })} description={t('mt.prepHelp')} />
@@ -76,7 +76,7 @@ export function MeetingsWorkspace() {
   );
 
   return (
-    <div className="dc-page">
+    <div className="dc-page mo-comms">
       <PageHeader eyebrow={t('mt.eyebrow')} title={t('mt.title')} description={t('mt.lead')}>
         {readOnly ? null : <button type="button" className="rd-btn rd-btn--soft" disabled={busy} onClick={() => void start(false)}>{t('mt.blank')}</button>}
       </PageHeader>

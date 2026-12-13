@@ -116,7 +116,7 @@ export function FilesWorkspace() {
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not load versions.'); }
   }
 
-  return <div className="workspace-section-page files-page">
+  return <div className="workspace-section-page files-page mo-comms">
     <PageHeader eyebrow={t('act.eyebrow', { name: workspace.name })} title={t('nav.files')} description={t('file.desc')} />
     {error && <p className="productivity-error" role="alert">{error}</p>}
     {notice && <p className="files-notice" role="status">{notice}</p>}

@@ -1,1 +1,92 @@
-/* Agent 4: intelligence, messaging, analytics, inbox, automations, settings and the rest. */
+/*
+ * Agent 4: intelligence, messaging, analytics, automations, settings and the rest. See motion/README.md.
+ * Page roots owned here carry `mo-comms` (or their own class), so nothing below reaches another area.
+ * Entrances play once, when an element is first drawn; state changes use transitions, so opened history stays still.
+ */
+
+/* Menus, pickers and expandable sections the person opens. */
+.workspace-app :is(.mo-comms, .msgs, .workflows) details.rd-menu[open] > .rd-menu__list { animation: mo-drop var(--mo-dur-dropdown) var(--mo-ease-out) backwards; transform-origin: top right; }
+.workspace-app .msgs .msgs-react-picker__panel { animation: mo-pop var(--mo-dur-dropdown) var(--mo-ease-out) backwards; transform-origin: bottom left; }
+.workspace-app .msgs .chat-mentions { animation: mo-rise var(--mo-dur-dropdown) var(--mo-ease-out) backwards; }
+.workspace-app .mo-comms details:not(.rd-menu)[open] > :not(summary) { animation: mo-fade var(--mo-dur-tab) var(--mo-ease-out) backwards; }
+
+/* Inbox (its component lives in workspace-productivity.tsx, so styles only). */
+.workspace-app .inbox-page :is(.rd-feedrow, .inbox-task) { animation: mo-rise var(--mo-dur-tab) var(--mo-ease-out) backwards; }
+.workspace-app .inbox-page details.rd-menu[open] > .rd-menu__list { animation: mo-drop var(--mo-dur-dropdown) var(--mo-ease-out) backwards; transform-origin: top right; }
+.workspace-app .inbox-page .inbox-notifications__more[open] > ul { animation: mo-fade var(--mo-dur-tab) var(--mo-ease-out) backwards; }
+.workspace-app .inbox-page :is(.rd-unread, .rd-tile__dot) { animation: mo-pop var(--mo-dur-dropdown) var(--mo-spring) backwards; }
+.workspace-app .inbox-page .productivity-error { animation: mo-fade var(--mo-dur-tab) var(--mo-ease-out) backwards; }
+
+/* Confirmations and problems are only drawn once the server has answered. */
+.workspace-app :is(.mo-comms, .workflows) :is(.workspace-settings-status, .sy-notice, .automations-notice, .files-notice, .intelligence-plan-notice, .dc-banner) { animation: mo-rise var(--mo-dur-page) var(--mo-ease-out) backwards; }
+.workspace-app :is(.mo-comms, .msgs, .workflows) :is(.form-error, .productivity-error) { animation: mo-fade var(--mo-dur-tab) var(--mo-ease-out) backwards; }
+
+/* Cards and rows: new ones arrive, the ones already there stay put. */
+.workspace-app :is(
+  .mo-comms :is(.sy-cards, .dc-impacts, .sy-runs, .sy-blocks, .sy-steps, .rd-activity, .sy-presets, .workspace-search-list),
+  .mo-comms :is(.wb-cards, .rd-labelgrid),
+  .workflows__list
+) > * { animation: mo-rise var(--mo-dur-dashboard) var(--mo-ease-out) backwards; }
+.workspace-app .sy-page--graph .dc-links > li { animation: mo-rise var(--mo-dur-tab) var(--mo-ease-out) backwards; }
+.workspace-app :is(.mo-comms :is(.sy-cards, .rd-activity, .sy-presets, .wb-cards, .rd-labelgrid), .workflows__list) > :nth-child(2) { animation-delay: var(--mo-stagger); }
+.workspace-app :is(.mo-comms :is(.sy-cards, .rd-activity, .sy-presets, .wb-cards, .rd-labelgrid), .workflows__list) > :nth-child(3) { animation-delay: calc(var(--mo-stagger) * 2); }
+.workspace-app :is(.mo-comms :is(.sy-cards, .rd-activity, .sy-presets, .wb-cards, .rd-labelgrid), .workflows__list) > :nth-child(n+4) { animation-delay: calc(var(--mo-stagger) * 3); }
+
+/* Tab content, and what a button reveals. */
+.workspace-app .intelligence-page :is(.intelligence-ask, .intelligence-columns, .intelligence-answer, .intelligence-plan-review),
+.workspace-app .analytics-page :is(.rd-grid, .analytics-perf),
+.workspace-app .automations-page :is(.automations-layout, .workflows__history, .workflows__picker, .workflow-editor) { animation: mo-fade var(--mo-dur-tab) var(--mo-ease-out) backwards; }
+
+/* Section navigation. */
+.workspace-app :is(.sy-nav, .settings-tabs) a { transition: color var(--mo-dur-tab) var(--mo-ease-out), background-color var(--mo-dur-tab) var(--mo-ease-out), border-color var(--mo-dur-tab) var(--mo-ease-out), var(--mo-t-press); }
+.workspace-app :is(.sy-nav, .settings-tabs) a:active { scale: var(--mo-scale-press); }
+
+/* Press and hover feedback where the element has no transition of its own. */
+.workspace-app :is(.mo-comms, .msgs, .workflows) :is(.rd-btn, .rd-iconbtn, .msgs-reaction:not(.msgs-reaction--add), .msgs-react-picker__panel button, .sy-rate button, .sy-block-actions button, .assistant__action button, .workflows__actions button) { transition: background-color var(--mo-dur-hover), border-color var(--mo-dur-hover), color var(--mo-dur-hover), transform var(--mo-dur-hover), var(--mo-t-press); }
+.workspace-app :is(.mo-comms, .msgs, .workflows) :is(.rd-btn, .rd-iconbtn, .msgs-reaction:not(.msgs-reaction--add), .msgs-react-picker__panel button, .sy-rate button, .sy-block-actions button, .assistant__action button, .workflows__actions button):active:not(:disabled) { scale: var(--mo-scale-press); }
+.workspace-app .mo-comms :is(.sy-presets > li, .wb-cards > *, .rd-labelgrid > *) { transition: border-color var(--mo-dur-hover), var(--mo-t-lift); }
+.workspace-app .mo-comms :is(.sy-presets > li, .wb-cards > *, .rd-labelgrid > *):hover { translate: 0 var(--mo-lift); }
+
+/* Toggles slide; status pills change colour. */
+.workspace-app :is(.mo-comms, .workflows) .rd-switch i::after,
+.workspace-app .workflows__switch input::after { transition: transform var(--mo-dur-tab) var(--mo-spring-soft); }
+.workspace-app :is(.mo-comms, .workflows) :is(.rd-pill, .workflows__badge) { transition: background-color var(--mo-dur-tab), color var(--mo-dur-tab); }
+.workspace-app .workflows__row { position: relative; }
+
+/* Messages. */
+.workspace-app .msgs .msgs-head__title { animation: mo-fade var(--mo-dur-tab) var(--mo-ease-out) backwards; }
+.workspace-app .msgs :is(.msgs-inline, .msgs-results) { animation: mo-fade var(--mo-dur-tab) var(--mo-ease-out) backwards; }
+.workspace-app .msgs .msgs-side { animation: mo-fade var(--mo-dur-modal) var(--mo-ease-out) backwards; }
+.workspace-app .msgs :is(.chat-unread, .chat-compose__files > li) { animation: mo-pop var(--mo-dur-dropdown) var(--mo-spring) backwards; }
+.workspace-app .msgs .msgs-message:hover .msgs-message__tools { animation: mo-fade var(--mo-dur-hover) var(--mo-ease-out) backwards; }
+.workspace-app .msgs .msgs-reaction--add { transition: opacity var(--mo-dur-hover); }
+.workspace-app .msgs .chat-live { transition: background-color var(--mo-dur-tab); }
+
+/* Assistant answers as they stream. */
+.workspace-app .assistant__action { transition: border-color var(--mo-dur-tab), opacity var(--mo-dur-tab); }
+
+/* Charts and meters: grow on first showing, glide between real values. */
+.workspace-app :is(.mo-comms, .assistant) :is(.analytics-statusbars i, .analytics-bars__track > span, .rd-progress i, .sy-bars i, .files-usage__bar > span, .assistant__bar > span, .rd-bars i) { animation: mo-grow-x var(--mo-dur-chart) var(--mo-ease-out) backwards; transform-origin: left; transition: width var(--mo-dur-chart) var(--mo-ease-out), height var(--mo-dur-chart) var(--mo-ease-out), inline-size var(--mo-dur-chart) var(--mo-ease-out); }
+.workspace-app .automations-page .rd-bars i { animation-name: mo-grow-y; transform-origin: bottom; }
+.workspace-app .analytics-page .analytics-bar { animation: mo-grow-y var(--mo-dur-chart) var(--mo-ease-out) backwards; transform-box: fill-box; transform-origin: bottom; transition: x var(--mo-dur-chart), y var(--mo-dur-chart), height var(--mo-dur-chart), width var(--mo-dur-chart), opacity var(--mo-dur-hover); }
+.workspace-app .analytics-page .analytics-bar:hover { opacity: .75; }
+.workspace-app .analytics-page :is(path, polyline).analytics-line { animation: mo-comms-draw var(--mo-dur-chart) var(--mo-ease-in-out) backwards; }
+.workspace-app .analytics-page .analytics-area { animation: mo-fade var(--mo-dur-chart) var(--mo-ease-out) backwards; }
+.workspace-app .analytics-page .analytics-donut svg { animation: mo-pop var(--mo-dur-chart) var(--mo-ease-out) backwards; }
+.workspace-app .analytics-page .analytics-donut circle { transition: stroke-dasharray var(--mo-dur-chart) var(--mo-ease-out), stroke-dashoffset var(--mo-dur-chart) var(--mo-ease-out); }
+/* The paths carry pathLength="1", so one dash is the whole line. */
+@keyframes mo-comms-draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+
+/* CountUp draws a span: keep it looking like the number around it. */
+.workspace-app .mo-comms :is(.rd-stat, .intelligence-stats__grid) strong span:not(.visually-hidden) { order: 0; color: inherit; font: inherit; }
+
+/* Working indicators: drawn only while something really is running, and never looping at minimal. */
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-app:not([data-motion='minimal']) :is(.assistant__working, .workflows__badge--running, .workflows__badge--queued, .chat-compose__attach.is-uploading, .chat-compose__bar [aria-busy='true'] svg) { animation: mo-comms-working 1.4s ease-in-out infinite; }
+}
+@keyframes mo-comms-working { 50% { opacity: .45; } }
+
+/* Client portal: its own frame with no motion levels, so it only fades, and only when the system allows motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .portal :is(.portal__card, .portal__doc, .invite-error, .portal__form [role='status']) { animation: mo-fade var(--mo-dur-page, 240ms) ease-out backwards; }
+}

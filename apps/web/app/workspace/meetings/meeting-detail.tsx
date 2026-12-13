@@ -41,11 +41,11 @@ export function MeetingDetail({ meetingId }: { meetingId: string }) {
     return run(() => call<Meeting>(`/meetings/${meetingId}/proposals/${proposal.id}`, { method: 'POST', body: { action, title: fields.title, ...(proposal.kind === 'ACTION' ? { ownerId: fields.ownerId || null, dueAt: fields.dueAt ? `${fields.dueAt}T12:00:00.000Z` : null } : {}), ...extra } }));
   };
 
-  if (!meeting) return <div className="dc-page"><p className="dc-muted" role="status">{error || t('dc.loading')}</p><Link className="rd-btn rd-btn--soft" href="/workspace/meetings">{t('mt.back')}</Link></div>;
+  if (!meeting) return <div className="dc-page mo-comms"><p className="dc-muted" role="status">{error || t('dc.loading')}</p><Link className="rd-btn rd-btn--soft" href="/workspace/meetings">{t('mt.back')}</Link></div>;
   const pending = meeting.proposals.filter((proposal) => proposal.state === 'PROPOSED');
   const done = meeting.proposals.filter((proposal) => proposal.state !== 'PROPOSED');
   return (
-    <div className="dc-page">
+    <div className="dc-page mo-comms">
       <Link className="dc-back" href="/workspace/meetings">← {t('mt.back')}</Link>
       <PageHeader eyebrow={t('mt.eyebrow')} title={meeting.title} description={[meeting.event ? `${t('mt.event')}: ${meeting.event.title}` : '', meeting.project ? `${t('mt.project')}: ${meeting.project.name}` : ''].filter(Boolean).join(' · ') || undefined} />
       {error ? <p className="form-error" role="alert">{error}</p> : null}

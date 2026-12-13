@@ -175,7 +175,7 @@ export function KnowledgeHub() {
   }
 
   const pinnedCount = items.filter((item) => item.isPinned).length;
-  return <div className="workspace-section-page knowledge-page">
+  return <div className="workspace-section-page knowledge-page mo-comms">
     <PageHeader eyebrow={t('act.eyebrow', { name: workspace.name })} title={t('nav.knowledge')} description={t('kn.desc')}>
       <Link className="rd-btn rd-btn--soft" href="/workspace/knowledge/review">{t('kf.reviewLink')}</Link>
       {!showArchived && <button type="button" className="rd-btn" onClick={() => openComposer(null)}><Icon name="plus" size={18} />{t('kn.newItem')}</button>}

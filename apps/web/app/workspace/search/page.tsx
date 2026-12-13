@@ -115,7 +115,7 @@ export default function WorkspaceSearchPage() {
   </Link>;
 
   return (
-    <div className="workspace-section-page workspace-search-page">
+    <div className="workspace-section-page workspace-search-page mo-comms">
       <p className="workspace-eyebrow">{t('act.eyebrow', { name: workspace.name })}</p>
       <h1>{t('shell.pageSearch')}</h1>
       <p className="workspace-section-page__description">{t('srch.desc')}</p>

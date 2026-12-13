@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useFlip } from '../../motion/use-flip';
 import { useT } from '../../../i18n';
 import type { Key } from '../../../i18n/en';
 import { EmptyState, PageHeader, Panel, Pill, PillTabs } from '../../ui';
@@ -26,11 +27,13 @@ export function PulseView() {
   const path = scope === 'PROJECT' && !projectId ? null : `/pulse?scope=${scope}&period=${period}${scope === 'PROJECT' ? `&projectId=${projectId}` : ''}`;
   const brief = useLoad<Brief>(path);
   const action = useAction();
+  const list = useRef<HTMLUListElement>(null);
+  useFlip(list, (brief.data?.insights ?? []).map((insight) => insight.key).join());
   const respond = (insight: Insight, body: Record<string, unknown>) => void action.run((call) => call('/pulse/feedback', { method: 'POST', body: { key: insight.key, evidence: insight.evidence, ...body } }), brief.reload);
   const savePrefs = (next: Partial<Prefs>) => void action.run((call) => call('/pulse/preferences', { method: 'PUT', body: { frequency: next.frequency ?? prefs.data?.frequency, categories: next.categories ?? prefs.data?.categories ?? [] } }), () => { prefs.reload(); brief.reload(); });
   const scopes = (prefs.data?.scopes ?? ['PERSONAL', 'PROJECT']).map((key) => ({ key, label: t(`sy.pulse.scope.${key}` as Key) }));
 
-  return <div className="dc-page sy-page sy-page--pulse">
+  return <div className="dc-page mo-comms sy-page sy-page--pulse">
     <HubNav />
     <PageHeader eyebrow={workspace.name} title={t('sy.pulse.title')} description={t('sy.pulse.lead')}>
       <button type="button" className="rd-btn rd-btn--soft" aria-expanded={showPrefs} onClick={() => setShowPrefs((open) => !open)}>{t('sy.pulse.settings')}</button>
@@ -52,8 +55,8 @@ export function PulseView() {
     </Panel> : null}
     <Status error={brief.error || action.error} loading={brief.loading} />
     {scope === 'PROJECT' && !projectId ? <p className="dc-muted">{t('sy.pulse.pickProject')}</p> : null}
-    {brief.data ? (brief.data.insights.length === 0 ? <EmptyState art="check" title={t('sy.pulse.clear')} text={t('sy.pulse.clearText')} /> : <ul className="sy-cards">
-      {brief.data.insights.map((insight) => <li key={insight.key} className={`sy-card sy-card--${insight.level}`}>
+    {brief.data ? (brief.data.insights.length === 0 ? <EmptyState art="check" title={t('sy.pulse.clear')} text={t('sy.pulse.clearText')} /> : <ul ref={list} className="sy-cards">
+      {brief.data.insights.map((insight) => <li key={insight.key} data-flip-key={insight.key} className={`sy-card sy-card--${insight.level}`}>
         <div className="sy-card-head"><Pill tone={tones[insight.level]}>{t(`sy.level.${insight.level}` as Key)} · {insight.priority}</Pill><span className="dc-type">{t(`sy.cat.${insight.category}` as Key)}</span>{insight.dates.map((item) => <span key={item.label} className="dc-muted">{item.label} {day(item.date)}</span>)}</div>
         <h3>{insight.title}</h3>
         <p>{insight.explanation}</p>

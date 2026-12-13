@@ -63,7 +63,7 @@ export function WhiteboardsWorkspace() {
   const label = (key: TemplateKey) => t(`wb.tpl.${key}` as Key);
   const hint = (key: TemplateKey) => t(`wb.tplHint.${key}` as Key);
 
-  return <section className="workspace-settings-page wb-page">
+  return <section className="workspace-settings-page wb-page mo-comms">
     <PageHeader title={t('nav.whiteboards')} description={t('wb.desc')} />
     {!readOnly && <Panel icon="chart" title={t('wb.createTitle')} id="wb-new">
       <form className="whiteboard-new" onSubmit={create}><label htmlFor="board-name" className="visually-hidden">{t('wb.nameLabel')}</label><input id="board-name" className="rd-input" value={name} maxLength={120} placeholder={t('wb.namePlaceholder')} onChange={(event) => setName(event.target.value)} required /><button className="rd-btn" disabled={!name.trim() || busy} aria-busy={busy}>{t('wb.create')}</button></form>

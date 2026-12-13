@@ -38,7 +38,7 @@ export function TaskLabelsDirectory() {
 
   const colours = ['#d9776a', '#7fa36f', '#7c78c8', '#d9a24f', '#5f9bc4', '#b07aa6'];
   const colour = (label: string) => { let hash = 0; for (const char of label) hash = (hash * 31 + char.charCodeAt(0)) >>> 0; return colours[hash % colours.length]; };
-  return <div className="workspace-section-page task-label-directory">
+  return <div className="workspace-section-page task-label-directory mo-comms">
     <PageHeader eyebrow={t('lab.eyebrow')} title={t('nav.labels')} description={t('lab.desc')} />
     {error && <p className="productivity-error" role="alert">{error}</p>}
     {loading ? <p className="productivity-message">{t('lab.loading')}</p> : labels.length === 0 ? <section className="rd-labelsempty">

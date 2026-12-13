@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, useRef } from 'react';
+import { useFlip } from '../../motion/use-flip';
 import { useT } from '../../../i18n';
 import type { Key } from '../../../i18n/en';
 import { EmptyState, PageHeader, Panel, Pill, PillTabs } from '../../ui';
@@ -20,6 +21,8 @@ export function MemoryView() {
   const [openId, setOpenId] = useState<string | null>(null);
   const detail = useLoad<Detail>(openId ? `/memory/${openId}` : null);
   const action = useAction();
+  const cards = useRef<HTMLUListElement>(null);
+  useFlip(cards, (list.data?.items ?? []).map((memory) => memory.id).join());
   const [draft, setDraft] = useState({ scope: 'PERSONAL', kind: 'FACT', subject: '', content: '', consent: false });
   const [editing, setEditing] = useState('');
 
@@ -29,7 +32,7 @@ export function MemoryView() {
   };
   const review = (id: string, decision: string) => void action.run((call) => call(`/memory/${id}/review`, { method: 'POST', body: { decision } }), () => { list.reload(); detail.reload(); });
 
-  return <div className="dc-page sy-page sy-page--memory">
+  return <div className="dc-page mo-comms sy-page sy-page--memory">
     <HubNav />
     <PageHeader title={t('sy.memory.title')} description={t('sy.memory.lead')}>
       {action.readOnly ? null : <button type="button" className="rd-btn rd-btn--soft" disabled={action.busy} onClick={() => void action.run((call) => call<{ created: number; skippedSensitive: number }>('/memory/scan', { method: 'POST' }), (result) => { action.setNotice(t('sy.memory.scanned', { n: result.created, s: result.skippedSensitive })); list.reload(); })}>{t('sy.memory.scan')}</button>}
@@ -45,7 +48,7 @@ export function MemoryView() {
     <div className="dc-grid">
       <div className="dc-main">
         {list.data && !list.data.items.length ? <EmptyState art="stack" title={t('sy.memory.empty')} text={t('sy.memory.emptyText')} /> : null}
-        <ul className="sy-cards">{(list.data?.items ?? []).map((memory) => <li key={memory.id} className="sy-card">
+        <ul ref={cards} className="sy-cards">{(list.data?.items ?? []).map((memory) => <li key={memory.id} data-flip-key={memory.id} className="sy-card">
           <div className="sy-card-head"><span className="dc-type">{t(`sy.memory.scope.${memory.scope}` as Key)}</span><span className="dc-type">{t(`sy.memory.kind.${memory.kind}` as Key)}</span>{memory.sensitive ? <Pill tone="amber">{t('sy.memory.sensitive')}</Pill> : null}{memory.expired ? <Pill tone="neutral">{t('sy.memory.expired')}</Pill> : null}{memory.conflicts.length ? <Pill tone="red">{t('sy.memory.conflict')}</Pill> : null}{memory.projectName ? <span className="dc-muted">{memory.projectName}</span> : null}</div>
           <h3>{memory.subject}</h3><p>{memory.content}</p>
           <p className="dc-muted">{t('sy.source')}: {memory.sourceLabel ?? memory.sourceType}{memory.reason ? ` — ${memory.reason}` : ''} · v{memory.version} · {day(memory.updatedAt)}</p>
