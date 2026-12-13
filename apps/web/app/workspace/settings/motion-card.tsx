@@ -23,7 +23,7 @@ export function MotionCard() {
     <div><h2>{t('set.motion.title')}</h2><p>{t('set.motion.hint')}</p>{reduced && <p className="workspace-settings-note">{t('set.motion.reduced')}</p>}</div>
     <fieldset className="dock-choices">
       <legend className="visually-hidden">{t('set.motion.title')}</legend>
-      {motionLevels.map((value) => <label key={value} className={`dock-choice mo-press${saved === value ? ' is-selected' : ''}`}>
+      {motionLevels.map((value) => <label key={value} className={`dock-choice${saved === value ? ' is-selected' : ''}`}>
         <input type="radio" name="motion-level" value={value} checked={saved === value} onChange={() => void choose(value)} />
         <span className="dock-choice__name">{t(names[value][0])}</span>
         <small>{t(names[value][1])}</small>

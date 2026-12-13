@@ -30,6 +30,9 @@
   --mo-scale-from: .97;
   --mo-scale-press: .97;
   --mo-lift: -2px;
+  /* Transition segments, to append to a component's own list: transition: border-color .15s, var(--mo-t-press); */
+  --mo-t-press: scale var(--mo-dur-press) var(--mo-ease-out);
+  --mo-t-lift: translate var(--mo-dur-hover) var(--mo-ease-out);
 }
 
 @supports (animation-timing-function: linear(0, 1)) {
@@ -74,11 +77,15 @@
 @keyframes mo-grow-y { from { scale: 1 0; } }
 @keyframes mo-grow-x { from { scale: 0 1; } }
 
-/* Every page arrives with a short rise; a new page is new DOM, so nothing is remounted and navigation is never held. */
-.workspace-app .workspace-content > :where(*) { animation: mo-rise var(--mo-dur-page) var(--mo-ease-out) backwards; }
-.workspace-app[data-entrance='intro'] .workspace-content > :where(*) { animation-duration: var(--mo-dur-intro); }
+/*
+ * Every page fades in; a new page is new DOM, so nothing is remounted and navigation is never held. Opacity only, because a
+ * moving page root would carry its position: fixed children (drawers, hints) with it. Zero specificity: any page may override.
+ */
+:where(.workspace-app .workspace-content) > * { animation: mo-fade var(--mo-dur-page) var(--mo-ease-out) backwards; }
+:where(.workspace-app[data-entrance='intro'] .workspace-content) > * { animation-duration: var(--mo-dur-intro); }
 
-:root:has(.workspace-app) {
+/* The classes weigh no more than one class, so a component can adjust them. */
+:where(:root:has(.workspace-app)) {
   .mo-enter { animation: mo-rise var(--mo-dur-page) var(--mo-ease-out) backwards; }
   .mo-fade { animation: mo-fade var(--mo-dur-tab) var(--mo-ease-out) backwards; }
   .mo-dashboard { animation: mo-rise var(--mo-dur-dashboard) var(--mo-ease-out) backwards; }
@@ -100,14 +107,9 @@
   .mo-grow-y { animation: mo-grow-y var(--mo-dur-chart) var(--mo-ease-out) backwards; transform-origin: bottom; }
   .mo-grow-x { animation: mo-grow-x var(--mo-dur-chart) var(--mo-ease-out) backwards; transform-origin: left; }
 
-  .mo-press { transition: scale var(--mo-dur-press) var(--mo-ease-out); }
+  .mo-press, .mo-lift { transition: var(--mo-t-press), var(--mo-t-lift); }
   .mo-press:active:not(:disabled) { scale: var(--mo-scale-press); }
-  .mo-lift { transition: translate var(--mo-dur-hover) var(--mo-ease-out); }
   .mo-lift:hover { translate: 0 var(--mo-lift); }
-
-  /* usePresence: on the way out, and out of the pointer's way. */
-  [data-state='closing'] { pointer-events: none; animation: mo-out var(--mo-dur-exit) var(--mo-ease-in) forwards; }
-  [data-state='closing'] * { pointer-events: none; }
 
   .mo-celebrate { position: absolute; top: 50%; left: 50%; width: 0; height: 0; pointer-events: none; z-index: 5; }
   .mo-celebrate i { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--aven-bronze, #a48766); opacity: 0; animation: mo-spark var(--mo-dur-celebrate) var(--mo-ease-out); }
@@ -121,4 +123,8 @@
   .mo-celebrate i:nth-child(7) { --x: -34px; --y: 0px; }
   .mo-celebrate i:nth-child(8) { --x: -24px; --y: -24px; }
 }
+/* usePresence: on the way out, and out of the pointer's way. Heavier on purpose: it must beat a component's own animation. */
+:root:has(.workspace-app) [data-state='closing'] { pointer-events: none; animation: mo-out var(--mo-dur-exit) var(--mo-ease-in) forwards; }
+:root:has(.workspace-app) [data-state='closing'] * { pointer-events: none; }
+
 @keyframes mo-spark { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: var(--x) var(--y); scale: .4; } }

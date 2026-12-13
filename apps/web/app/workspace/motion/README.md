@@ -16,7 +16,8 @@ Fill entrances `backwards` only. Never wait for `transitionend`/`animationend`.
 ## Classes (work in portals too)
 
 `mo-enter` `mo-fade` `mo-dashboard` `mo-dropdown` `mo-tooltip` `mo-modal` `mo-stagger` (on the parent) `mo-grow-y` `mo-grow-x` `mo-press` `mo-lift`.
-Pages need nothing: each child of `.workspace-content` rises in, longer for the first page of a browser session.
+`mo-press` / `mo-lift` set the `transition` property. If the element already has transitions, do not add the class; append `var(--mo-t-press)` / `var(--mo-t-lift)` to its own list and set `scale` / `translate` on `:active` / `:hover` yourself.
+Pages need nothing: each child of `.workspace-content` fades in, slower for the first page of a browser session. Add `mo-enter` for a rise.
 
 ## Helpers (this folder)
 
