@@ -33,7 +33,7 @@ export function OfflineStatus() {
   const documents = useMemo(() => docKeys.split('\n').filter(Boolean).map((key) => readLocalDocument(window.localStorage, { userId: user.id, workspaceId: workspace.id }, key.slice(prefix.length))).filter((doc): doc is NonNullable<typeof doc> => Boolean(doc)).map((doc) => ({ id: doc.id, title: doc.title || t('off.untitled') })), [docKeys, prefix, t, user.id, workspace.id]);
   const waiting = queue.length + captures.queue.length + documents.length;
   return (
-    <div className="dc-page">
+    <div className="dc-page mo-comms">
       <PageHeader eyebrow={t('off.eyebrow')} title={t('off.title')} description={t('off.lead')} />
       <p className="off-state" role="status"><Pill tone={online ? 'green' : 'amber'}>{online ? t('off.online') : t('off.offline')}</Pill> {waiting ? t('off.waiting', { n: waiting }) : t('off.nothing')}</p>
       <div className="dc-grid">

@@ -18,7 +18,7 @@ import { apiMessage } from '../api-error';
 
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 export type Channel = { id: string; kind: 'CHANNEL' | 'DIRECT' | 'GROUP'; name: string | null; topic: string; unread: number; participants: Participant[] };
-export type Message = { id: string; channelId: string; parentId: string | null; body: string; createdAt: string; editedAt: string | null; deletedAt: string | null; replyCount: number; author: Participant; files: { id: string; name: string; mimeType: string; sizeBytes: number }[]; reactions?: Reaction[] };
+export type Message = { id: string; channelId: string; parentId: string | null; body: string; createdAt: string; editedAt: string | null; deletedAt: string | null; replyCount: number; author: Participant; files: { id: string; name: string; mimeType: string; sizeBytes: number }[]; reactions?: Reaction[]; /** Added while on screen; history never carries it. */ arrived?: boolean };
 type Member = { userId: string; displayName: string; role: string };
 type Hit = { id: string; channelId: string; parentId: string | null; body: string; createdAt: string; author: Participant; channel: { kind: Channel['kind']; name: string | null; participants: Participant[] } };
 type LiveEvent = { type: 'refresh' } | { type: 'message' | 'message_updated'; channelId: string; message: Message } | { type: 'message_deleted'; channelId: string; id: string; parentId?: string | null } | { type: 'message_reactions'; channelId: string; messageId: string; reactions: Reaction[] } | { type: 'channel'; channel: Channel } | { type: 'presence'; online: string[] };
@@ -108,10 +108,11 @@ export function MessagesWorkspace() {
       }
       const { message } = event;
       if (event.type === 'message') {
+        const arrival = { ...message, arrived: true };
         if (message.parentId) {
           if (inActive) setMessages((list) => list.map((item) => (item.id === message.parentId ? { ...item, replyCount: item.replyCount + 1 } : item)));
-          setThread((current) => (current && current.root.id === message.parentId && !current.replies.some((item) => item.id === message.id) ? { ...current, replies: [...current.replies, message] } : current));
-        } else if (inActive) setMessages((list) => (list.some((item) => item.id === message.id) ? list : [...list, message]));
+          setThread((current) => (current && current.root.id === message.parentId && !current.replies.some((item) => item.id === message.id) ? { ...current, replies: [...current.replies, arrival] } : current));
+        } else if (inActive) setMessages((list) => (list.some((item) => item.id === message.id) ? list : [...list, arrival]));
         if (inActive) void call(`/${event.channelId}/read`, 'POST').catch(() => undefined); else void loadChannels();
       } else {
         setMessages((list) => list.map((item) => (item.id === message.id ? message : item)));
@@ -136,13 +137,16 @@ export function MessagesWorkspace() {
     return () => abort.abort();
   }, [call, getToken, loadChannels, loadMessages, loadThread, setReactions, workspace.id]);
 
+  /** Before the list is taken off screen, so it does not replay entrances when it comes back. */
+  const settle = () => setMessages((list) => list.map((item) => (item.arrived ? { ...item, arrived: false } : item)));
   async function post(body: string, fileIds: string[], parentId?: string) {
     if (!activeId) return;
     setError('');
     try {
       const message = await call<Message>(`/${activeId}/messages`, 'POST', { body, ...(fileIds.length ? { fileIds } : {}), ...(parentId ? { parentId } : {}) });
-      if (parentId) { setThread((current) => (current && !current.replies.some((item) => item.id === message.id) ? { ...current, replies: [...current.replies, message] } : current)); setMessages((list) => list.map((item) => (item.id === parentId ? { ...item, replyCount: item.replyCount + 1 } : item))); }
-      else setMessages((list) => (list.some((item) => item.id === message.id) ? list : [...list, message]));
+      const arrival = { ...message, arrived: true };
+      if (parentId) { setThread((current) => (current && !current.replies.some((item) => item.id === message.id) ? { ...current, replies: [...current.replies, arrival] } : current)); setMessages((list) => list.map((item) => (item.id === parentId ? { ...item, replyCount: item.replyCount + 1 } : item))); }
+      else setMessages((list) => (list.some((item) => item.id === message.id) ? list : [...list, arrival]));
     } catch (reason) { fail(reason); throw reason; }
   }
   const creatingChannel = useRef(false);
@@ -188,6 +192,7 @@ export function MessagesWorkspace() {
   async function search(event: FormEvent) {
     event.preventDefault(); setError('');
     if (query.trim().length < 2) { setHits(null); return; }
+    settle();
     try { setHits(await call<Hit[]>(`/search?q=${encodeURIComponent(query.trim())}`)); } catch (reason) { fail(reason); }
   }
   function jump(hit: Hit) {
@@ -218,7 +223,7 @@ export function MessagesWorkspace() {
   const roster = channel?.kind === 'CHANNEL' ? members : (channel?.participants ?? []).map((person) => ({ userId: person.id, displayName: person.displayName, role: members.find((member) => member.userId === person.id)?.role ?? 'MEMBER' }));
   const fileCard = (file: { id: string; name: string; mimeType: string; sizeBytes: number }) => <div key={file.id} className="msgs-file"><span className="msgs-file__icon"><Icon name="doc" size={22} /></span><span className="msgs-file__meta"><strong>{file.name}</strong><small>{formatBytes(file.sizeBytes)} · {(file.name.split('.').pop() ?? file.mimeType).toLocaleUpperCase()}</small></span><button type="button" className="rd-iconbtn" aria-label={t('msg.download', { name: file.name })} onClick={() => void download(file).catch(fail)}><Icon name="download" size={18} /></button></div>;
 
-  const renderMessage = (message: Message, inThread: boolean) => <article key={message.id} className="msgs-message">
+  const renderMessage = (message: Message, inThread: boolean) => <article key={message.id} className={`msgs-message${message.arrived ? ' mo-enter' : ''}`}>
     <Avatar name={message.author.displayName} size={42} online={online.includes(message.author.id)} />
     <div className="msgs-message__main">
       <header><strong>{message.author.displayName}</strong><time dateTime={message.createdAt}>{when(message.createdAt)}</time>{message.editedAt && !message.deletedAt && <small>{t('msg.edited')}</small>}
@@ -246,12 +251,12 @@ export function MessagesWorkspace() {
       <PillTabs size="small" label={t('msg.conversations')} value={scope} onChange={setScope} items={[{ key: 'ALL', label: t('msg.scope.all') }, { key: 'CHANNELS', label: t('msg.scope.channels') }, { key: 'DMS', label: t('msg.scope.dms') }]} />
       {scope !== 'DMS' && <section className="msgs-group"><header><h2>{t('msg.channels')}</h2>{!readOnly && <button type="button" className="rd-iconbtn" aria-label={t('msg.addChannel')} aria-expanded={adding} onClick={() => setAdding((open) => !open)}><Icon name="plus" size={18} /></button>}</header>
         {adding && !readOnly && <form className="msgs-add" onSubmit={(event) => { void createChannel(event).then(() => setAdding(false)); }}><label className="visually-hidden" htmlFor="new-channel">{t('msg.newChannelLabel')}</label><input id="new-channel" autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} value={newChannel} maxLength={40} placeholder={t('msg.newChannel')} onChange={(event) => setNewChannel(event.target.value)} /><button className="rd-btn" disabled={!newChannel.trim()}>{t('msg.add')}</button></form>}
-        <ul>{publicChannels.filter(inScope).map((item) => <li key={item.id}><button type="button" aria-current={item.id === activeId} onClick={() => { setHits(null); setThread(null); setInfo(false); setActiveId(item.id); }}><span className="msgs-list__name">{label(item)}</span>{item.unread > 0 && <span className="chat-unread" aria-label={t('shell.unread', { n: item.unread })}>{item.unread}</span>}</button></li>)}</ul></section>}
+        <ul>{publicChannels.filter(inScope).map((item) => <li key={item.id}><button type="button" aria-current={item.id === activeId} onClick={() => { setHits(null); setThread(null); setInfo(false); setActiveId(item.id); }}><span className="msgs-list__name">{label(item)}</span>{item.unread > 0 && <span key={item.unread} className="chat-unread" aria-label={t('shell.unread', { n: item.unread })}>{item.unread}</span>}</button></li>)}</ul></section>}
       {scope !== 'CHANNELS' && <section className="msgs-group"><header><h2>{t('msg.dms')}</h2>{!readOnly && <button type="button" className="rd-iconbtn" aria-label={peers.length ? t('msg.newMessage') : t('msg.invitePeople')} disabled={!peers.length} aria-expanded={picking !== null} onClick={() => setPicking((current) => (current === null ? [] : null))}><Icon name="plus" size={18} /></button>}</header>
         {picking !== null && !readOnly && <fieldset className="msgs-picker"><legend>{t('msg.messageWho')}</legend>
           {peers.map((member) => <label key={member.userId}><input type="checkbox" checked={picking.includes(member.userId)} disabled={!picking.includes(member.userId) && picking.length >= 7} onChange={(event) => setPicking((current) => (event.target.checked ? [...(current ?? []), member.userId] : (current ?? []).filter((id) => id !== member.userId)))} /><Avatar name={member.displayName} size={24} online={online.includes(member.userId)} />{member.displayName}</label>)}
           <div><button type="button" className="rd-btn" onClick={() => void startConversation()} disabled={!picking.length}>{picking.length > 1 ? t('msg.startGroup') : t('msg.open')}</button><button type="button" className="rd-btn rd-btn--soft" onClick={() => setPicking(null)}>{t('msg.cancel')}</button></div></fieldset>}
-        <ul>{privateChats.filter(inScope).map((item) => { const other = item.participants.find((person) => person.id !== user.id); return <li key={item.id}><button type="button" aria-current={item.id === activeId} onClick={() => { setHits(null); setThread(null); setInfo(false); setActiveId(item.id); }}><Avatar name={label(item)} size={30} online={item.kind === 'DIRECT' ? online.includes(other?.id ?? '') : undefined} /><span className="msgs-list__name">{label(item)}</span>{item.unread > 0 && <span className="chat-unread" aria-label={`${item.unread} unread`}>{item.unread}</span>}</button></li>; })}</ul>
+        <ul>{privateChats.filter(inScope).map((item) => { const other = item.participants.find((person) => person.id !== user.id); return <li key={item.id}><button type="button" aria-current={item.id === activeId} onClick={() => { setHits(null); setThread(null); setInfo(false); setActiveId(item.id); }}><Avatar name={label(item)} size={30} online={item.kind === 'DIRECT' ? online.includes(other?.id ?? '') : undefined} /><span className="msgs-list__name">{label(item)}</span>{item.unread > 0 && <span key={item.unread} className="chat-unread" aria-label={`${item.unread} unread`}>{item.unread}</span>}</button></li>; })}</ul>
         {!readOnly && !peers.length && <p className="rd-muted">{t('msg.invitePeople')}</p>}</section>}
     </aside>
     <div className="msgs-main">
@@ -262,7 +267,7 @@ export function MessagesWorkspace() {
       : !channel ? <EmptyState art="chat" title={channels.length ? t('msg.choose') : readOnly ? t('msg.noChannels') : t('msg.createFirst')}>{!channels.length && !readOnly && <button type="button" className="rd-btn" onClick={() => setAdding(true)}><Icon name="plus" size={18} />{t('msg.newChannel')}</button>}</EmptyState>
       : <>
         <header className="msgs-head">
-          <div className="msgs-head__title"><h2>{label(channel)}</h2><p>{channel.topic || t(channel.kind === 'CHANNEL' ? 'msg.kind.channel' : channel.kind === 'GROUP' ? 'msg.kind.group' : 'msg.kind.direct')}</p></div>
+          <div className="msgs-head__title" key={channel.id}><h2>{label(channel)}</h2><p>{channel.topic || t(channel.kind === 'CHANNEL' ? 'msg.kind.channel' : channel.kind === 'GROUP' ? 'msg.kind.group' : 'msg.kind.direct')}</p></div>
           <div className="msgs-head__tools">
             <div className="msgs-stack" role="group" aria-label={t('msg.members')}>{stack.map((person) => <Avatar key={'userId' in person ? person.userId : ''} name={person.displayName} size={32} />)}{roster.length > 3 && <span>+{roster.length - 3}</span>}</div>
             <details className="rd-menu"><summary className="rd-iconbtn rd-iconbtn--boxed" aria-label={t('msg.moreActions')}><Icon name="more" size={20} /></summary><div className="rd-menu__list">
@@ -271,7 +276,7 @@ export function MessagesWorkspace() {
             <button type="button" className={`rd-iconbtn rd-iconbtn--boxed${info ? ' is-active' : ''}`} aria-label={t('msg.info')} aria-pressed={info} onClick={() => { openThread.current = null; setThread(null); setInfo((open) => !open); }}><Icon name="info" size={20} /></button>
           </div>
         </header>
-        <PillTabs label={t('msg.conversations')} value={tab} onChange={setTab} items={[{ key: 'MESSAGES', label: t('msg.tabMessages'), icon: 'chat' }, { key: 'FILES', label: t('msg.tabFiles'), icon: 'attach', count: sharedFiles.length || undefined }]} />
+        <PillTabs label={t('msg.conversations')} value={tab} onChange={(next) => { settle(); setTab(next); }} items={[{ key: 'MESSAGES', label: t('msg.tabMessages'), icon: 'chat' }, { key: 'FILES', label: t('msg.tabFiles'), icon: 'attach', count: sharedFiles.length || undefined }]} />
         <div className="msgs-panel">
           {tab === 'FILES' ? <div className="msgs-filelist">{sharedFiles.length === 0 ? <EmptyState art="folder" compact title={t('msg.noFiles')} /> : sharedFiles.map((file) => <div key={file.id}>{fileCard(file)}<small className="rd-muted">{file.author.displayName} · {new Date(file.createdAt).toLocaleDateString()}</small></div>)}</div>
           : <div className="msgs-thread" aria-live="polite">

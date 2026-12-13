@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useFlip } from '../motion/use-flip';
 import { useT } from '../../i18n';
 import type { Key } from '../../i18n/en';
 import { EmptyState, PageHeader, Panel, Pill } from '../ui';
@@ -29,6 +30,8 @@ export function ApprovalsWorkspace() {
   const [done, setDone] = useState<Record_[]>([]);
   const [policy, setPolicy] = useState<Policy | null>(null);
   const [edits, setEdits] = useState<Record<string, Record<string, unknown>>>({});
+  const list = useRef<HTMLUListElement>(null);
+  useFlip(list, (pending ?? []).map((record) => record.id).join());
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -53,19 +56,19 @@ export function ApprovalsWorkspace() {
   const setValue = (record: Record_, key: string, next: unknown) => setEdits((current) => ({ ...current, [record.id]: { ...current[record.id], [key]: next } }));
 
   return (
-    <div className="dc-page">
+    <div className="dc-page mo-comms">
       <PageHeader eyebrow={t('ap.eyebrow')} title={t('ap.title')} description={t('ap.lead')} />
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div className="dc-grid">
         <div className="dc-main">
           <Panel title={t('ap.pending')} subtitle={t('ap.pendingHelp')}>
             {pending === null ? <p className="dc-muted">{t('dc.loading')}</p> : pending.length === 0 ? <EmptyState compact art="check" title={t('ap.none')} text={t('a5.ap.noneText')}><Link className="rd-btn rd-btn--soft rd-btn--small" href="/workspace/intelligence">{t('a5.ap.noneLink')}</Link></EmptyState> : (
-              <ul className="dc-impacts">
+              <ul ref={list} className="dc-impacts">
                 {pending.map((record) => {
                   const fields = editable[record.tool] ?? {};
                   const keys = Object.keys(record.after).filter((key) => key in fields);
                   return (
-                    <li key={record.id}>
+                    <li key={record.id} data-flip-key={record.id}>
                       <div className="dc-impact-head"><Pill tone="violet">{record.initiator}</Pill>{record.status === 'DEFERRED' ? <Pill tone="amber">{t('ap.s.DEFERRED')}</Pill> : null}<span className="dc-muted">{t('ap.by', { name: record.proposedBy ?? '—' })} · {new Date(record.createdAt).toLocaleString()}</span></div>
                       <p><strong>{record.summary}</strong>{hrefFor(record) ? <> · <Link href={hrefFor(record)!}>{t('ap.open')}</Link></> : null}</p>
                       <table className="ap-diff">

@@ -39,7 +39,7 @@ export function Sparkline({ values, labels }: { values: number[]; labels: string
   const t = useT();
   const max = Math.max(1, ...values); const width = 320; const height = 70;
   const points = values.map((value, index) => `${values.length > 1 ? (index / (values.length - 1)) * width : 0},${height - 6 - (value / max) * (height - 12)}`).join(' ');
-  return <svg viewBox={`0 0 ${width} ${height}`} className="analytics-spark" role="img" aria-label={t('an.sparkAria', { n: max })}><polyline points={points} fill="none" className="analytics-line" /><title>{labels[0]} to {labels[labels.length - 1]}</title></svg>;
+  return <svg viewBox={`0 0 ${width} ${height}`} className="analytics-spark" role="img" aria-label={t('an.sparkAria', { n: max })}><polyline key={values.length} pathLength={1} points={points} fill="none" className="analytics-line" /><title>{labels[0]} to {labels[labels.length - 1]}</title></svg>;
 }
 
 /** Two smooth lines (completed and created per day) with a soft area under the completed one. */
@@ -57,7 +57,7 @@ export function VelocityChart({ daily }: { daily: Daily[] }) {
     <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t('an.chartAria')}>
       {[0, 1, 2, 3, 4].map((step) => <g key={step}><line x1={left} x2={width - right} y1={y((ceiling / 4) * step)} y2={y((ceiling / 4) * step)} className="analytics-grid" /><text x={left - 8} y={y((ceiling / 4) * step) + 4} textAnchor="end" className="analytics-tick">{Math.round((ceiling / 4) * step)}</text></g>)}
       {daily.length > 1 && <path d={`${smooth(completed)} L${x(daily.length - 1)},${y(0)} L${x(0)},${y(0)} Z`} className="analytics-area" />}
-      <path d={smooth(created)} className="analytics-line analytics-line--created" fill="none" /><path d={smooth(completed)} className="analytics-line analytics-line--completed" fill="none" />
+      <path key={`created-${daily.length}`} pathLength={1} d={smooth(created)} className="analytics-line analytics-line--created" fill="none" /><path key={`completed-${daily.length}`} pathLength={1} d={smooth(completed)} className="analytics-line analytics-line--completed" fill="none" />
       {daily.map((day, index) => index % every === 0 && <text key={day.date} x={x(index)} y={height - 8} textAnchor="middle" className="analytics-tick">{label(day.date)}</text>)}
     </svg>
     <figcaption><span className="analytics-key analytics-key--completed">{t('an.completed')}</span><span className="analytics-key analytics-key--created">{t('an.created')}</span></figcaption>

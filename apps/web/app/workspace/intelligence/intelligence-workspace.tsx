@@ -10,6 +10,7 @@ import { AssistantChat } from './assistant-chat';
 import { HubNav } from './hub';
 import { PageHeader, PillTabs } from '../ui';
 import { Icon } from '../home-icons';
+import { CountUp } from '../motion/count-up';
 import { connectionError, apiFetch } from '../connection-error';
 import { apiMessage } from '../api-error';
 
@@ -142,7 +143,7 @@ export function IntelligenceWorkspace() {
 
   const today = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
-  return <div className="workspace-section-page intelligence-page">
+  return <div className="workspace-section-page intelligence-page mo-comms">
     <header className="intelligence-hero">
       <HubNav />
       <PageHeader eyebrow={t('act.eyebrow', { name: workspace.name })} title={t('in.title')} description={t('in.heroDesc')} />
@@ -172,18 +173,18 @@ export function IntelligenceWorkspace() {
     </section>}
     {loading ? <div className="intelligence-loading" role="status">{t('in.loadingBrief')}</div> : briefing && <>
       {tab === 'ASK' && <div className="intelligence-columns intelligence-columns--wide"><section className="intelligence-stats" aria-label={t('in.glance')}><header className="intelligence-stats__head"><h2>{t('in.snapshot')}</h2><p>{t('in.snapshotSub')}</p></header><div className="intelligence-stats__grid">
-        <article><span>{t('in.openTasks')}</span><strong>{briefing.summary.openTasks}</strong><small>{t('in.acrossWs')}</small></article>
-        <article className={briefing.summary.overdueTasks ? 'has-alert' : ''}><span>{t('in.overdue')}</span><strong>{briefing.summary.overdueTasks}</strong><small>{t('in.needReview')}</small></article>
-        <article><span>{t('in.dueWeek')}</span><strong>{briefing.summary.dueThisWeek}</strong><small>{t('in.tasksAndProjects')}</small></article>
-        <article><span>{t('in.activeProjects')}</span><strong>{briefing.summary.activeProjects}</strong><small>{t('in.inProgressOrPlanned')}</small></article>
+        <article><span>{t('in.openTasks')}</span><strong><CountUp value={briefing.summary.openTasks} /></strong><small>{t('in.acrossWs')}</small></article>
+        <article className={briefing.summary.overdueTasks ? 'has-alert' : ''}><span>{t('in.overdue')}</span><strong><CountUp value={briefing.summary.overdueTasks} /></strong><small>{t('in.needReview')}</small></article>
+        <article><span>{t('in.dueWeek')}</span><strong><CountUp value={briefing.summary.dueThisWeek} /></strong><small>{t('in.tasksAndProjects')}</small></article>
+        <article><span>{t('in.activeProjects')}</span><strong><CountUp value={briefing.summary.activeProjects} /></strong><small>{t('in.inProgressOrPlanned')}</small></article>
       </div></section><section className="intelligence-panel" aria-labelledby="intelligence-calendar-title"><header><div><p className="workspace-eyebrow">{t('in.next7')}</p><h2 id="intelligence-calendar-title">{t('in.onCalendar')}</h2></div><Link href="/workspace/calendar">{t('in.openCalendar')}</Link></header>
           {briefing.events.length ? <ul className="intelligence-event-list">{briefing.events.slice(0, 6).map((event) => <li key={event.id}><time>{new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(event.startsAt))}<strong>{new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(event.startsAt))}</strong></time><div><strong>{event.title}</strong>{event.taskTitle && <small>{t('in.linkedTask', { name: event.taskTitle })}</small>}</div></li>)}</ul> : <div className="intelligence-blank"><strong>{t('in.nothingWeek')}</strong><p>{t('in.eventsAppear')}</p></div>}
         </section></div>}
       {tab === 'INSIGHTS' && <><section className="intelligence-stats" aria-label={t('in.glance')}><header className="intelligence-stats__head"><h2>{t('in.snapshot')}</h2><p>{t('in.snapshotSub')}</p></header><div className="intelligence-stats__grid">
-        <article><span>{t('in.openTasks')}</span><strong>{briefing.summary.openTasks}</strong><small>{t('in.acrossWs')}</small></article>
-        <article className={briefing.summary.overdueTasks ? 'has-alert' : ''}><span>{t('in.overdue')}</span><strong>{briefing.summary.overdueTasks}</strong><small>{t('in.needReview')}</small></article>
-        <article><span>{t('in.dueWeek')}</span><strong>{briefing.summary.dueThisWeek}</strong><small>{t('in.tasksAndProjects')}</small></article>
-        <article><span>{t('in.activeProjects')}</span><strong>{briefing.summary.activeProjects}</strong><small>{t('in.inProgressOrPlanned')}</small></article>
+        <article><span>{t('in.openTasks')}</span><strong><CountUp value={briefing.summary.openTasks} /></strong><small>{t('in.acrossWs')}</small></article>
+        <article className={briefing.summary.overdueTasks ? 'has-alert' : ''}><span>{t('in.overdue')}</span><strong><CountUp value={briefing.summary.overdueTasks} /></strong><small>{t('in.needReview')}</small></article>
+        <article><span>{t('in.dueWeek')}</span><strong><CountUp value={briefing.summary.dueThisWeek} /></strong><small>{t('in.tasksAndProjects')}</small></article>
+        <article><span>{t('in.activeProjects')}</span><strong><CountUp value={briefing.summary.activeProjects} /></strong><small>{t('in.inProgressOrPlanned')}</small></article>
       </div></section><div className="intelligence-columns"><section className="intelligence-panel" aria-labelledby="intelligence-insights-title"><header><div><p className="workspace-eyebrow">{t('in.basedOn')}</p><h2 id="intelligence-insights-title">{t('in.notice')}</h2></div><button type="button" onClick={() => void reload()} disabled={loading}>{t('in.refresh')}</button></header>
           <div className="intelligence-insights">{briefing.insights.map((insight) => <article className={`intelligence-insight is-${insight.tone}`} key={insight.id}><span aria-hidden="true">{insight.tone === 'urgent' ? '!' : insight.tone === 'warm' ? '◇' : '✓'}</span><div><h3>{insight.title}</h3><p>{insight.detail}</p><Link href={insight.href}>{insight.action} →</Link></div></article>)}</div>
           <small className="intelligence-footnote">{t('in.footnote', { time: new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(briefing.generatedAt)) })}</small>

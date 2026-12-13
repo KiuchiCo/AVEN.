@@ -30,9 +30,9 @@ export default function GovernancePage() {
   const [edits, setRetention] = useState<Record<string, number> | null>(null);
   const retention = edits ?? report.data?.policies.retention ?? {};
   const download = () => void action.run((call) => call<unknown>('/governance/export'), (data) => { const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); const link = document.createElement('a'); link.href = url; link.download = 'aven-workspace-export.json'; link.click(); URL.revokeObjectURL(url); });
-  if (report.error) return <div className="dc-page"><PageHeader title={t('sy.gov.title')} description={t('sy.gov.lead')} /><EmptyState title={t('sy.gov.adminsOnly')} text={report.error} /></div>;
+  if (report.error) return <div className="dc-page mo-comms"><PageHeader title={t('sy.gov.title')} description={t('sy.gov.lead')} /><EmptyState title={t('sy.gov.adminsOnly')} text={report.error} /></div>;
   const data = report.data;
-  return <div className="dc-page">
+  return <div className="dc-page mo-comms">
     <PageHeader title={t('sy.gov.title')} description={t('sy.gov.lead')} />
     <Status error={action.error} notice={action.notice} loading={report.loading} />
     {data ? <>

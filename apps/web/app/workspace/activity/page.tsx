@@ -58,7 +58,7 @@ export default function ActivityPage() {
   const count = (...types: string[]) => scoped.filter((entry) => types.includes(entry.entityType)).length;
 
   return (
-    <div className="workspace-section-page activity-page">
+    <div className="workspace-section-page activity-page mo-comms">
       <PageHeader eyebrow={t('act.eyebrow', { name: workspace.name })} title={t('nav.activity')} description={t('act.desc')} />
       {error && <p className="productivity-error" role="alert">{error}</p>}
       <StatRow columns={5} label={t('act.count', { n: scoped.length })}>

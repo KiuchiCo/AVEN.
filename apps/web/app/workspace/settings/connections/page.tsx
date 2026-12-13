@@ -63,7 +63,7 @@ function Connections() {
   const summary = (s: Summary) => { const parts = [s.imported && t('cn.s.added', { n: s.imported }), s.updated && t('cn.s.updated', { n: s.updated }), s.removed && t('cn.s.removed', { n: s.removed }), s.sent && t('cn.s.sent', { n: s.sent }), s.conflicts && t('cn.s.conflicts', { n: s.conflicts })].filter(Boolean); return parts.length ? t('cn.synced', { parts: parts.join(', ') }) : t('cn.upToDate'); };
 
   if (!allowed) return <section className="workspace-settings-page"><header><p className="workspace-page-eyebrow">{t('set.eyebrow')}</p><h1>{t('cn.title')}</h1><p>{t('cn.onlyAdmins')}</p></header></section>;
-  return <section className="workspace-settings-page connections-page">
+  return <section className="workspace-settings-page connections-page mo-comms">
     <header><p className="workspace-page-eyebrow">{t('set.eyebrow')}</p><h1>{t('cn.title')}</h1><p>{t('cn.desc')}</p></header>
     <p className="workspace-settings-note"><strong>{t('cn.shareNote')}</strong>{t('cn.shareNote2')}</p>
     {notice && <p className="workspace-settings-status" role="status">{notice}</p>}

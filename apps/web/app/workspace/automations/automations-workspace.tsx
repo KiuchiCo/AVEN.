@@ -11,6 +11,7 @@ import { WorkflowsWorkspace } from './workflows-workspace';
 import { AutomationExtras } from './automation-extras';
 import { EmptyState, PageHeader, Panel, PillTabs, StatCard, StatRow } from '../ui';
 import { Icon } from '../home-icons';
+import { CountUp } from '../motion/count-up';
 import { connectionError, apiFetch } from '../connection-error';
 import { apiMessage } from '../api-error';
 
@@ -122,7 +123,7 @@ export function AutomationsWorkspace() {
   const chips = (rule: Rule) => <><span className="rd-chip"><Icon name="checkCircle" size={15} />{rule.fromStatus ? t('au.trig.from', { from: statusLabel(rule.fromStatus), to: statusLabel(rule.toStatus) }) : t('au.trig.status', { status: statusLabel(rule.toStatus) })}</span><Icon name="arrow" size={16} /><span className="rd-chip"><Icon name={rule.action === 'SET_TASK_PRIORITY' ? 'flag' : 'edit'} size={15} />{rule.action === 'SET_TASK_PRIORITY' ? t('au.act.priority', { priority: priorityName(rule.priority).replace(/^./, (c) => c.toLocaleUpperCase()) }) : t('au.act.note')}</span></>;
   const visibleRuns = allRuns ? data.runs : data.runs.slice(0, 5);
 
-  return <div className="workspace-section-page automations-page">
+  return <div className="workspace-section-page automations-page mo-comms">
     <PageHeader eyebrow={t('act.eyebrow', { name: workspace.name })} title={t('nav.automations')} description={t('au.desc')} icon="bolt" />
     {error && <p className="productivity-error" role="alert">{error}</p>}
     {notice && <p className="automations-notice" role="status">{notice}</p>}
@@ -132,9 +133,9 @@ export function AutomationsWorkspace() {
 
     {kind === 'WORKFLOWS' ? <><WorkflowsWorkspace /><AutomationExtras /></> : <>
     <StatRow columns={3} label={t('nav.automations')}>
-      <StatCard icon="bolt" value={data.rules.length} label={t('au.rules')} />
-      <StatCard icon="play" value={enabledCount} label={t('au.enabled')} />
-      <StatCard icon="checkCircle" value={successCount} label={t('au.successful')} tone="green" aside={<span className="rd-bars" role="img" aria-label={t('au.runsChart')}>{dayCounts.map((count, index) => <i key={dayLabels[index]} style={{ height: `${8 + (count / Math.max(1, ...dayCounts)) * 32}px` }} />)}</span>} />
+      <StatCard icon="bolt" value={<CountUp value={data.rules.length} />} label={t('au.rules')} />
+      <StatCard icon="play" value={<CountUp value={enabledCount} />} label={t('au.enabled')} />
+      <StatCard icon="checkCircle" value={<CountUp value={successCount} />} label={t('au.successful')} tone="green" aside={<span className="rd-bars" role="img" aria-label={t('au.runsChart')}>{dayCounts.map((count, index) => <i key={dayLabels[index]} style={{ height: `${8 + (count / Math.max(1, ...dayCounts)) * 32}px` }} />)}</span>} />
     </StatRow>
 
     <div className="automations-layout">

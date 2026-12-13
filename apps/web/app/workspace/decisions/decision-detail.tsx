@@ -35,10 +35,10 @@ export function DecisionDetail({ decisionId }: { decisionId: string }) {
     try { setDecision(await call<Decision>(path, { method, body })); } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); } finally { setBusy(false); }
   };
 
-  if (!decision) return <div className="dc-page">{error ? <p className="form-error" role="alert">{error}</p> : <p className="dc-muted" role="status">{t('dc.loading')}</p>}<Link className="rd-btn rd-btn--soft" href="/workspace/decisions">{t('dc.back')}</Link></div>;
+  if (!decision) return <div className="dc-page mo-comms">{error ? <p className="form-error" role="alert">{error}</p> : <p className="dc-muted" role="status">{t('dc.loading')}</p>}<Link className="rd-btn rd-btn--soft" href="/workspace/decisions">{t('dc.back')}</Link></div>;
   const editable = !readOnly && decision.status !== 'SUPERSEDED';
   return (
-    <div className="dc-page">
+    <div className="dc-page mo-comms">
       <Link className="dc-back" href="/workspace/decisions">← {t('dc.back')}</Link>
       <PageHeader eyebrow={<><Pill tone={statusTone[decision.status]}>{t(`dc.st.${decision.status}` as Key)}</Pill> {t(`dc.kind.${decision.kind}` as Key)}</>} title={decision.title} description={decision.details || undefined}>
         {editable ? <>

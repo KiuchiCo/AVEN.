@@ -79,7 +79,7 @@ export function IntakeWorkspace() {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => (current ? { ...current, [key]: value } : current));
 
   return (
-    <div className="dc-page">
+    <div className="dc-page mo-comms">
       <PageHeader eyebrow={t('ci.eyebrow')} title={t('ci.title')} description={t('ci.lead')} />
       {readOnly ? null : (
         <form className="ci-capture" onSubmit={capture}>

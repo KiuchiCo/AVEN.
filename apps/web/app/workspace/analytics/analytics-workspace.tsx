@@ -9,6 +9,7 @@ import { useT } from '../../i18n';
 import type { Key } from '../../i18n/en';
 import { ActivityChart, Donut, HorizontalBars, Sparkline, VelocityChart } from './charts';
 import { Icon } from '../home-icons';
+import { CountUp } from '../motion/count-up';
 import { EmptyState, PageHeader, Panel, PillTabs, StatCard, StatRow } from '../ui';
 import { ago } from '../relative-time';
 import { apiFetch } from '../connection-error';
@@ -94,7 +95,7 @@ export function AnalyticsWorkspace() {
     const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); const link = document.createElement('a'); link.href = url; link.download = 'aven-projects.csv'; link.click(); URL.revokeObjectURL(url);
   }
 
-  return <section className="workspace-settings-page analytics-page">
+  return <section className="workspace-settings-page analytics-page mo-comms">
     <PageHeader title={t('nav.analytics')} description={t('an.desc')} />
     {error && <p className="workspace-settings-status" role="alert">{error}</p>}
     {locked && <Panel icon="chart" title={t('an.lockedTitle')} subtitle={locked} id="an-locked" actions={<Link className="rd-btn" href="/workspace/settings">{t('an.seePlans')}</Link>}><span /></Panel>}
@@ -103,10 +104,10 @@ export function AnalyticsWorkspace() {
         <label className="rd-inline"><Icon name="calendar" size={18} /><select className="rd-select analytics-window" value={days} aria-label={t('an.rangeAria')} onChange={(event) => setDays(Number(event.target.value))}>{[7, 30, 90].map((option) => <option key={option} value={option}>{t('an.last', { n: option })}</option>)}</select></label></div>
       {tab === 'OVERVIEW' && <>
         <StatRow label={t('an.rangeAria')}>
-          <StatCard icon="folder" value={activeProjects.length} label={t('an.k.active')} />
-          <StatCard icon="checkCircle" value={data.totals.completed} label={t('an.k.completed')} tone="green" />
-          <StatCard icon="clock" value={data.totals.overdue} label={t('an.k.overdue')} tone="red" />
-          <StatCard icon="layers" value={data.openByStatus.IN_PROGRESS ?? 0} label={t('an.k.inProgress')} tone="violet" />
+          <StatCard icon="folder" value={<CountUp value={activeProjects.length} />} label={t('an.k.active')} />
+          <StatCard icon="checkCircle" value={<CountUp value={data.totals.completed} />} label={t('an.k.completed')} tone="green" />
+          <StatCard icon="clock" value={<CountUp value={data.totals.overdue} />} label={t('an.k.overdue')} tone="red" />
+          <StatCard icon="layers" value={<CountUp value={data.openByStatus.IN_PROGRESS ?? 0} />} label={t('an.k.inProgress')} tone="violet" />
         </StatRow>
         <div className="rd-grid rd-grid--three analytics-trio">
           <Panel title={t('an.projectProgress')} id="an-progress"><div className="analytics-donutrow"><Donut centre={`${healthPercent}%`} caption={t('an.onTrack')} slices={[{ value: health.ON, className: 'analytics-donut__on' }, { value: health.RISK, className: 'analytics-donut__risk' }, { value: health.OFF, className: 'analytics-donut__off' }]} /><ul className="analytics-legend" title={t('an.donutRule')}><li><i className="is-on" />{t('an.onTrack')}<strong>{health.ON}</strong></li><li><i className="is-risk" />{t('an.atRisk')}<strong>{health.RISK}</strong></li><li><i className="is-off" />{t('an.offTrack')}<strong>{health.OFF}</strong></li></ul></div></Panel>
@@ -119,7 +120,7 @@ export function AnalyticsWorkspace() {
       </Panel>}
       {tab === 'TASKS' && <>
         <StatRow columns={3} label={t('an.rangeAria')}>
-          <StatCard icon="tasks" value={data.totals.open} label={t('an.openNow')} /><StatCard icon="clock" value={data.totals.overdue} label={t('an.overdue')} tone="red" /><StatCard icon="flag" value={data.totals.dueSoon} label={t('an.dueSoon')} tone="violet" />
+          <StatCard icon="tasks" value={<CountUp value={data.totals.open} />} label={t('an.openNow')} /><StatCard icon="clock" value={<CountUp value={data.totals.overdue} />} label={t('an.overdue')} tone="red" /><StatCard icon="flag" value={<CountUp value={data.totals.dueSoon} />} label={t('an.dueSoon')} tone="violet" />
         </StatRow>
         <div className="rd-grid rd-grid--two">
           <Panel title={t('an.byStatus')} id="an-bystatus"><HorizontalBars rows={order(data.openByStatus, ['TODO', 'IN_PROGRESS', 'IN_REVIEW'], (key) => t(statusKeys[key]))} empty={t('an.nothingOpen')} /></Panel>
@@ -129,7 +130,7 @@ export function AnalyticsWorkspace() {
       </>}
       {tab === 'TEAM' && <Panel title={t('an.workload')} subtitle={t('an.workloadHint')} id="an-workload"><HorizontalBars rows={data.workload.map((row) => ({ label: row.name, value: row.open, note: row.overdue ? t('an.overdueNote', { n: row.overdue }) : undefined }))} empty={t('an.noOpenTasks')} /></Panel>}
       {tab === 'TRENDS' && <>
-        <StatRow columns={2} label={t('an.rangeAria')}><StatCard icon="plus" value={data.totals.created} label={t('an.created')} tone="bronze" /><StatCard icon="checkCircle" value={data.totals.completed} label={t('an.completed')} tone="green" /></StatRow>
+        <StatRow columns={2} label={t('an.rangeAria')}><StatCard icon="plus" value={<CountUp value={data.totals.created} />} label={t('an.created')} tone="bronze" /><StatCard icon="checkCircle" value={<CountUp value={data.totals.completed} />} label={t('an.completed')} tone="green" /></StatRow>
         <Panel title={t('an.createdCompleted')} id="an-trend"><ActivityChart daily={data.daily} /></Panel>
         {data.aiCredits.some((day) => day.credits > 0) && <Panel title={t('an.ai')} subtitle={t('an.aiRange', { n: data.aiCredits.reduce((sum, day) => sum + day.credits, 0) })} id="an-ai"><Sparkline values={data.aiCredits.map((day) => day.credits)} labels={data.aiCredits.map((day) => day.date)} /></Panel>}
       </>}

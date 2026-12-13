@@ -33,7 +33,7 @@ export function DecisionsWorkspace() {
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 200); return () => window.clearTimeout(timer); }, [load]);
 
   return (
-    <div className="dc-page">
+    <div className="dc-page mo-comms">
       <PageHeader eyebrow={t('dc.eyebrow')} title={t('dc.title')} description={t('dc.lead')}>
         {readOnly ? null : <button type="button" className="rd-btn rd-btn--dark" onClick={() => setCreating(true)}>{t('dc.new')}</button>}
       </PageHeader>

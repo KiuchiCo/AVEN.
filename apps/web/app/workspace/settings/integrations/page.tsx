@@ -16,7 +16,7 @@ const healthTone = (health: string) => (health === 'HEALTHY' ? 'green' : health 
 export default function IntegrationsPage() {
   const t = useT();
   const hub = useLoad<Hub>('/integrations');
-  return <div className="dc-page">
+  return <div className="dc-page mo-comms">
     <PageHeader title={t('sy.int.title')} description={t('sy.int.lead')} />
     <Status error={hub.error} loading={hub.loading} />
     {hub.data ? <>

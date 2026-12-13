@@ -69,7 +69,7 @@ export default function AuditLogPage() {
   }
 
   if (!allowed) return <section className="workspace-settings-page"><header><p className="workspace-page-eyebrow">{t('set.eyebrow')}</p><h1>{t('ad.title')}</h1><p>{t('ad.onlyAdmins')}</p></header></section>;
-  return <section className="workspace-settings-page audit-page">
+  return <section className="workspace-settings-page audit-page mo-comms">
     <header><p className="workspace-page-eyebrow">{t('set.eyebrow')}</p><h1>{t('ad.title')}</h1><p>{t('ad.desc')}</p></header>
     {locked && <div className="workspace-settings-card"><div><h2>{t('ad.locked')}</h2><p>{locked}</p></div><Link className="workspace-settings-save" href="/workspace/settings">{t('ad.seePlans')}</Link></div>}
     {!locked && <>

@@ -154,7 +154,7 @@ export function WorkspaceMembers() {
       : <EmptyState art="envelope" title={t('mem.noPending')} text={canInvite ? t('mem.inviteSub') : undefined}>{canInvite && <button type="button" className="rd-btn rd-btn--soft" onClick={() => document.getElementById('invite-email')?.focus()}><Icon name="plus" size={16} />{t('mem.emptyInvite')}</button>}</EmptyState>}
   </Panel>;
 
-  return <div className="workspace-section-page members-page">
+  return <div className="workspace-section-page members-page mo-comms">
     <PageHeader eyebrow={t('act.eyebrow', { name: workspace.name })} title={t('nav.people')} description={t('mem.desc')} />
     {!isOwner && <p className="members-leave"><span>{t('mem.leaveNote')}</span> <button type="button" disabled={busy} onClick={() => void leaveWorkspace()}>{t('mem.leave')}</button></p>}
     {error && <p className="productivity-error" role="alert">{error}</p>}

@@ -110,7 +110,7 @@ export default function WorkspaceSettingsPage() {
     finally { setBusy(false); }
   }
 
-  return <section className="workspace-settings-page settings-cards">
+  return <section className="workspace-settings-page settings-cards mo-comms">
     <PageHeader title={t('set.title')} description={t('set.sub')} icon="sliders" />
     <AccountSettings />
     <ThemeCard />

@@ -6,6 +6,7 @@ import { useT } from '../../i18n';
 import type { Key } from '../../i18n/en';
 import { useWorkspaceSession } from '../workspace-shell';
 import { taskTriggers, triggerFields, describeTriggerWith, emptyTrigger, fromApiStep, fromApiTrigger, newStep, outputStepIds, stepLabelKeys, toApiStep, toApiTrigger, type RunRecord, type StepDraft, type StepType, type TriggerDraft, type WorkflowDetail, type WorkflowSummary } from './workflow-types';
+import { Celebration } from '../motion/celebration';
 import { connectionError, apiFetch } from '../connection-error';
 import { apiMessage } from '../api-error';
 
@@ -97,6 +98,7 @@ export function WorkflowsWorkspace() {
             <button type="button" disabled={busy} onClick={() => { if (window.confirm(t('wf.confirmDelete', { name: workflow.name }))) void act(async () => { await call(`/workflows/${workflow.id}`, { method: 'DELETE' }); return t('wf.deleted'); }); }}>{t('wb.delete')}</button>
           </>}
         </div>
+        <Celebration when={workflow.lastRun?.status === 'SUCCEEDED'} />
       </div>
       {runPicker?.id === workflow.id && <form className="workflows__picker" onSubmit={(event) => { event.preventDefault(); const taskId = String(new FormData(event.currentTarget).get('taskId') ?? ''); setRunPicker(null); void act(async () => { await call(`/workflows/${workflow.id}/run`, { method: 'POST', body: taskId ? { taskId } : {} }); return t('wf.queued'); }); }}>
         <label>{t('wf.pickTask')}<select name="taskId" defaultValue=""><option value="">{t('wf.noTask')}</option>{runPicker.tasks.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}</select></label><button type="submit">{t('wf.run')}</button><button type="button" onClick={() => setRunPicker(null)}>{t('msg.cancel')}</button></form>}
