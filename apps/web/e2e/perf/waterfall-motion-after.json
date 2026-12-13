@@ -1,0 +1,199 @@
+{
+ "label": "motion-after",
+ "summary": [
+  {
+   "path": "/workspace/members",
+   "firstApiMs": 752,
+   "clerkScriptMs": 531,
+   "clerkSessionMs": 1293,
+   "apiDoneMs": 940,
+   "callsBeforeSession": "6/6 6/6 6/6 6/6 6/6"
+  },
+  {
+   "path": "/workspace/settings",
+   "firstApiMs": 774,
+   "clerkScriptMs": 573,
+   "clerkSessionMs": 1339,
+   "apiDoneMs": 1226,
+   "callsBeforeSession": "9/9 9/9 9/9 9/9 9/9"
+  },
+  {
+   "path": "/workspace/automations",
+   "firstApiMs": 469,
+   "clerkScriptMs": 309,
+   "clerkSessionMs": 978,
+   "apiDoneMs": 768,
+   "callsBeforeSession": "11/11 11/11 11/11 11/11 11/11"
+  },
+  {
+   "path": "/workspace",
+   "firstApiMs": 830,
+   "clerkScriptMs": 451,
+   "clerkSessionMs": 1413,
+   "apiDoneMs": 1464,
+   "callsBeforeSession": "8/8 8/8 8/8 8/8 8/8"
+  }
+ ],
+ "rows": [
+  {
+   "path": "/workspace/members",
+   "firstApiMs": 752,
+   "clerkLoadedMs": 539,
+   "clerkSessionMs": 1293,
+   "callsBeforeSession": "6/6",
+   "apiDoneMs": 991
+  },
+  {
+   "path": "/workspace/members",
+   "firstApiMs": 582,
+   "clerkLoadedMs": 531,
+   "clerkSessionMs": 1219,
+   "callsBeforeSession": "6/6",
+   "apiDoneMs": 773
+  },
+  {
+   "path": "/workspace/members",
+   "firstApiMs": 798,
+   "clerkLoadedMs": 487,
+   "clerkSessionMs": 1312,
+   "callsBeforeSession": "6/6",
+   "apiDoneMs": 940
+  },
+  {
+   "path": "/workspace/members",
+   "firstApiMs": 428,
+   "clerkLoadedMs": 436,
+   "clerkSessionMs": 1069,
+   "callsBeforeSession": "6/6",
+   "apiDoneMs": 680
+  },
+  {
+   "path": "/workspace/members",
+   "firstApiMs": 917,
+   "clerkLoadedMs": 736,
+   "clerkSessionMs": 1453,
+   "callsBeforeSession": "6/6",
+   "apiDoneMs": 1084
+  },
+  {
+   "path": "/workspace/settings",
+   "firstApiMs": 573,
+   "clerkLoadedMs": 380,
+   "clerkSessionMs": 1161,
+   "callsBeforeSession": "9/9",
+   "apiDoneMs": 863
+  },
+  {
+   "path": "/workspace/settings",
+   "firstApiMs": 1037,
+   "clerkLoadedMs": 631,
+   "clerkSessionMs": 1950,
+   "callsBeforeSession": "9/9",
+   "apiDoneMs": 2096
+  },
+  {
+   "path": "/workspace/settings",
+   "firstApiMs": 1014,
+   "clerkLoadedMs": 835,
+   "clerkSessionMs": 1621,
+   "callsBeforeSession": "9/9",
+   "apiDoneMs": 1254
+  },
+  {
+   "path": "/workspace/settings",
+   "firstApiMs": 691,
+   "clerkLoadedMs": 502,
+   "clerkSessionMs": 1339,
+   "callsBeforeSession": "9/9",
+   "apiDoneMs": 1226
+  },
+  {
+   "path": "/workspace/settings",
+   "firstApiMs": 774,
+   "clerkLoadedMs": 573,
+   "clerkSessionMs": 1326,
+   "callsBeforeSession": "9/9",
+   "apiDoneMs": 1201
+  },
+  {
+   "path": "/workspace/automations",
+   "firstApiMs": 439,
+   "clerkLoadedMs": 255,
+   "clerkSessionMs": 1030,
+   "callsBeforeSession": "11/11",
+   "apiDoneMs": 768
+  },
+  {
+   "path": "/workspace/automations",
+   "firstApiMs": 469,
+   "clerkLoadedMs": 206,
+   "clerkSessionMs": 845,
+   "callsBeforeSession": "11/11",
+   "apiDoneMs": 646
+  },
+  {
+   "path": "/workspace/automations",
+   "firstApiMs": 543,
+   "clerkLoadedMs": 331,
+   "clerkSessionMs": 970,
+   "callsBeforeSession": "11/11",
+   "apiDoneMs": 808
+  },
+  {
+   "path": "/workspace/automations",
+   "firstApiMs": 469,
+   "clerkLoadedMs": 309,
+   "clerkSessionMs": 978,
+   "callsBeforeSession": "11/11",
+   "apiDoneMs": 670
+  },
+  {
+   "path": "/workspace/automations",
+   "firstApiMs": 708,
+   "clerkLoadedMs": 470,
+   "clerkSessionMs": 1203,
+   "callsBeforeSession": "11/11",
+   "apiDoneMs": 931
+  },
+  {
+   "path": "/workspace",
+   "firstApiMs": 830,
+   "clerkLoadedMs": 566,
+   "clerkSessionMs": 1458,
+   "callsBeforeSession": "8/8",
+   "apiDoneMs": 1640
+  },
+  {
+   "path": "/workspace",
+   "firstApiMs": 1027,
+   "clerkLoadedMs": 463,
+   "clerkSessionMs": 1597,
+   "callsBeforeSession": "8/8",
+   "apiDoneMs": 1596
+  },
+  {
+   "path": "/workspace",
+   "firstApiMs": 939,
+   "clerkLoadedMs": 451,
+   "clerkSessionMs": 1413,
+   "callsBeforeSession": "8/8",
+   "apiDoneMs": 1464
+  },
+  {
+   "path": "/workspace",
+   "firstApiMs": 621,
+   "clerkLoadedMs": 395,
+   "clerkSessionMs": 1198,
+   "callsBeforeSession": "8/8",
+   "apiDoneMs": 1054
+  },
+  {
+   "path": "/workspace",
+   "firstApiMs": 482,
+   "clerkLoadedMs": 411,
+   "clerkSessionMs": 1004,
+   "callsBeforeSession": "8/8",
+   "apiDoneMs": 880
+  }
+ ]
+}
