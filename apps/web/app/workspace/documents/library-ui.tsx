@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../../i18n';
+import { useFlip } from '../motion/use-flip';
 import type { Key } from '../../i18n/en';
 import { Icon, type IconName } from '../home-icons';
 import { Avatar, ShowMore, firstRows, moreRows } from '../ui';
@@ -103,6 +104,8 @@ export function EntryList(props: Handlers) {
   const [over, setOver] = useState('');
   const [limit, setLimit] = useState(firstRows * 2);
   const shown = entries.slice(0, limit);
+  const list = useRef<HTMLUListElement>(null);
+  useFlip(list, shown.map((entry) => (entry.kind === 'folder' ? entry.folder.id : entry.doc.id)).join());
   const more = entries.length > limit && <ShowMore label={t('list.showMore', { n: Math.min(entries.length - limit, moreRows), total: entries.length - limit })} onClick={() => setLimit((current) => current + moreRows)} />;
   const docIds = entries.filter((entry): entry is Extract<Entry, { kind: 'doc' }> => entry.kind === 'doc').map((entry) => entry.doc.id);
   const all = docIds.length > 0 && docIds.every((id) => selected.has(id));
@@ -127,7 +130,7 @@ export function EntryList(props: Handlers) {
     const actions = <span className="dl-actions">{!isFolder && <FavouriteStar kind="DOCUMENT" entityId={id} />}<ItemMenu name={name} actions={props.menuFor(entry)} /></span>;
     const className = `dl-item dl-item--${layout.toLowerCase()}${checked ? ' is-selected' : ''}${over === id ? ' is-over' : ''}${isFolder ? ' is-folder' : ''}`;
     const check = !isFolder ? <label className="dl-check"><input type="checkbox" checked={checked} aria-label={t('dl.select', { name })} onChange={(event) => props.onToggle(id, event.target.checked)} /></label> : <span className="dl-check" />;
-    if (layout === 'LIST') return <li key={id} className={className} {...dnd}>
+    if (layout === 'LIST') return <li key={id} data-flip-key={id} className={className} {...dnd}>
       {check}
       <span className="dl-cell dl-cell--name"><KindTile icon={isFolder ? 'folder' : kindIcon(entry.kind === 'doc' ? entry.doc.docType : null)} folder={isFolder} /><span className="dl-namebox">{title}{place && <small>{place}</small>}{isFolder && <small>{countText(t, entry.folder.documentCount, entry.folder.folderCount)}</small>}</span></span>
       <span className="dl-cell dl-cell--project" data-label={t('doc.project')}>{project ? <span className="dl-pill">{project}</span> : <span className="dl-muted">—</span>}</span>
@@ -135,7 +138,7 @@ export function EntryList(props: Handlers) {
       <span className="dl-cell dl-cell--date" data-label={t('dl.modified')}>{formatDay(modified)}</span>
       {actions}
     </li>;
-    return <li key={id} className={className} {...dnd}>
+    return <li key={id} data-flip-key={id} className={className} {...dnd}>
       <div className="dl-card__preview" aria-hidden={isFolder ? undefined : true}>
         {isFolder ? <span className="dl-card__folder"><Icon name="folder" size={44} /></span> : (() => { const text = previewText(entry.kind === 'doc' ? entry.doc.content : '', 180); return text ? <p>{text}</p> : <span className="dl-card__blank"><Icon name={kindIcon(entry.kind === 'doc' ? entry.doc.docType : null)} size={34} /></span>; })()}
         {check}
@@ -149,13 +152,13 @@ export function EntryList(props: Handlers) {
     </li>;
   };
 
-  if (layout === 'GRID') return <><ul className="dl-grid" aria-label={t('nav.documents')}>{shown.map(render)}</ul>{more}</>;
+  if (layout === 'GRID') return <><ul ref={list} className="dl-grid" aria-label={t('nav.documents')}>{shown.map(render)}</ul>{more}</>;
   return <div className="dl-list" role="group" aria-label={t('nav.documents')}>
     <div className="dl-list__head">
       <label className="dl-check"><input type="checkbox" checked={all} disabled={docIds.length === 0} aria-label={t('dl.selectAll')} onChange={(event) => props.onToggleAll(event.target.checked)} /></label>
       <span className="dl-cell--name">{header('NAME', t('file.colName'))}</span><span className="dl-cell--project">{t('doc.project')}</span><span className="dl-cell--owner">{header('OWNER', t('dl.owner'))}</span><span className="dl-cell--date">{header('MODIFIED', t('dl.modified'))}</span><span className="dl-actions-head"><span className="visually-hidden">{t('file.colActions')}</span></span>
     </div>
-    <ul>{shown.map(render)}</ul>{more}
+    <ul ref={list}>{shown.map(render)}</ul>{more}
   </div>;
 }
 

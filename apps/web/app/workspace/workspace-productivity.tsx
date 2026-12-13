@@ -14,6 +14,9 @@ import { EmptyState, PageHeader, Panel, PillTabs, Pill, ShowMore, StatCard, Stat
 import { useExperienceContent } from './experience-context';
 import { ago } from './relative-time';
 import { connectionError, apiFetch } from './connection-error';
+import { useFlip } from './motion/use-flip';
+import { CountUp } from './motion/count-up';
+import { Celebration } from './motion/celebration';
 import { apiMessage } from './api-error';
 
 type TaskRecord = {
@@ -162,12 +165,14 @@ const subscribeStorage = (notify: () => void) => { window.addEventListener('stor
 const boardColumns = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'COMPLETED'] as const;
 
 /** My Tasks as status columns. Drag a card to another column, or use its status menu (keyboard and touch). */
-export function MyTaskBoard({ tasks, counts, onMore, savingId, onStatus }: { tasks: TaskRecord[]; counts?: Record<string, number>; onMore?: (column: string) => void; savingId: string | null; onStatus: (id: string, status: string) => void }) {
+export function MyTaskBoard({ tasks, counts, onMore, savingId, onStatus, freshId }: { freshId?: string; tasks: TaskRecord[]; counts?: Record<string, number>; onMore?: (column: string) => void; savingId: string | null; onStatus: (id: string, status: string) => void }) {
   const t = useT();
   const [over, setOver] = useState('');
   const [limits, setLimits] = useState<Record<string, number>>({});
   const statusLabel = (value: string) => t(taskStatuses.find((status) => status.value === value)?.label ?? 'status.todo');
-  return <div className="pw-board task-board">{boardColumns.map((column) => {
+  const board = useRef<HTMLDivElement>(null);
+  useFlip(board, tasks.map((task) => `${task.id}:${task.status}`).join());
+  return <div ref={board} className="pw-board task-board">{boardColumns.map((column) => {
     const cards = tasks.filter((task) => task.status === column);
     // With `onMore` the cards are already one page from the server and `counts` holds each column's full count.
     const total = counts?.[column] ?? cards.length;
@@ -176,7 +181,7 @@ export function MyTaskBoard({ tasks, counts, onMore, savingId, onStatus }: { tas
       onDragOver={(event) => { event.preventDefault(); setOver(column); }} onDragLeave={() => setOver((current) => (current === column ? '' : current))}
       onDrop={(event) => { event.preventDefault(); setOver(''); const id = event.dataTransfer.getData('text/plain'); const task = tasks.find((row) => row.id === id); if (task && task.status !== column) onStatus(id, column); }}>
       <h3><span>{statusLabel(column)}</span><b>{total}</b></h3>
-      <div className="pw-column__cards">{total === 0 ? <p className="task-board__empty">{t('tasks.boardEmpty')}</p> : cards.slice(0, shown).map((task) => <article key={task.id} className="pw-task" draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', task.id)}>
+      <div className="pw-column__cards">{total === 0 ? <p className="task-board__empty">{t('tasks.boardEmpty')}</p> : cards.slice(0, shown).map((task) => <article key={task.id} data-flip-key={task.id} className={`pw-task${task.id === freshId ? ' mo-enter' : ''}`} draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', task.id)}>
         <Link href={`/workspace/tasks/${task.id}`} prefetch={false} className="pw-task__title">{task.title}</Link>
         <TaskBadges task={task} />
         {task.labels.length > 0 && <TaskLabels labels={task.labels} compact />}
@@ -201,6 +206,10 @@ export function MyTasksWorkspace() {
   // Completing a task from the list hides it at once, so say so and offer to bring it back.
   const [justDone, setJustDone] = useState<{ id: string; title: string } | null>(null);
   useEffect(() => { if (!justDone) return; const timer = window.setTimeout(() => setJustDone(null), 8000); return () => window.clearTimeout(timer); }, [justDone]);
+  // Set only once the server has accepted a completion; `freshId` marks the task just added.
+  const [celebrate, setCelebrate] = useState(false);
+  const [freshId, setFreshId] = useState('');
+  const groupList = useRef<HTMLDivElement>(null);
   const toggleDone = (task: TaskRecord, done: boolean) => { void updateStatus(task.id, done ? 'COMPLETED' : 'TODO'); setJustDone(done && filter === 'OPEN' ? { id: task.id, title: task.title } : null); };
   const [filter, setFilter] = useState('OPEN');
   const [tab, setTab] = useState<'ALL' | 'MINE'>('ALL');
@@ -265,17 +274,19 @@ export function MyTasksWorkspace() {
 
   /** Changes the row at once, then saves and refreshes the counts; if saving fails the refresh puts it back and the reason is shown. */
   const updateStatus = useCallback(async (taskId: string, status: string) => {
-    setSavingId(taskId); setError('');
+    setSavingId(taskId); setError(''); setCelebrate(false);
+    let failure = '';
     setOverview((current) => current && { ...moveTask(current, taskId, status, { board: current.board, openOnly: !!quick || filter === 'OPEN', completedOnly: !quick && filter === 'COMPLETED' }), board: current.board });
-    try { await request(`/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify({ status }) }); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not update this task.'); }
-    finally { setSavingId(''); void load(); }
+    try { await request(`/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify({ status }) }); setCelebrate(status === 'COMPLETED'); }
+    catch (reason) { failure = reason instanceof Error ? reason.message : 'Could not update this task.'; setError(failure); }
+    finally { setSavingId(''); void load().then(() => { if (failure) setError(failure); }); } // the reload puts the row back and clears errors, so say it again
   }, [filter, load, quick, request]);
 
   /** Creates a task from the quick-add row. A project is optional: a task can live on its own in My Tasks. */
   const createTask = useCallback(async (fields: { title: string; dueAt: string | null; projectId: string | null }) => {
     setError('');
     const created = await request('/tasks', { method: 'POST', body: JSON.stringify({ title: fields.title, ...(fields.dueAt ? { dueAt: fields.dueAt } : {}), ...(fields.projectId ? { projectId: fields.projectId } : {}) }) }) as TaskRecord;
+    setFreshId(created.id);
     void load();
     return created;
   }, [load, request]);
@@ -305,6 +316,7 @@ export function MyTasksWorkspace() {
   const groups = loading || overview.board ? [] : overview.groups.map((group) => ({ ...group, title: groupTitle(group) }));
   const boardTasks = !loading && overview.board ? overview.groups.flatMap((group) => group.items) : [];
   const boardCounts = Object.fromEntries((!loading && overview.board ? overview.groups : []).map((group) => [group.key, group.count]));
+  useFlip(groupList, groups.map((group) => `${group.key}${collapsedGroups.includes(group.key) ? '-' : ':'}${group.items.map((task) => task.id).join()}`).join('|'));
   const dateOf = (value: string) => new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${value.slice(0, 10)}T12:00:00`));
 
   return (
@@ -316,7 +328,7 @@ export function MyTasksWorkspace() {
           <section className="task-list-panel rd-panel" aria-labelledby="my-tasks-title">
             <h2 id="my-tasks-title" className="visually-hidden">{t('tasks.all')}</h2>
             <div className="task-summary" role="group" aria-label={t('tasks.quickFilters')}>
-              {([['', stats.open, 'tasks.s.open'], ['TODAY', stats.today, 'tasks.s.today'], ['WEEK', stats.week, 'tasks.s.week'], ['HIGH', stats.high, 'tasks.s.high']] as const).map(([key, count, label]) => <button key={key || 'open'} type="button" aria-pressed={quick === key} className={`task-summary__chip${quick === key ? ' is-active' : ''}${key === 'HIGH' && count > 0 ? ' is-alert' : ''}`} onClick={() => setQuick(key)}><strong>{loading ? '—' : count}</strong>{t(label)}</button>)}
+              {([['', stats.open, 'tasks.s.open'], ['TODAY', stats.today, 'tasks.s.today'], ['WEEK', stats.week, 'tasks.s.week'], ['HIGH', stats.high, 'tasks.s.high']] as const).map(([key, count, label]) => <button key={key || 'open'} type="button" aria-pressed={quick === key} className={`task-summary__chip${quick === key ? ' is-active' : ''}${key === 'HIGH' && count > 0 ? ' is-alert' : ''}`} onClick={() => setQuick(key)}><strong>{loading ? '—' : <CountUp value={count} />}</strong>{t(label)}</button>)}
             </div>
             <div className="rd-listbar task-toolbar">
               <PillTabs label={t('tasks.tabsAria')} value={tab} onChange={setTab} items={[{ key: 'ALL', label: t('tasks.tab.all') }, { key: 'MINE', label: t('tasks.tab.mine') }]} />
@@ -341,13 +353,14 @@ export function MyTasksWorkspace() {
             </div>
             <QuickAddTask projects={projects} onCreate={createTask} inputRef={quickAdd} />
             <p className="task-undo" role="status">{justDone && <>{t('tasks.doneNotice', { title: justDone.title })} <button type="button" onClick={() => { void updateStatus(justDone.id, 'TODO'); setJustDone(null); }}>{t('tasks.undo')}</button></>}</p>
-            {loading ? <p className="productivity-message">{t('tasks.loading')}</p> : view === 'BOARD' ? <MyTaskBoard tasks={boardTasks} counts={boardCounts} onMore={(column) => void showMore(column)} savingId={savingId} onStatus={(id, status) => void updateStatus(id, status)} /> : groups.length === 0 ? (
+            <span className="task-celebrate"><Celebration when={celebrate} /></span>
+            {loading ? <p className="productivity-message">{t('tasks.loading')}</p> : view === 'BOARD' ? <MyTaskBoard freshId={freshId} tasks={boardTasks} counts={boardCounts} onMore={(column) => void showMore(column)} savingId={savingId} onStatus={(id, status) => void updateStatus(id, status)} /> : groups.length === 0 ? (
               (activeFilters > 0 && filter !== 'COMPLETED') || quick || query.trim() || tab === 'MINE'
                 ? <EmptyState art="search" title={t('tasks.noMatch')} text={t('tasks.noMatchHint')}><button type="button" className="rd-btn rd-btn--soft" onClick={() => { clearFilters(); setTab('ALL'); }}>{t('tasks.clearFilters')}</button></EmptyState>
                 : <EmptyState art="check" title={filter === 'COMPLETED' ? t('tasks.emptyDone') : own?.title ?? t('tasks.emptyClear')} text={filter === 'COMPLETED' ? t('tasks.emptyDoneHint') : own?.body ?? t('tasks.emptyClearHint')}><button type="button" className="rd-btn rd-btn--soft" onClick={() => quickAdd.current?.focus()}>{t('tasks.add.label')}</button><Link className="rd-btn rd-btn--soft" href="/workspace/projects">{t('tasks.openProjects')} <span aria-hidden="true">→</span></Link></EmptyState>
             ) : (
-              <div className="rd-groups">{groups.map((group) => <section key={group.key} className={`rd-group${collapsedGroups.includes(group.key) ? ' is-collapsed' : ''}`}><h3><button type="button" className="rd-group__toggle" aria-expanded={!collapsedGroups.includes(group.key)} onClick={() => setCollapsedGroups((current) => (current.includes(group.key) ? current.filter((key) => key !== group.key) : [...current, group.key]))}><Icon name="chevron" size={18} />{group.title}<span>{group.count}</span></button></h3>
-                {!collapsedGroups.includes(group.key) && group.items.map((task) => <article className={`rd-taskrow${dayOf(task) && dayOf(task)! < todayKey && task.status !== 'COMPLETED' ? ' is-overdue' : ''}${task.status === 'COMPLETED' ? ' is-done' : ''}`} key={task.id}>
+              <div ref={groupList} className="rd-groups">{groups.map((group) => <section key={group.key} className={`rd-group${collapsedGroups.includes(group.key) ? ' is-collapsed' : ''}`}><h3><button type="button" className="rd-group__toggle" aria-expanded={!collapsedGroups.includes(group.key)} onClick={() => setCollapsedGroups((current) => (current.includes(group.key) ? current.filter((key) => key !== group.key) : [...current, group.key]))}><Icon name="chevron" size={18} />{group.title}<span>{group.count}</span></button></h3>
+                {!collapsedGroups.includes(group.key) && group.items.map((task) => <article data-flip-key={task.id} className={`rd-taskrow${task.id === freshId ? ' mo-enter' : ''}${dayOf(task) && dayOf(task)! < todayKey && task.status !== 'COMPLETED' ? ' is-overdue' : ''}${task.status === 'COMPLETED' ? ' is-done' : ''}`} key={task.id}>
                   <input type="checkbox" className="rd-check" checked={task.status === 'COMPLETED'} disabled={savingId === task.id} aria-label={t('tasks.markDone', { title: task.title })} onChange={(event) => toggleDone(task, event.target.checked)} />
                   <div className="rd-taskrow__main"><h4><Link href={`/workspace/tasks/${task.id}`} prefetch={false}>{task.title}</Link><TaskBadges task={task} /></h4><TaskLabels labels={task.labels} compact />{task.events.length > 0 && <small>{task.events.length === 1 ? t('tasks.scheduled') : t('tasks.events', { n: task.events.length })}</small>}</div>
                   {task.project ? <Link className="rd-projectpill" prefetch={false} href={`/workspace/projects/${task.project.id}`}><Icon name="layers" size={15} />{task.project.name}</Link> : <span />}

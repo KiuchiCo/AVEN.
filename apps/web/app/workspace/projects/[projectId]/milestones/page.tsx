@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useFlip } from '../../../motion/use-flip';
+import { Celebration } from '../../../motion/celebration';
 import { useT } from '../../../../i18n';
 import { Icon } from '../../../home-icons';
 import { EmptyState, Panel, Pill, PillTabs } from '../../../ui';
@@ -23,6 +25,8 @@ export default function MilestonesTab() {
   const shown = timeline.filter((row) => filter === 'ALL' || (filter === 'DONE') === (row.state === 'DONE'));
   const archived = project.status === 'ARCHIVED';
 
+  const list = useRef<HTMLOListElement>(null);
+  useFlip(list, shown.map((row) => row.milestone.id).join());
   async function toggle(milestone: Milestone) {
     setBusy(true); clear();
     try { await request(`/projects/${project.id}/milestones/${milestone.id}`, { method: 'PATCH', body: JSON.stringify({ completed: !milestone.completedAt }) }); await reloadMilestones(); }
@@ -43,12 +47,13 @@ export default function MilestonesTab() {
 
     {timeline.length === 0 ? <EmptyState art="folder" title={t('pw.noMilestonesTitle')} text={t('pj.msNone')}><button type="button" className="rd-btn" onClick={() => setEditing('new')} disabled={archived}><Icon name="plus" size={18} />{t('pj.addMilestone')}</button></EmptyState>
       : shown.length === 0 ? <p className="pw-muted">{t('pw.noneInFilter')}</p>
-        : <ol className="pw-timeline">{shown.map(({ milestone, state }) => {
+        : <ol ref={list} className="pw-timeline">{shown.map(({ milestone, state }) => {
           const progress = milestone.taskCount ? Math.round(milestone.completedCount / milestone.taskCount * 100) : state === 'DONE' ? 100 : 0;
-          return <li key={milestone.id} className={`pw-timeline__item st-${state.toLowerCase()}`}>
+          return <li key={milestone.id} data-flip-key={milestone.id} className={`pw-timeline__item st-${state.toLowerCase()}`}>
             <span className="pw-timeline__dot" aria-hidden="true" />
             <article className="pw-milestone">
-              <header>
+              <header style={{ position: 'relative' }}>
+                <Celebration when={Boolean(milestone.completedAt)} />
                 <label className="pw-check" title={milestone.completedAt ? t('pw.reopen') : t('pw.markDone')}><input type="checkbox" checked={Boolean(milestone.completedAt)} disabled={busy || archived} aria-label={`${milestone.completedAt ? t('pw.reopen') : t('pw.markDone')}: ${milestone.title}`} onChange={() => void toggle(milestone)} /></label>
                 <div className="pw-milestone__title"><h3>{milestone.title}</h3><p className={state === 'OVERDUE' ? 'is-overdue' : ''}><Icon name="calendar" size={14} />{milestone.dueAt ? formatDate(milestone.dueAt, '') : t('pj.noDate')}{state === 'OVERDUE' ? ` · ${t('pj.overdue')}` : ''}</p></div>
                 <Pill tone={state === 'DONE' ? 'green' : state === 'OVERDUE' ? 'red' : 'blue'}>{state === 'DONE' ? t('status.completed') : state === 'OVERDUE' ? t('pj.overdue') : t('pw.upcoming')}</Pill>

@@ -6,6 +6,7 @@ import { useT } from '../../../i18n';
 import { Icon } from '../../home-icons';
 import { EmptyState, Panel, StatCard, StatRow } from '../../ui';
 import { useProject } from '../project-context';
+import { CountUp } from '../../motion/count-up';
 import { ProjectDecisions } from '../../decisions/project-decisions';
 import { RiskRadar } from '../risk-radar';
 import { ClientSpaces } from '../client-spaces';
@@ -44,10 +45,10 @@ export default function OverviewTab() {
     </Panel>
 
     <StatRow columns={4} label={t('ph.summaryAria')}>
-      <StatCard icon="tasks" value={stats.total} label={t('pw.totalTasks')} />
-      <StatCard icon="checkCircle" tone="green" value={stats.completed} label={t('status.completed')} />
-      <StatCard icon="refresh" tone="blue" value={stats.inProgress} label={t('status.inProgress')} />
-      <StatCard icon="alert" tone="red" value={stats.overdue} label={t('pj.overdue')} />
+      <StatCard icon="tasks" value={<CountUp value={stats.total} />} label={t('pw.totalTasks')} />
+      <StatCard icon="checkCircle" tone="green" value={<CountUp value={stats.completed} />} label={t('status.completed')} />
+      <StatCard icon="refresh" tone="blue" value={<CountUp value={stats.inProgress} />} label={t('status.inProgress')} />
+      <StatCard icon="alert" tone="red" value={<CountUp value={stats.overdue} />} label={t('pj.overdue')} />
     </StatRow>
 
     {empty && <EmptyState art="stack" title={t('pw.freshTitle')} text={t('pw.freshText')}><button type="button" className="rd-btn" onClick={() => openTask(null)}><Icon name="plus" size={18} />{t('pw.newTask')}</button><Link className="rd-btn rd-btn--soft" href={`${base}/milestones`}><Icon name="flag" size={18} />{t('pj.addMilestone')}</Link></EmptyState>}

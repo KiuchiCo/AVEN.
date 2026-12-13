@@ -17,6 +17,8 @@ type LabelUsage = { label: string; taskCount: number };
 /** Everything the six project tabs share. It lives in the layout, so changing tab keeps filters, selection and unsaved settings. */
 type ProjectState = {
   project: Project; tasks: Task[]; milestones: Milestone[]; team: TeamMember[]; members: Member[]; activity: ActivityEntry[]; labels: LabelUsage[]; views: SavedTaskView[]; legacyViews: number;
+  /** True once the server has accepted a task completion. */
+  completed: boolean;
   request: Request; busy: boolean; setBusy: (busy: boolean) => void;
   error: string; notice: string; fail: (reason: unknown, fallback: string) => void; say: (message: string) => void; clear: () => void;
   reload: () => Promise<void>; reloadTasks: () => Promise<void>; reloadMilestones: () => Promise<void>; reloadTeam: () => Promise<void>; reloadViews: () => Promise<void>;
@@ -55,6 +57,7 @@ export function ProjectProvider({ projectId, children, fallback }: { projectId: 
   const [views, setViews] = useState<SavedTaskView[]>([]);
   const [legacyViews, setLegacyViews] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [completed, setCompleted] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [layout, setLayout] = useState<TaskLayout>('BOARD');
@@ -116,18 +119,19 @@ export function ProjectProvider({ projectId, children, fallback }: { projectId: 
 
   /** Saves a task edit, or keeps it on this device when offline and shows it as if it had saved. */
   const saveTaskFields = useCallback(async (task: Task, fields: Record<string, unknown>) => {
+    setCompleted(false);
     const outcome = await sync.change(task.id, task.title, fields, baseFor(task, fields));
-    if (outcome === 'saved') { await Promise.all([reloadTasks(), reloadMilestones()]); return; }
+    if (outcome === 'saved') { setCompleted(fields.status === 'COMPLETED' && task.status !== 'COMPLETED'); await Promise.all([reloadTasks(), reloadMilestones()]); return; }
     const assignee = 'assigneeId' in fields ? members.find((member) => member.userId === fields.assigneeId) : undefined;
     const shown = { ...fields, ...('assigneeId' in fields ? { assignee: assignee ? { id: assignee.userId, displayName: assignee.displayName } : null } : {}) };
     setTasks((current) => current.map((row) => (row.id === task.id ? { ...row, ...shown } as Task : row)));
   }, [members, reloadMilestones, reloadTasks, sync]);
 
   const value = useMemo<ProjectState | null>(() => project && state === 'ready' ? {
-    project, tasks, milestones, team, members, activity, labels, views, legacyViews, request, busy, setBusy, error, notice, fail, say, clear, reload, reloadTasks, reloadMilestones, reloadTeam, reloadViews, patchProject, saveTaskFields,
+    completed, project, tasks, milestones, team, members, activity, labels, views, legacyViews, request, busy, setBusy, error, notice, fail, say, clear, reload, reloadTasks, reloadMilestones, reloadTeam, reloadViews, patchProject, saveTaskFields,
     layout, setLayout, filters, setFilters, selected, setSelected, settingsDraft, setSettingsDraft,
     taskDialog, openTask: (task, preset = {}) => setTaskDialog({ task, preset }), closeTask: () => setTaskDialog(null),
-  } : null, [project, state, tasks, milestones, team, members, activity, labels, views, legacyViews, request, busy, error, notice, fail, say, clear, reload, reloadTasks, reloadMilestones, reloadTeam, reloadViews, patchProject, saveTaskFields, layout, filters, selected, settingsDraft, taskDialog]);
+  } : null, [completed, project, state, tasks, milestones, team, members, activity, labels, views, legacyViews, request, busy, error, notice, fail, say, clear, reload, reloadTasks, reloadMilestones, reloadTeam, reloadViews, patchProject, saveTaskFields, layout, filters, selected, settingsDraft, taskDialog]);
 
   if (!value) return <>{fallback(state, loadError)}</>;
   return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>;

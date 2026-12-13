@@ -21,7 +21,7 @@ import { apiMessage } from '../../api-error';
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 export default function TaskDetailPage() {
   const { taskId } = useParams<{ taskId: string }>(); const router = useRouter(); const { getToken } = useAuth(); const { workspace, user } = useWorkspaceSession(); const t = useT();
-  const { members } = useTaskMembers(); const { task, loading, error, missing, reload, patchLocal } = useTaskDetail(taskId); const taskSync = useTaskSync(); const handledSync = useRef(0); const [errorMessage, setErrorMessage] = useState(''); const [busy, setBusy] = useState(false); const [projectTasks, setProjectTasks] = useState<{ id: string; title: string; status: string; project: { id: string; name: string } | null }[]>([]);
+  const { members } = useTaskMembers(); const { task, loading, error, missing, reload, patchLocal } = useTaskDetail(taskId); const taskSync = useTaskSync(); const handledSync = useRef(0); const [errorMessage, setErrorMessage] = useState(''); const [busy, setBusy] = useState(false); const [celebrate, setCelebrate] = useState(false); const [projectTasks, setProjectTasks] = useState<{ id: string; title: string; status: string; project: { id: string; name: string } | null }[]>([]);
   useEffect(() => {
     const projectId = task?.project?.id; if (!projectId) return;
     let live = true;
@@ -56,10 +56,11 @@ export default function TaskDetailPage() {
   }, [reload, taskSync.syncVersion]);
   async function updateTask(fields: Record<string, string | string[] | number | null>): Promise<boolean> {
     if (!task) return false;
-    setBusy(true); setErrorMessage('');
+    setBusy(true); setErrorMessage(''); setCelebrate(false);
     try {
+      const completing = fields.status === 'COMPLETED' && task.status !== 'COMPLETED';
       const outcome = await taskSync.change(taskId, task.title, fields, baseFor(task, fields));
-      if (outcome === 'saved') await reload();
+      if (outcome === 'saved') { setCelebrate(completing); await reload(); } // a change queued offline is not confirmed yet
       else {
         const assignee = 'assigneeId' in fields ? members.find((member) => member.userId === fields.assigneeId) : undefined;
         patchLocal({ ...fields, ...('assigneeId' in fields ? { assignee: assignee ? { id: assignee.userId, displayName: assignee.displayName } : null } : {}) } as unknown as Partial<TaskSummary>);
@@ -76,5 +77,5 @@ export default function TaskDetailPage() {
   if (loading) return <TaskDetailLoading />;
   if (missing) return <NotFoundView />;
   if (error || !task) return <div className="workspace-section-page task-detail"><TaskDetailError message={error || errorMessage || t('td.unavailable')} /><Link href="/workspace/tasks">{t('td.backToMy')}</Link></div>;
-  return <TaskDetailView task={task} currentUserId={user.id} members={members} projectTasks={projectTasks} busy={busy} errorMessage={errorMessage} onUpdate={(fields) => void updateTask(fields)} onAddSubtask={addSubtask} onToggleSubtask={toggleSubtask} onDuplicate={() => void duplicateTask()} onDelete={() => void deleteTask()} onSaveDependencies={(ids) => void saveDependencies(ids)} />;
+  return <TaskDetailView celebrate={celebrate} task={task} currentUserId={user.id} members={members} projectTasks={projectTasks} busy={busy} errorMessage={errorMessage} onUpdate={(fields) => void updateTask(fields)} onAddSubtask={addSubtask} onToggleSubtask={toggleSubtask} onDuplicate={() => void duplicateTask()} onDelete={() => void deleteTask()} onSaveDependencies={(ids) => void saveDependencies(ids)} />;
 }

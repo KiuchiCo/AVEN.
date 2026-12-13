@@ -4,7 +4,9 @@ import { StatusEditor, type StatusChange } from './database-status-editor';
 import { useAuth } from './use-token';
 import { FavouriteStar } from './favourites';
 import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useFlip } from './motion/use-flip';
+import { usePeriodMotion } from './calendar/use-period-motion';
 import { useT } from '../i18n';
 import type { Key } from '../i18n/en';
 import { useWorkspaceSession } from './workspace-shell';
@@ -215,6 +217,12 @@ export function DatabasesWorkspace() {
   // The server already searched and sorted across every record: what is loaded is what to show.
   const visibleRecords = selected?.records ?? [];
   const boardGroups = statusProperties.length ? [...new Set([...statusesOf(statusProperties.find((property) => property.id === boardPropertyId)), ...visibleRecords.map((record) => String(record.values[boardPropertyId] ?? 'No status'))])] : [];
+  // Rows and cards of whichever layout is showing glide when sorting, filtering, moving or removing changes their places.
+  const records = useRef<HTMLElement | null>(null);
+  const holdRecords = useCallback((node: HTMLElement | null) => { records.current = node; }, []);
+  useFlip(records, visibleRecords.length > 50 ? '' : visibleRecords.map((record) => `${record.id}:${String(record.values[boardPropertyId] ?? '')}`).join());
+  const monthGridRef = useRef<HTMLDivElement>(null);
+  usePeriodMotion(monthGridRef, 'MONTH', `${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth()).padStart(2, '0')}`);
   const chartGroups = statusProperties.length ? [...new Set([...statusesOf(statusProperties.find((property) => property.id === boardPropertyId)), ...visibleRecords.map((record) => String(record.values[boardPropertyId] ?? 'No status'))])] : [];
   const chartValues = chartGroups.map((group) => {
     const items = visibleRecords.filter((record) => String(record.values[boardPropertyId] ?? 'No status') === group);
@@ -649,10 +657,10 @@ export function DatabasesWorkspace() {
               {selectedView && <button type="button" disabled={busy} onClick={() => void deleteSelectedView()}>{t('db.deleteView', { name: selectedView.name })}</button>}
             </form>
             </details>
-            {viewLayout === 'LIST' ? <div className="database-list" aria-label={t('db.recordList')}>
+            {viewLayout === 'LIST' ? <div ref={holdRecords} className="database-list" aria-label={t('db.recordList')}>
               {visibleRecords.map((record) => {
                 const titleProperty = selected.properties.find((property) => property.id === 'name') ?? selected.properties.find((property) => property.type === 'text') ?? selected.properties[0];
-                return <article className="database-list__row" key={record.id}>
+                return <article data-flip-key={record.id} className="database-list__row" key={record.id}>
                   <div><h3>{String(record.values[titleProperty?.id ?? ''] ?? t('db.untitled'))}</h3><p>{selected.properties.filter((property) => property.id !== titleProperty?.id).slice(0, 3).map((property) => `${property.name}: ${propertyValueLabel(property, record.values[property.id])}`).join(' · ')}</p></div>
                   <time>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(record.updatedAt))}</time>
                 </article>;
@@ -690,10 +698,10 @@ export function DatabasesWorkspace() {
                   {!records.length && <p className="database-gallery-empty">{selected.recordTotal ? t('db.noDated') : t('db.addDated')}</p>}
                 </>;
               })()}
-            </section> : viewLayout === 'GALLERY' ? <div className="database-gallery" aria-label={t('db.gallery')}>
+            </section> : viewLayout === 'GALLERY' ? <div ref={holdRecords} className="database-gallery" aria-label={t('db.gallery')}>
               {visibleRecords.map((record) => {
                 const titleProperty = selected.properties.find((property) => property.id === 'name') ?? selected.properties.find((property) => property.type === 'text') ?? selected.properties[0];
-                return <article className="database-gallery-card" key={record.id}>
+                return <article data-flip-key={record.id} className="database-gallery-card" key={record.id}>
                   <div className="database-gallery-card__cover" aria-hidden="true"><span>AVEN</span></div>
                   <div className="database-gallery-card__content">
                     <h3>{String(record.values[titleProperty?.id ?? ''] ?? t('db.untitled'))}</h3>
@@ -710,7 +718,7 @@ export function DatabasesWorkspace() {
                 <button type="button" aria-label={t('db.nextMonth')} onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))}>›</button>
               </header>
               <div className="database-calendar__weekdays">{(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const).map((day) => <span key={day}>{t(`cal.wd.${day}` as Key)}</span>)}</div>
-              <div className="database-calendar__grid">{calendarDays.map((day) => {
+              <div ref={monthGridRef} className="database-calendar__grid">{calendarDays.map((day) => {
                 const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
                 const recordsForDay = visibleRecords.filter((record) => calendarDateKey(record.values[calendarPropertyId]) === key);
                 const titleProperty = selected.properties.find((property) => property.id === 'name') ?? selected.properties.find((property) => property.type === 'text');
@@ -722,12 +730,12 @@ export function DatabasesWorkspace() {
                   </article>)}</div>
                 </section>;
               })}</div>
-            </section> : viewLayout === 'BOARD' && boardPropertyId ? <div className="database-board" aria-label={t('db.boardAria')}>
+            </section> : viewLayout === 'BOARD' && boardPropertyId ? <div ref={holdRecords} className="database-board" aria-label={t('db.boardAria')}>
               {boardGroups.map((group) => {
                 const groupRecords = visibleRecords.filter((record) => String(record.values[boardPropertyId] ?? 'No status') === group);
                 return <section className="database-board-column" key={group} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const recordId = event.dataTransfer.getData('text/plain'); if (recordId) void moveBoardRecord(recordId, group); }}>
                   <header><h3>{group}</h3><span>{groupRecords.length}</span></header>
-                  <div className="database-board-cards">{groupRecords.map((record) => <article className="database-board-card" key={record.id} draggable={!busy} onDragStart={(event) => event.dataTransfer.setData('text/plain', record.id)}>
+                  <div className="database-board-cards">{groupRecords.map((record) => <article className="database-board-card" data-flip-key={record.id} key={record.id} draggable={!busy} onDragStart={(event) => event.dataTransfer.setData('text/plain', record.id)}>
                     <strong>{String(record.values.name ?? record.values[boardPropertyId] ?? t('db.untitled'))}</strong>
                     {selected.properties.filter((property) => property.id !== 'name' && property.id !== boardPropertyId).slice(0, 3).map((property) => <p key={property.id}><span>{property.name}</span>{propertyValueLabel(property, record.values[property.id])}</p>)}
                   </article>)}</div>
@@ -746,8 +754,8 @@ export function DatabasesWorkspace() {
                 <button type="button" onClick={() => setSelectedIds([])}>{t('db.clearSelection')}</button>
               </div>}
               <div className="database-table-scroll" role="region" aria-label={selected?.name ?? t('db.recordsAria')} tabIndex={0}><table className="database-table"><thead><tr><th><input type="checkbox" aria-label={t('db.selectAll')} checked={visibleRecords.length > 0 && visibleRecords.every((record) => selectedIds.includes(record.id))} onChange={(event) => setSelectedIds(event.target.checked ? visibleRecords.map((record) => record.id) : [])} /></th>{selected.properties.map((property) => <th key={property.id}>{property.name}</th>)}<th>{t('db.updated')}</th><th><span className="sr-only">{t('db.actions')}</span></th></tr></thead>
-              <tbody>
-                {visibleRecords.map((record) => <tr key={record.id}>
+              <tbody ref={holdRecords}>
+                {visibleRecords.map((record) => <tr key={record.id} data-flip-key={record.id}>
                   <td className="database-select"><input type="checkbox" aria-label={t('db.selectRecord')} checked={selectedIds.includes(record.id)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, record.id] : current.filter((id) => id !== record.id))} /></td>
                   {editingId === record.id ? <>
                     {selected.properties.map((property) => <td key={property.id}>{isComputed(property) ? <span className="database-formula-value">{property.type === 'rollup' ? 'Σ' : 'ƒ'} {propertyValueLabel(property, record.values[property.id])}</span> : property.type === 'relation' ? <select aria-label={property.name} multiple size={3} value={Array.isArray(draft[property.id]) ? draft[property.id] as string[] : []} onChange={(event) => setDraft((current) => ({ ...current, [property.id]: Array.from(event.target.selectedOptions, (option) => option.value) }))}>{(databases.find((database) => database.id === property.relatedDatabaseId)?.records ?? []).map((target) => <option key={target.id} value={target.id}>{String(target.values.name ?? 'Untitled record')}</option>)}</select> : property.type === 'status' ? <select aria-label={property.name} value={String(draft[property.id] ?? '')} onChange={(event) => setDraft((current) => ({ ...current, [property.id]: event.target.value || null }))}><option value="">{t('db.chooseStatus')}</option>{statusesOf(property).map((status) => <option key={status}>{status}</option>)}</select> : property.type === 'checkbox' ? <input aria-label={property.name} type="checkbox" checked={Boolean(draft[property.id])} onChange={(event) => setDraft((current) => ({ ...current, [property.id]: event.target.checked }))} /> : <input aria-label={property.name} type={property.type === 'number' ? 'number' : property.type === 'date' ? 'date' : 'text'} value={draft[property.id] == null ? '' : String(draft[property.id])} maxLength={property.type === 'text' ? 2000 : undefined} onChange={(event) => setDraft((current) => ({ ...current, [property.id]: event.target.value === '' ? null : property.type === 'number' ? Number(event.target.value) : event.target.value }))} />}</td>)}

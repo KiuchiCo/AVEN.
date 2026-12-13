@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFlip } from '../../motion/use-flip';
 import { useT } from '../../../i18n';
 import type { Key } from '../../../i18n/en';
 import { Icon } from '../../home-icons';
@@ -53,6 +54,8 @@ export function ProjectFiles() {
   const attachedIds = new Set((attachments ?? []).map((row) => row.file.id));
   const attachable = library.filter((file) => !attachedIds.has(file.id));
 
+  const table = useRef<HTMLDivElement>(null);
+  useFlip(table, shown.map((item) => item.key).join());
   async function run(action: () => Promise<unknown>, done?: string) {
     setWorking(true); clear();
     try { await action(); await load(); if (done) say(done); } catch (reason) { fail(new Error(messageOf(reason, 'Something went wrong.')), ''); } finally { setWorking(false); }
@@ -72,9 +75,9 @@ export function ProjectFiles() {
     {attachments === null ? <LoadingBlock rows={3} label={t('file.loading')} />
       : items.length === 0 ? <EmptyState art="folder" title={t('pw.noFilesTitle')} text={t('att.none')}>{canEdit && <label className="rd-btn"><Icon name="upload" size={18} />{t('file.upload')}<input type="file" multiple hidden onChange={(event) => { const picked = [...(event.target.files ?? [])]; event.target.value = ''; if (picked.length) void uploadAll(picked); }} /></label>}<Link className="rd-btn rd-btn--soft" href="/workspace/documents">{t('ph.createDoc')}</Link></EmptyState>
         : shown.length === 0 ? <p className="pw-muted">{t('file.noMatch')}</p>
-          : <div className="pw-table pw-table--files" role="table" aria-label={t('pw.tab.files')}>
+          : <div ref={table} className="pw-table pw-table--files" role="table" aria-label={t('pw.tab.files')}>
             <div className="pw-table__head" role="row"><span role="columnheader">{t('file.colName')}</span><span role="columnheader">{t('pw.type')}</span><span role="columnheader">{t('file.colSize')}</span><span role="columnheader">{t('file.colModified')}</span><span role="columnheader">{t('file.colBy')}</span><span role="columnheader"><span className="visually-hidden">{t('file.colActions')}</span></span></div>
-            {shown.map((item) => <div key={item.key} className="pw-table__row" role="row">
+            {shown.map((item) => <div key={item.key} data-flip-key={item.key} className="pw-table__row" role="row">
               <span role="cell" className="pw-table__task"><Icon name={item.kind === 'DOC' ? 'doc' : item.category === 'IMAGES' ? 'image' : 'paper'} size={18} />{item.kind === 'DOC' ? <Link href={`/workspace/documents/${item.key}`}>{item.name}</Link> : <strong>{item.name}{item.version && item.version > 1 ? <small> v{item.version}</small> : null}</strong>}</span>
               <span role="cell" data-label={t('pw.type')}>{item.kind === 'DOC' ? t('pw.document') : t(categoryLabel[item.category])}</span>
               <span role="cell" data-label={t('file.colSize')}>{item.kind === 'FILE' ? formatBytes(item.sizeBytes) : '—'}</span>
