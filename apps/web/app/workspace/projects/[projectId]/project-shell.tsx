@@ -12,6 +12,7 @@ import { NotFoundView } from '../../../shared/not-found-view';
 import { ProjectProvider, useProject } from '../project-context';
 import { LoadingBlock, Notice, PersonChip, StatusPill, formatDate } from '../project-ui';
 import { TaskDialog } from '../tasks/task-dialog';
+import { Celebration } from '../../motion/celebration';
 
 const tabs: { slug: string; label: Key; icon: IconName }[] = [
   { slug: '', label: 'pw.tab.overview', icon: 'grid' }, { slug: 'tasks', label: 'pw.tab.tasks', icon: 'checkCircle' }, { slug: 'milestones', label: 'pw.tab.milestones', icon: 'flag' },
@@ -31,14 +32,14 @@ export default function ProjectShell({ children }: { children: ReactNode }) {
 function Frame({ children }: { children: ReactNode }) {
   const t = useT();
   const pathname = usePathname();
-  const { project, tasks, milestones, team, error, notice, clear, taskDialog, openTask } = useProject();
+  const { project, tasks, milestones, team, error, notice, clear, taskDialog, openTask, completed } = useProject();
   const base = `/workspace/projects/${project.id}`;
   const counts: Record<string, number> = { tasks: tasks.length, milestones: milestones.length, team: team.length };
   return <div className="pw-page">
     <nav className="pw-crumbs" aria-label={t('pw.breadcrumb')}><Link href="/workspace/projects"><Icon name="back" size={16} />{t('pw.allProjects')}</Link></nav>
     <header className="pw-head">
       <div className="pw-head__text">
-        <div className="pw-head__title"><h1>{project.name}</h1><StatusPill status={project.status} /></div>
+        <div className="pw-head__title" style={{ position: 'relative' }}><h1>{project.name}</h1><StatusPill status={project.status} /><Celebration when={completed} /><Celebration when={project.status === 'COMPLETED'} /></div>
         <p className="pw-head__meta"><PersonChip name={project.owner.displayName} /><span><Icon name="calendar" size={15} />{project.dueAt ? t('pw.dueOn', { date: formatDate(project.dueAt, '') }) : t('ph.noDateSet')}</span></p>
       </div>
       <div className="pw-head__actions"><FavouriteStar kind="PROJECT" entityId={project.id} /><button type="button" className="rd-btn" onClick={() => openTask(null)} disabled={project.status === 'ARCHIVED'}><Icon name="plus" size={18} />{t('pw.newTask')}</button></div>

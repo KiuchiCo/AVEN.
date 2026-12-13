@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { usePeriodMotion } from '../../calendar/use-period-motion';
 import { useT } from '../../../i18n';
 import { Icon } from '../../home-icons';
 import { useProject } from '../project-context';
@@ -19,11 +20,13 @@ export function TaskCalendar({ rows }: { rows: Task[] }) {
   const title = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(new Date(cursor.year, cursor.month, 1));
   const weekdays = Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(new Date(2026, 5, 1 + index)));
   const shift = (by: number) => setCursor((current) => { const next = new Date(current.year, current.month + by, 1); return { year: next.getFullYear(), month: next.getMonth() }; });
+  const grid = useRef<HTMLDivElement>(null);
+  usePeriodMotion(grid, 'MONTH', `${cursor.year}-${String(cursor.month).padStart(2, '0')}`);
   const undated = rows.filter((task) => !task.dueAt);
   const dayTasks = byDay.get(day) ?? [];
   return <div className="pw-calendar">
     <div className="pw-calendar__bar"><h3 aria-live="polite">{title}</h3><div><button type="button" className="rd-iconbtn" aria-label={t('pw.prevMonth')} onClick={() => shift(-1)}><Icon name="chevron" size={16} /></button><button type="button" className="rd-btn rd-btn--soft rd-btn--small" onClick={() => { const now = new Date(); setCursor({ year: now.getFullYear(), month: now.getMonth() }); setDay(today); }}>{t('pw.today')}</button><button type="button" className="rd-iconbtn" aria-label={t('pw.nextMonth')} onClick={() => shift(1)}><Icon name="chevron" size={16} /></button></div></div>
-    <div className="pw-calendar__grid" role="grid" aria-label={title}>
+    <div ref={grid} className="pw-calendar__grid" role="grid" aria-label={title}>
       {weekdays.map((name) => <span key={name} className="pw-calendar__dow" role="columnheader">{name}</span>)}
       {weeks.flat().map((cell) => { const list = byDay.get(cell.key) ?? []; return <div key={cell.key} role="gridcell" className={`pw-calendar__cell${cell.inMonth ? '' : ' is-out'}${cell.key === today ? ' is-today' : ''}${cell.key === day ? ' is-picked' : ''}`}>
         <button type="button" className="pw-calendar__day" aria-label={`${cell.key}, ${t('pj.taskMany', { n: list.length })}`} aria-pressed={cell.key === day} onClick={() => setDay(cell.key)}>{cell.day}{list.length > 0 && <b>{list.length}</b>}</button>

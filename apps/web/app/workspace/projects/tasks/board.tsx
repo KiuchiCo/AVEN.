@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useFlip } from '../../motion/use-flip';
 import { useT } from '../../../i18n';
 import { TaskBadges } from '../../task-badges';
 import { Icon, type IconName } from '../../home-icons';
@@ -62,14 +63,16 @@ export function Board({ rows }: { rows: Task[] }) {
     setBusy(true); clear();
     try { await saveTaskFields(task, { status }); } catch (reason) { fail(reason, 'Could not update the task.'); } finally { setBusy(false); }
   }
-  return <div className="pw-board">{taskStatuses.map((status) => {
+  const board = useRef<HTMLDivElement>(null);
+  useFlip(board, rows.map((task) => `${task.id}:${task.status}`).join());
+  return <div ref={board} className="pw-board">{taskStatuses.map((status) => {
     const records = rows.filter((task) => task.status === status);
     const meta = columnMeta[status];
     return <section key={status} className={`pw-column${over === status ? ' is-over' : ''}`} aria-label={t('pj.columnAria', { title: t(taskStatusKey[status]), n: records.length })}
       onDragOver={(event) => { if (!archived) { event.preventDefault(); setOver(status); } }} onDragLeave={() => setOver((current) => (current === status ? '' : current))} onDrop={(event) => { event.preventDefault(); void drop(status, event.dataTransfer.getData('text/plain')); }}>
       <h3><span><Icon name={meta.icon} size={18} />{t(taskStatusKey[status])}</span><b>{records.length}</b></h3>
       <div className="pw-column__cards">
-        {records.length === 0 ? <EmptyState art={meta.art} compact title={t(meta.empty)} text={t(meta.text)} /> : records.map((task) => <article key={task.id} className="pw-task" draggable={!archived} onDragStart={(event) => event.dataTransfer.setData('text/plain', task.id)}>
+        {records.length === 0 ? <EmptyState art={meta.art} compact title={t(meta.empty)} text={t(meta.text)} /> : records.map((task) => <article key={task.id} data-flip-key={task.id} className="pw-task" draggable={!archived} onDragStart={(event) => event.dataTransfer.setData('text/plain', task.id)}>
           <div className="pw-task__top"><SelectBox task={task} /><Link href={`/workspace/tasks/${task.id}`} className="pw-task__title">{task.title}</Link><button type="button" className="rd-iconbtn" aria-label={t('pw.editNamed', { title: task.title })} onClick={() => openTask(task)}><Icon name="edit" size={16} /></button></div>
           <TaskBadges task={task} />
           {task.labels.length > 0 && <span className="pw-labels">{task.labels.map((label) => <em key={label}>#{label}</em>)}</span>}

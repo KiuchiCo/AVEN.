@@ -71,8 +71,8 @@ export function Modal({ title, onClose, children, footer, size = 'md', descripti
     const [start, end] = [items[0], items[items.length - 1]];
     if (event.shiftKey && document.activeElement === start) { event.preventDefault(); end.focus(); } else if (!event.shiftKey && document.activeElement === end) { event.preventDefault(); start.focus(); }
   }
-  return createPortal(<div className="pw-modal" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }} onKeyDown={keys}>
-    <div ref={panel} className={`pw-modal__panel pw-modal__panel--${size}`} role="dialog" aria-modal="true" aria-labelledby={`${id}-t`} aria-describedby={description ? `${id}-d` : undefined}>
+  return createPortal(<div className="pw-modal mo-fade" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }} onKeyDown={keys}>
+    <div ref={panel} className={`pw-modal__panel pw-modal__panel--${size} mo-modal`} role="dialog" aria-modal="true" aria-labelledby={`${id}-t`} aria-describedby={description ? `${id}-d` : undefined}>
       <header><div><h2 id={`${id}-t`}>{title}</h2>{description && <p id={`${id}-d`}>{description}</p>}</div><button type="button" className="rd-iconbtn" aria-label={t('blk.close')} onClick={onClose}><Icon name="close" size={18} /></button></header>
       <div className="pw-modal__body">{children}</div>
       {footer && <footer>{footer}</footer>}
@@ -100,7 +100,7 @@ export function ProjectCard({ project }: { project: Project }) {
   const t = useT();
   const progress = percent(project.completedCount, project.taskCount);
   const overdue = project.dueAt && project.status !== 'COMPLETED' && project.status !== 'ARCHIVED' && project.dueAt.slice(0, 10) < new Date().toISOString().slice(0, 10);
-  return <Link className="pw-card" href={`/workspace/projects/${project.id}`}>
+  return <Link className="pw-card" data-flip-key={project.id} href={`/workspace/projects/${project.id}`}>
     <span className="pw-card__top"><StatusPill status={project.status as ProjectStatus} /><span className="pw-card__updated">{t('pw.updated', { date: formatDate(project.updatedAt, '') })}</span></span>
     <strong className="pw-card__name">{project.name}</strong>
     <span className="pw-card__desc">{project.description || t('pj.defaultDesc')}</span>

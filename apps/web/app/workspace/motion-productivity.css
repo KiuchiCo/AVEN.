@@ -1,1 +1,60 @@
-/* Agent 3: tasks, projects, calendar, documents, databases. */
+/* Agent 3: tasks, projects, calendar, documents, databases. Tokens and keyframes are in motion.css.
+ * Nothing here may animate inside .ProseMirror: its nodes are rebuilt while typing. */
+
+/* Menus and popovers. No scale: the document popover measures itself as it opens. */
+@keyframes prod-drop { from { opacity: 0; translate: 0 calc(-1 * var(--mo-shift-s)); } }
+.dl-popover, .pw-menu__panel, .task-filters__panel, .document-export .rd-menu__list, .aven-find-bar, .et-linkfloat, .document-slash,
+.task-list-page .rd-menu__list, .calendar-page .rd-menu__list { animation: prod-drop var(--mo-dur-dropdown) var(--mo-ease-out) backwards; }
+
+/* A tab, a view or a disclosed section that has just appeared. */
+.pw-content > *, .pw-filters, .document-studio__sidebar, .document-studio__panel, .task-board, .rd-groups, .dl-list, .dl-grid,
+.pw-content .pw-board, .pw-content .pw-table, .pw-content .pw-calendar,
+.database-list, .database-board, .database-gallery, .database-calendar, .database-timeline, .database-chart, .database-table-scroll,
+.database-relation-map, .task-edit-panel.is-open .task-edit-panel__form,
+.pw-more[open] > :not(summary), .database-settings[open] > :not(summary) { animation: mo-fade var(--mo-dur-tab) var(--mo-ease-out) backwards; }
+
+/* Selection toolbars and confirmations that appear in place. */
+.pw-bulkbar, .dl-bulk, .database-bulk-bar, .task-undo:not(:empty), .calendar-moved:not(:empty),
+.pw-notice, .calendar-import-summary, .database-import-notice { animation: mo-rise var(--mo-dur-dropdown) var(--mo-ease-out) backwards; }
+
+/* Task completion. The line is always there on My Tasks, only its colour arrives, so it can fade in. */
+.task-list-page .rd-taskrow h4 a, .task-subtasks li a, .task-checklist-row > label span { transition: color var(--mo-dur-tab); }
+/* The line fades in only on the way to done: otherwise leaving a hovered open title would flash a strikethrough. */
+.task-list-page .rd-taskrow.is-done h4 a, .task-subtasks li.is-done a, .task-checklist-row.is-complete > label span { transition: color var(--mo-dur-tab), text-decoration-color var(--mo-dur-tab); }
+.task-list-page .rd-taskrow:not(.is-done) h4 a:not(:hover), .task-subtasks li:not(.is-done) a:not(:hover),
+.task-checklist-row:not(.is-complete) > label span { text-decoration-line: line-through; text-decoration-color: transparent; }
+.task-list-page .rd-check, .task-subtasks input[type='checkbox'], .task-checklist-row input[type='checkbox'], .pw-check input { transition: var(--mo-t-press); }
+.task-list-page .rd-check:active:not(:disabled), .task-subtasks input[type='checkbox']:active:not(:disabled), .pw-check input:active:not(:disabled) { scale: var(--mo-scale-press); }
+/* Out of flow: these parents are grids with a gap. */
+.task-list-panel, .workspace-content .task-detail { position: relative; }
+.task-celebrate { position: absolute; top: 96px; left: 50%; }
+
+/* Status and priority changes. */
+.task-list-page .rd-pill, .pw-page .rd-pill, .pw-chip { transition: background-color var(--mo-dur-tab), color var(--mo-dur-tab), border-color var(--mo-dur-tab); }
+
+/* Drop targets and dragging: colour and opacity only, never a transform on anything that can be dragged. */
+.pw-column, .database-board-column, .aven-calendar__day, .aven-calendar__week-grid > section { transition: background-color var(--mo-dur-hover), border-color var(--mo-dur-hover), outline-color var(--mo-dur-hover); }
+.aven-calendar__item, .aven-calendar__week-event { transition: opacity var(--mo-dur-hover); }
+.calendar-drag-ghost { animation: mo-fade var(--mo-dur-tooltip) var(--mo-ease-out) backwards; }
+
+/* Calendar. The wrapper that slides between periods keeps the spacing its children had. */
+.calendar-period { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; min-width: 0; }
+.calendar-period > * { min-width: 0; }
+.aven-calendar__day.is-today time, .aven-calendar__week-grid > section.is-today .aven-calendar__week-date strong,
+.pw-calendar__cell.is-today .pw-calendar__day { animation: mo-pop var(--mo-dur-modal) var(--mo-spring) backwards; }
+.calendar-filters button, .aven-calendar__view-switch button { transition: background-color var(--mo-dur-hover), color var(--mo-dur-hover), var(--mo-t-press); }
+.calendar-filters button:active, .aven-calendar__view-switch button:active { scale: var(--mo-scale-press); }
+
+/* Editor chrome. */
+.et-btn { transition: background-color var(--mo-dur-hover), border-color var(--mo-dur-hover), var(--mo-t-press); }
+.et-btn:active:not(:disabled) { scale: var(--mo-scale-press); }
+.document-studio__tabs button, .document-studio__panel li button { transition: color var(--mo-dur-hover), background-color var(--mo-dur-hover), border-color var(--mo-dur-hover); }
+.dh-status { transition: color var(--mo-dur-tab); }
+.dh-status--saved i { animation: mo-pop var(--mo-dur-modal) var(--mo-spring) backwards; }
+
+/* Progress, workload, timeline and chart bars. */
+.workspace-app .pw-progress i, .workspace-app .pw-load__bar i, .database-chart__row i { transition: width var(--mo-dur-layout) var(--mo-ease-out); }
+.pw-progress i, .pw-load__bar i, .database-chart__row i, .gantt__row:nth-child(-n + 13) .gantt__bar:not(.gantt__bar--marker) { animation: mo-grow-x var(--mo-dur-chart) var(--mo-ease-out) backwards; transform-origin: left; }
+
+/* CountUp wraps the number in spans, which the stat card would style as its label. */
+.pw-page .rd-stat strong span { display: inline; margin: 0; color: inherit; font: inherit; }
