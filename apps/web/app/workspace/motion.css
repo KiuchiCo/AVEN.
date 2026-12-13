@@ -1,0 +1,130 @@
+/*
+ * Motion for the signed-in workspace only (imported by workspace/layout.tsx, never globals.css). See motion/README.md.
+ * Tokens sit on :root, gated on the shell being there, because dialogs, popovers and tooltips are drawn outside .workspace-app.
+ */
+:root:has(.workspace-app) {
+  --mo-dur-press: 100ms;
+  --mo-dur-hover: 150ms;
+  --mo-dur-tooltip: 140ms;
+  --mo-dur-dropdown: 180ms;
+  --mo-dur-tab: 220ms;
+  --mo-dur-modal: 260ms;
+  --mo-dur-exit: 160ms;
+  --mo-dur-layout: 260ms;
+  --mo-dur-page: 240ms;
+  --mo-dur-intro: 500ms;
+  --mo-dur-dashboard: 400ms;
+  --mo-dur-chart: 550ms;
+  --mo-dur-celebrate: 700ms;
+  --mo-stagger: 40ms;
+
+  --mo-ease-out: cubic-bezier(.22, 1, .36, 1);
+  --mo-ease-in: cubic-bezier(.55, 0, 1, .45);
+  --mo-ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --mo-spring: cubic-bezier(.34, 1.4, .64, 1);
+  --mo-spring-soft: cubic-bezier(.3, 1.15, .6, 1);
+
+  --mo-shift-s: 4px;
+  --mo-shift-m: 8px;
+  --mo-shift-l: 16px;
+  --mo-scale-from: .97;
+  --mo-scale-press: .97;
+  --mo-lift: -2px;
+  /* Transition segments, to append to a component's own list: transition: border-color .15s, var(--mo-t-press); */
+  --mo-t-press: scale var(--mo-dur-press) var(--mo-ease-out);
+  --mo-t-lift: translate var(--mo-dur-hover) var(--mo-ease-out);
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root:has(.workspace-app) {
+    --mo-spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1);
+    --mo-spring-soft: linear(0, .013, .049 4%, .18 8.3%, .62 19%, .83 27%, .95 36%, 1.012 46%, 1.022 55%, 1.008 72%, 1);
+  }
+}
+
+/* Balanced: feedback and layout movement stay; stagger, counting, chart growth, celebrations and the long entrance go. */
+:root:has(.workspace-app[data-motion='balanced']) {
+  --mo-stagger: 0ms;
+  --mo-dur-intro: var(--mo-dur-page);
+  --mo-dur-chart: 1ms;
+  --mo-dur-celebrate: 1ms;
+}
+
+/* Minimal: nothing travels or grows; a very short fade still shows that something changed. */
+:root:has(.workspace-app[data-motion='minimal']) {
+  --mo-dur-press: 1ms; --mo-dur-hover: 80ms; --mo-dur-tooltip: 80ms; --mo-dur-dropdown: 80ms; --mo-dur-tab: 80ms; --mo-dur-modal: 80ms;
+  --mo-dur-exit: 1ms; --mo-dur-layout: 1ms; --mo-dur-page: 80ms; --mo-dur-intro: 80ms; --mo-dur-dashboard: 80ms; --mo-dur-chart: 1ms; --mo-dur-celebrate: 1ms;
+  --mo-stagger: 0ms; --mo-spring: ease-out; --mo-spring-soft: ease-out;
+  --mo-shift-s: 0px; --mo-shift-m: 0px; --mo-shift-l: 0px; --mo-scale-from: 1; --mo-scale-press: 1; --mo-lift: 0px;
+}
+
+/* The system setting always means minimal. Keep this after the level blocks and in step with the one above. */
+@media (prefers-reduced-motion: reduce) {
+  :root:has(.workspace-app[data-motion]) {
+    --mo-dur-press: 1ms; --mo-dur-hover: 80ms; --mo-dur-tooltip: 80ms; --mo-dur-dropdown: 80ms; --mo-dur-tab: 80ms; --mo-dur-modal: 80ms;
+    --mo-dur-exit: 1ms; --mo-dur-layout: 1ms; --mo-dur-page: 80ms; --mo-dur-intro: 80ms; --mo-dur-dashboard: 80ms; --mo-dur-chart: 1ms; --mo-dur-celebrate: 1ms;
+    --mo-stagger: 0ms; --mo-spring: ease-out; --mo-spring-soft: ease-out;
+    --mo-shift-s: 0px; --mo-shift-m: 0px; --mo-shift-l: 0px; --mo-scale-from: 1; --mo-scale-press: 1; --mo-lift: 0px;
+  }
+}
+
+/* Entrances only fill `backwards`: a transform left behind would trap position: fixed children. */
+@keyframes mo-fade { from { opacity: 0; } }
+@keyframes mo-rise { from { opacity: 0; translate: 0 var(--mo-shift-m); } }
+@keyframes mo-drop { from { opacity: 0; translate: 0 calc(-1 * var(--mo-shift-s)); scale: var(--mo-scale-from); } }
+@keyframes mo-pop { from { opacity: 0; translate: 0 var(--mo-shift-m); scale: var(--mo-scale-from); } }
+@keyframes mo-out { to { opacity: 0; translate: 0 var(--mo-shift-s); } }
+@keyframes mo-grow-y { from { scale: 1 0; } }
+@keyframes mo-grow-x { from { scale: 0 1; } }
+
+/*
+ * Every page fades in; a new page is new DOM, so nothing is remounted and navigation is never held. Opacity only, because a
+ * moving page root would carry its position: fixed children (drawers, hints) with it. Zero specificity: any page may override.
+ */
+:where(.workspace-app .workspace-content) > * { animation: mo-fade var(--mo-dur-page) var(--mo-ease-out) backwards; }
+:where(.workspace-app[data-entrance='intro'] .workspace-content) > * { animation-duration: var(--mo-dur-intro); }
+
+/* The classes weigh no more than one class, so a component can adjust them. */
+:where(:root:has(.workspace-app)) {
+  .mo-enter { animation: mo-rise var(--mo-dur-page) var(--mo-ease-out) backwards; }
+  .mo-fade { animation: mo-fade var(--mo-dur-tab) var(--mo-ease-out) backwards; }
+  .mo-dashboard { animation: mo-rise var(--mo-dur-dashboard) var(--mo-ease-out) backwards; }
+  .mo-dropdown { animation: mo-drop var(--mo-dur-dropdown) var(--mo-ease-out) backwards; transform-origin: top; }
+  .mo-tooltip { animation: mo-fade var(--mo-dur-tooltip) var(--mo-ease-out) backwards; }
+  .mo-modal { animation: mo-pop var(--mo-dur-modal) var(--mo-spring-soft) backwards; }
+
+  /* Children arrive one after another; from the ninth on they arrive together. */
+  .mo-stagger > * { animation: mo-rise var(--mo-dur-dashboard) var(--mo-ease-out) backwards; animation-delay: calc(var(--mo-stagger) * 8); }
+  .mo-stagger > :nth-child(1) { animation-delay: 0ms; }
+  .mo-stagger > :nth-child(2) { animation-delay: var(--mo-stagger); }
+  .mo-stagger > :nth-child(3) { animation-delay: calc(var(--mo-stagger) * 2); }
+  .mo-stagger > :nth-child(4) { animation-delay: calc(var(--mo-stagger) * 3); }
+  .mo-stagger > :nth-child(5) { animation-delay: calc(var(--mo-stagger) * 4); }
+  .mo-stagger > :nth-child(6) { animation-delay: calc(var(--mo-stagger) * 5); }
+  .mo-stagger > :nth-child(7) { animation-delay: calc(var(--mo-stagger) * 6); }
+  .mo-stagger > :nth-child(8) { animation-delay: calc(var(--mo-stagger) * 7); }
+
+  .mo-grow-y { animation: mo-grow-y var(--mo-dur-chart) var(--mo-ease-out) backwards; transform-origin: bottom; }
+  .mo-grow-x { animation: mo-grow-x var(--mo-dur-chart) var(--mo-ease-out) backwards; transform-origin: left; }
+
+  .mo-press, .mo-lift { transition: var(--mo-t-press), var(--mo-t-lift); }
+  .mo-press:active:not(:disabled) { scale: var(--mo-scale-press); }
+  .mo-lift:hover { translate: 0 var(--mo-lift); }
+
+  .mo-celebrate { position: absolute; top: 50%; left: 50%; width: 0; height: 0; pointer-events: none; z-index: 5; }
+  .mo-celebrate i { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--aven-bronze, #a48766); opacity: 0; animation: mo-spark var(--mo-dur-celebrate) var(--mo-ease-out); }
+  .mo-celebrate i:nth-child(even) { width: 4px; height: 4px; background: var(--m-focus, #a48766); }
+  .mo-celebrate i:nth-child(1) { --x: 0px; --y: -34px; }
+  .mo-celebrate i:nth-child(2) { --x: 24px; --y: -24px; }
+  .mo-celebrate i:nth-child(3) { --x: 34px; --y: 0px; }
+  .mo-celebrate i:nth-child(4) { --x: 24px; --y: 24px; }
+  .mo-celebrate i:nth-child(5) { --x: 0px; --y: 34px; }
+  .mo-celebrate i:nth-child(6) { --x: -24px; --y: 24px; }
+  .mo-celebrate i:nth-child(7) { --x: -34px; --y: 0px; }
+  .mo-celebrate i:nth-child(8) { --x: -24px; --y: -24px; }
+}
+/* usePresence: on the way out, and out of the pointer's way. Heavier on purpose: it must beat a component's own animation. */
+:root:has(.workspace-app) [data-state='closing'] { pointer-events: none; animation: mo-out var(--mo-dur-exit) var(--mo-ease-in) forwards; }
+:root:has(.workspace-app) [data-state='closing'] * { pointer-events: none; }
+
+@keyframes mo-spark { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: var(--x) var(--y); scale: .4; } }

@@ -22,6 +22,7 @@ import { NavIcon } from './nav-icon';
 import { DockProvider, WorkspaceDock, useDockState } from './dock';
 import { ExperienceProvider } from './experience-context';
 import { ExperienceNotes } from './experience-notes';
+import { MotionProvider, useIntro, useMotionState } from './motion/use-motion';
 
 const WorkspaceContext = createContext<WorkspaceSession | null>(null);
 const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
@@ -41,6 +42,8 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
   const pathname = usePathname();
   const router = useRouter();
   const dock = useDockState(session.user.dockPosition);
+  const motion = useMotionState(session.user.motionLevel);
+  const intro = useIntro();
   const [createOpen, setCreateOpen] = useState(false);
   const createRef = useRef<HTMLDivElement>(null);
   const { getToken } = useAuth();
@@ -106,9 +109,10 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
       <TaskSyncProvider>
       <NativeEvents />
       <TooltipLayer />
+      <MotionProvider value={motion}>
       <DockProvider value={dock}>
       <ExperienceProvider language={session.user.language}>
-      <div className="workspace-app" data-dock={dock.position}>
+      <div className="workspace-app" data-dock={dock.position} data-motion={motion.saved} data-entrance={intro ? 'intro' : undefined}>
         <a className="workspace-skip" href="#workspace-content">{t('shell.skip')}</a>
         <div className="workspace-main">
           <header className="workspace-topbar">
@@ -138,7 +142,7 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
                 {t('shell.create')} <svg className="workspace-create-button__chevron" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
               </button>
               {createOpen && (
-                <div id="workspace-create-menu" className="workspace-create-menu">
+                <div id="workspace-create-menu" className="workspace-create-menu mo-dropdown">
                   <p>{t('shell.createHint')}</p>
                   <Link href="/workspace/projects" onClick={() => setCreateOpen(false)}><NavIcon name="projects" /> {t('nav.projects')}</Link>
                   <Link href="/workspace/tasks" onClick={() => setCreateOpen(false)}><NavIcon name="tasks" /> {t('shell.createTasks')}</Link>
@@ -165,6 +169,7 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
       </div>
       </ExperienceProvider>
       </DockProvider>
+      </MotionProvider>
       </TaskSyncProvider>
       </FavouritesProvider>
       </LanguageProvider>

@@ -9,6 +9,7 @@ import { DeleteWorkspaceCard } from './delete-workspace-card';
 import { DeviceCard } from './device-card';
 import { LanguageCard } from './language-card';
 import { DockCard } from './dock-card';
+import { MotionCard } from './motion-card';
 import { MyDataCard } from './my-data-card';
 import { PermissionsCard } from './permissions-card';
 import { PushCard } from './push-card';
@@ -114,6 +115,7 @@ export default function WorkspaceSettingsPage() {
     <AccountSettings />
     <ThemeCard />
     <DockCard />
+    <MotionCard />
     <LanguageCard />
     <TimeZoneCard />
     <PushCard />

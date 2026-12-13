@@ -6,12 +6,13 @@ import { pickLanguage, translate } from '../i18n/core';
 import { requestLanguage } from '../i18n/request-language';
 import { AuthSetupNotice } from '../auth-setup-notice';
 import { WorkspaceShell } from './workspace-shell';
+import './motion.css';
 import { WithClerk } from '../clerk-provider';
 import { InitialTokenProvider } from './use-token';
 import { withOneRetry } from './bootstrap-retry';
 
 export interface WorkspaceSession {
-  user: { id: string; displayName: string; email: string; timeZone?: string | null; language?: string | null; dockPosition?: string | null };
+  user: { id: string; displayName: string; email: string; timeZone?: string | null; language?: string | null; dockPosition?: string | null; motionLevel?: string | null };
   workspace: { id: string; name: string; role: string | null; memberCount?: number; isPersonal?: boolean };
 }
 
