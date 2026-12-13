@@ -7,7 +7,7 @@ Command: `E2E_PERF=1 E2E_WEB_PROD=1 E2E_PERF_TASKS=5000 E2E_PERF_LABEL=motion-af
 
 - The machine was heavily loaded both times. After run: load 61.68 71.25 68.86 at start, 78.62 91.73 76.05 at end. The baseline did not record a number.
 - LCP, TBT, long tasks and input latency move with load. Screens improved and worsened by several times in both directions, so these show **no conclusion**, neither a gain nor a regression.
-- JS KB is close to deterministic and can be trusted. Heap per screen is cumulative over one browser session and swings with garbage collection; use the memory test instead.
+- JS KB is close to deterministic where a screen's requests and prefetches match between runs. Heap per screen is cumulative over one browser session and swings with garbage collection; use the memory test instead.
 - The baseline was taken **after** the motion foundation had merged (tokens, provider, page fade). The comparison does not show the foundation's own cost.
 
 ## Before → after
@@ -37,7 +37,7 @@ Command: `E2E_PERF=1 E2E_WEB_PROD=1 E2E_PERF_TASKS=5000 E2E_PERF_LABEL=motion-af
 
 ## Readings
 
-- JS: about +1 KB or less on every screen except the document editor, +18.7 KB (684.77 → 703.47, API requests 9 → 11). The cause was not investigated.
+- JS: about +1 KB or less on every screen except the document editor, +18.7 KB (684.77 → 703.47, API requests 9 → 11). The editor also had more prefetches (20 → 31) and API data (37 → 61 KB) in the after run, so the extra JS is probably timing-dependent loading; not confirmed.
 - CLS: unchanged except settings (0.29 → 0) and task detail (0.09 → 0.1). Causes not investigated.
 - Memory (6 rounds of navigation): heap 18.6 MB → 18.6 MB after idle, 27 window listeners and 0 intervals in both. No leak visible.
 - Interactions: "complete a task" input latency 152 → 312 ms and "type a search" 96 → 168 ms; "open a task" 80 → 48 ms. Probably noise, but re-measure the first two on a quiet machine.
