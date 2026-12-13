@@ -21,7 +21,7 @@ Page and card entrances, staggered dashboards, reorder glides (lists of 50 items
 None added. CSS and the Web Animations API only.
 
 ## 7. Performance
-Interaction latency is at or below the old build for all six timed interactions. The first version of the overhaul was not: completing a task took 136 ms against 88 ms, because a CSS `:has()` gate restyled the whole page on every change. Fixed (72 ms) and guarded by a test. No memory leak seen; about 1 KB more JavaScript per screen (document editor about 19 KB more). Page-load timings were taken on a loaded machine and show nothing either way. **60 FPS is not verified.**
+None of the six timed interactions is slower than the old build; small differences are within noise. The first version of the overhaul was not: completing a task took 136 ms against 88 ms, because a CSS `:has()` gate restyled the whole page on every change. Fixed (72 ms) and guarded by a test. No memory leak seen; about 1 KB more JavaScript per screen (document editor about 19 KB more). Page-load timings were taken on a loaded machine and show nothing either way. **60 FPS is not verified.**
 
 ## 8. Accessibility
 Reduce-motion and Minimal remove movement; entrances never leave content hidden; count-ups give screen readers the final value; decorative bursts are hidden from them. Checked by code review and the browser suite, not with a screen reader.
