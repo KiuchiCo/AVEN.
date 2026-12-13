@@ -18,12 +18,16 @@
 .pw-notice, .calendar-import-summary, .database-import-notice { animation: mo-rise var(--mo-dur-dropdown) var(--mo-ease-out) backwards; }
 
 /* Task completion. The line is always there on My Tasks, only its colour arrives, so it can fade in. */
-.task-list-page .rd-taskrow h4 a, .task-subtasks li a, .task-checklist-row > label span { transition: color var(--mo-dur-tab), text-decoration-color var(--mo-dur-tab); }
+.task-list-page .rd-taskrow h4 a, .task-subtasks li a, .task-checklist-row > label span { transition: color var(--mo-dur-tab); }
+/* The line fades in only on the way to done: otherwise leaving a hovered open title would flash a strikethrough. */
+.task-list-page .rd-taskrow.is-done h4 a, .task-subtasks li.is-done a, .task-checklist-row.is-complete > label span { transition: color var(--mo-dur-tab), text-decoration-color var(--mo-dur-tab); }
 .task-list-page .rd-taskrow:not(.is-done) h4 a:not(:hover), .task-subtasks li:not(.is-done) a:not(:hover),
 .task-checklist-row:not(.is-complete) > label span { text-decoration-line: line-through; text-decoration-color: transparent; }
 .task-list-page .rd-check, .task-subtasks input[type='checkbox'], .task-checklist-row input[type='checkbox'], .pw-check input { transition: var(--mo-t-press); }
 .task-list-page .rd-check:active:not(:disabled), .task-subtasks input[type='checkbox']:active:not(:disabled), .pw-check input:active:not(:disabled) { scale: var(--mo-scale-press); }
-.task-celebrate { position: relative; display: block; height: 0; }
+/* Out of flow: these parents are grids with a gap. */
+.task-list-panel, .workspace-content .task-detail { position: relative; }
+.task-celebrate { position: absolute; top: 96px; left: 50%; }
 
 /* Status and priority changes. */
 .task-list-page .rd-pill, .pw-page .rd-pill, .pw-chip { transition: background-color var(--mo-dur-tab), color var(--mo-dur-tab), border-color var(--mo-dur-tab); }
@@ -33,7 +37,9 @@
 .aven-calendar__item, .aven-calendar__week-event { transition: opacity var(--mo-dur-hover); }
 .calendar-drag-ghost { animation: mo-fade var(--mo-dur-tooltip) var(--mo-ease-out) backwards; }
 
-/* Calendar. */
+/* Calendar. The wrapper that slides between periods keeps the spacing its children had. */
+.calendar-period { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; min-width: 0; }
+.calendar-period > * { min-width: 0; }
 .aven-calendar__day.is-today time, .aven-calendar__week-grid > section.is-today .aven-calendar__week-date strong,
 .pw-calendar__cell.is-today .pw-calendar__day { animation: mo-pop var(--mo-dur-modal) var(--mo-spring) backwards; }
 .calendar-filters button, .aven-calendar__view-switch button { transition: background-color var(--mo-dur-hover), color var(--mo-dur-hover), var(--mo-t-press); }

@@ -62,10 +62,10 @@ export function ProjectsDirectory() {
 
     {tab === 'PROJECTS' ? <>
       <StatRow columns={4} label={t('pw.directoryStats')}>
-        <StatCard icon="folder" value={<CountUp value={counts.total} />} label={t('pw.totalProjects')} />
-        <StatCard icon="refresh" tone="blue" value={<CountUp value={counts.inProgress} />} label={t('pj.s.inProgress')} />
-        <StatCard icon="checkCircle" tone="green" value={<CountUp value={counts.completed} />} label={t('pj.s.completed')} />
-        <StatCard icon="clock" tone="violet" value={<CountUp value={counts.onHold} />} label={t('pj.s.onHold')} />
+        <StatCard icon="folder" value={loading ? counts.total : <CountUp value={counts.total} />} label={t('pw.totalProjects')} />
+        <StatCard icon="refresh" tone="blue" value={loading ? counts.inProgress : <CountUp value={counts.inProgress} />} label={t('pj.s.inProgress')} />
+        <StatCard icon="checkCircle" tone="green" value={loading ? counts.completed : <CountUp value={counts.completed} />} label={t('pj.s.completed')} />
+        <StatCard icon="clock" tone="violet" value={loading ? counts.onHold : <CountUp value={counts.onHold} />} label={t('pj.s.onHold')} />
       </StatRow>
       <div className="pw-toolbar">
         <label className="pw-search"><Icon name="search" size={16} /><span className="visually-hidden">{t('pj.search')}</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('pw.searchProjects')} /></label>

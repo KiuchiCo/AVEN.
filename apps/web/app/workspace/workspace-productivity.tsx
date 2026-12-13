@@ -209,6 +209,7 @@ export function MyTasksWorkspace() {
   // Set only once the server has accepted a completion; `freshId` marks the task just added.
   const [celebrate, setCelebrate] = useState(false);
   const [freshId, setFreshId] = useState('');
+  useEffect(() => { if (!freshId) return; const timer = window.setTimeout(() => setFreshId(''), 4000); return () => window.clearTimeout(timer); }, [freshId]);
   const groupList = useRef<HTMLDivElement>(null);
   const toggleDone = (task: TaskRecord, done: boolean) => { void updateStatus(task.id, done ? 'COMPLETED' : 'TODO'); setJustDone(done && filter === 'OPEN' ? { id: task.id, title: task.title } : null); };
   const [filter, setFilter] = useState('OPEN');

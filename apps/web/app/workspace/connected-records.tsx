@@ -207,7 +207,8 @@ export function CalendarWorkspace() {
 
   const period = useRef<HTMLDivElement>(null);
   usePeriodMotion(period, calendarView, calendarView === 'MONTH' ? localDateKey(month) : calendarView === 'WEEK' ? localDateKey(weekStart) : calendarView === 'DAY' ? selectedDate : '');
-  const [freshEventId, setFreshEventId] = useState('');
+  const [freshEventId, setFreshEventId] = useState(''); // cleared soon, so coming back to the month does not replay the entrance
+  useEffect(() => { if (!freshEventId) return; const timer = window.setTimeout(() => setFreshEventId(''), 2000); return () => window.clearTimeout(timer); }, [freshEventId]);
   function moveMonth(offset: number) {
     const step = calendarView === 'DAY' ? 1 : calendarView === 'WEEK' ? 7 : 1;
     const nextDate = new Date(selectedLocalDate);
@@ -363,7 +364,7 @@ export function CalendarWorkspace() {
             <label className="rd-inline calendar-type-select">{t('cal.typeFilter')}<select className="rd-select" value={eventTypeFilter} disabled={!showEvents} onChange={(event) => setEventTypeFilter(event.target.value as 'ALL' | CalendarEventType)}>{(['ALL','MEETING','FOCUS','PERSONAL','REMINDER','OTHER'] as const).map((type) => <option key={type} value={type}>{type === 'ALL' ? t('cal.allTypes') : typeLabel(type)}</option>)}</select></label>
             </div>
             <p className="calendar-drag-hint">{t(calendarView === 'DAY' ? 'cal.dragHintDay' : 'cal.dragHint')}</p>
-            <div ref={period}>
+            <div ref={period} className="calendar-period">
             {loading ? <p className="productivity-message">{t('cal.loading')}</p> : calendarView === 'MONTH' ? <>
               <div className="aven-calendar__weekdays">{(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const).map((day) => <span key={day}>{t(`cal.wd.${day}` as Key)}</span>)}</div>
               <div className="aven-calendar__grid">{monthDays.map((date) => {
