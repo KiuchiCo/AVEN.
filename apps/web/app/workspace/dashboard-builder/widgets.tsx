@@ -7,6 +7,7 @@ import { useT } from '../../i18n';
 import type { Key } from '../../i18n/en';
 import { expandCalendarEvent, localDateKey, type ExpandableEvent } from '../calendar-expand';
 import { useAction } from '../intelligence/hub';
+import { CountUp } from '../motion/count-up';
 import { Pill } from '../ui';
 import { useWorkspaceSession } from '../workspace-shell';
 import { forget, useData } from './data';
@@ -27,7 +28,7 @@ function State({ error, loading, retry, children }: { error: string; loading: bo
   if (error) return /owner|administrator|manager|plan|upgrade|not allowed|permission/i.test(error)
     ? <p className="db-muted">{error}</p>
     : <p className="form-error" role="alert">{error} {retry ? <button type="button" className="sy-link" onClick={retry}>{t('dash.retry')}</button> : null}</p>;
-  if (loading) return <p className="db-muted" aria-busy="true">{t('dc.loading')}</p>;
+  if (loading) return <div className="db-skeleton" role="status" aria-busy="true" aria-label={t('dc.loading')}><i /><i /><i /></div>;
   return <>{children}</>;
 }
 
@@ -49,7 +50,7 @@ function DataBody({ item }: BodyProps) {
   const hidden = Math.max(0, (view.rows?.length ?? 0) - limit) + Math.max(0, (view.bars?.length ?? 0) - limit);
   const empty = data && !view.figures && !view.rows?.length && !view.bars?.length && !view.note;
   return <State error={error || action.error} loading={!data} retry={refresh}>
-    {view.figures ? <dl className="db-figures">{view.figures.map((figure) => <div key={figure.label}><dt>{figure.label}</dt><dd>{figure.href ? <Link href={figure.href} aria-label={`${figure.label}: ${figure.value}`}>{figure.value}</Link> : figure.value}</dd></div>)}</dl> : null}
+    {view.figures ? <dl className="db-figures">{view.figures.map((figure) => <div key={figure.label}><dt>{figure.label}</dt><dd>{(() => { const shown = typeof figure.value === 'number' ? <CountUp value={figure.value} /> : figure.value; return figure.href ? <Link href={figure.href} aria-label={`${figure.label}: ${figure.value}`}>{shown}</Link> : shown; })()}</dd></div>)}</dl> : null}
     {view.note ? <p className={view.figures || view.rows?.length || view.bars?.length ? 'db-muted db-note' : 'db-empty'}>{view.note}</p> : null}
     {empty ? <p className="db-empty">{t('dash.empty.all')}</p> : null}
     {rows?.length ? <ul className="db-rows">{rows.map((row) => <li key={row.key}>

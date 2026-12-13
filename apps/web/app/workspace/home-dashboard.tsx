@@ -3,10 +3,12 @@
 import { useAuth } from './use-token';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useT } from '../i18n';
 import type { Key } from '../i18n/en';
 import { Icon } from './home-icons';
+import { CountUp } from './motion/count-up';
+import { useFlip } from './motion/use-flip';
 import { ago, dueDay } from './relative-time';
 import { useWorkspaceSession } from './workspace-shell';
 import { connectionError, apiFetch } from './connection-error';
@@ -83,6 +85,9 @@ export function HomeDashboard({ onCustomised }: { onCustomised?: () => void }) {
   const [saving, setSaving] = useState(false);
   const [recentTab, setRecentTab] = useState<'ALL' | 'DOCUMENTS' | 'PROJECTS'>('ALL');
 
+  const taskList = useRef<HTMLUListElement>(null);
+  useFlip(taskList, summary?.myTasks.slice(0, 5).map((task) => task.id).join() ?? '');
+
   const request = useCallback(async (path: string, init?: RequestInit) => {
     const token = await getToken();
     if (!token || !apiBase) throw connectionError(token);
@@ -146,7 +151,7 @@ export function HomeDashboard({ onCustomised }: { onCustomised?: () => void }) {
 
   return (
     <section className="home" aria-label={t('home.aria')}>
-      <div className="home__main">
+      <div className="home__main mo-stagger">
         <header className="home-hero">
           <div>
             <h1 suppressHydrationWarning>{longDate.format(today)}</h1>
@@ -156,22 +161,22 @@ export function HomeDashboard({ onCustomised }: { onCustomised?: () => void }) {
           {workspace.role === 'GUEST' ? null : <button type="button" className="home-customise" onClick={() => void makeOwn()} disabled={!summary || saving}>{t('dash.customise')}</button>}
           <button type="button" className="home-customise" aria-expanded={customising} onClick={() => setCustomising((open) => !open)} disabled={!summary}><Icon name="grid" size={18} />{customising ? t('home.done') : t('home.customise')}</button>
         </header>
-        {customising && summary && <fieldset className="home-customise-panel" disabled={saving}>
+        {customising && summary && <fieldset className="home-customise-panel mo-dropdown" disabled={saving}>
           <legend>{t('home.showOn')}</legend>
           {Object.entries(widgetKeys).map(([id, key]) => <label key={id}><input type="checkbox" checked={shown(id)} onChange={(event) => void toggleWidget(id, event.target.checked)} />{t(key)}</label>)}
         </fieldset>}
         {error && <p className="productivity-error" role="alert">{error}</p>}
-        {!error && (!briefing || !summary) && <p className="productivity-message">{t('home.loading')}</p>}
+        {!error && (!briefing || !summary) && <div className="ds-skeleton" role="status" aria-busy="true" aria-label={t('home.loading')}><i /><i /><i /></div>}
 
         {briefing && summary && <>
           {shown('stats') && <div className="home-tiles">{tiles.map((tile) => <Link key={tile.label} href={tile.href} className="home-tile">
             <span className="home-tile__label"><Icon name={tile.icon} size={24} />{tile.label}</span>
-            <span className="home-tile__value"><strong>{tile.value}</strong><small>{tile.caption}</small></span>
+            <span className="home-tile__value"><strong><CountUp value={tile.value} /></strong><small>{tile.caption}</small></span>
           </Link>)}</div>}
 
           {(shown('nextUp') || shown('events')) && <div className="home-row home-row--tasks">
             {shown('nextUp') && <article className="home-card"><header><h2>{t('home.priorityTasks')}</h2><Link href="/workspace/tasks">{t('home.seeAll')} <Icon name="arrow" size={14} /></Link></header>
-              {summary.myTasks.length === 0 ? <p className="home-empty">{t('home.noTasks')}</p> : <ul className="home-tasks">{summary.myTasks.slice(0, 5).map((task) => <li key={task.id}>
+              {summary.myTasks.length === 0 ? <p className="home-empty">{t('home.noTasks')}</p> : <ul ref={taskList} className="home-tasks">{summary.myTasks.slice(0, 5).map((task) => <li key={task.id} data-flip-key={task.id}>
                 <button type="button" className="home-check" aria-label={t('tasks.markDone', { title: task.title })} onClick={() => void complete(task.id)} />
                 <Link href={`/workspace/tasks/${task.id}`}>{task.title}</Link>
                 <span className={`home-pill home-pill--${task.priority.toLowerCase()}`}>{['URGENT', 'HIGH', 'MEDIUM', 'LOW'].includes(task.priority) ? t(`prio.${task.priority.toLowerCase()}` as Key).replace(/^./, (c) => c.toLocaleUpperCase()) : task.priority}</span>
@@ -194,14 +199,14 @@ export function HomeDashboard({ onCustomised }: { onCustomised?: () => void }) {
             </article>}
             {shown('projects') && <article className="home-card"><header><h2>{t('home.projectProgress')}</h2><Link href="/workspace/projects">{t('home.seeAll')} <Icon name="arrow" size={14} /></Link></header>
               {summary.projects.length === 0 ? <p className="home-empty">{t('home.noProjects')}</p> : <ul className="home-progress-list">{summary.projects.slice(0, 4).map((project) => { const percent = project.taskCount ? Math.round((project.completedTaskCount / project.taskCount) * 100) : 0; return <li key={project.id}>
-                <Link href={`/workspace/projects/${project.id}`}>{project.name}</Link><span className="home-bar" role="img" aria-label={`${percent}% complete`}><i style={{ width: `${percent}%` }} /></span><b>{percent}%</b></li>; })}</ul>}
+                <Link href={`/workspace/projects/${project.id}`}>{project.name}</Link><span className="home-bar" role="img" aria-label={`${percent}% complete`}><i className="mo-grow-x" style={{ width: `${percent}%` }} /></span><b>{percent}%</b></li>; })}</ul>}
             </article>}
           </div>}
 
           {shown('documents') && <section className="home-recent"><header><h2>{t('home.recent')}</h2>
             <div role="tablist" aria-label={t('home.recentItems')}>{([['ALL', 'home.tab.all'], ['DOCUMENTS', 'home.tab.documents'], ['PROJECTS', 'home.tab.projects']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={recentTab === id} onClick={() => setRecentTab(id)}>{t(label)}</button>)}</div>
             <Link href="/workspace/documents">{t('home.viewAll')} <Icon name="arrow" size={14} /></Link></header>
-            {recents.length === 0 ? <p className="home-empty">{t('home.noRecent')}</p> : <div className="home-recent__cards">{recents.map((item) => <Link key={item.key} href={item.href} className="home-recent__card"><Icon name={item.kind} size={26} /><strong>{item.title}</strong><small>{item.note}</small></Link>)}</div>}
+            {recents.length === 0 ? <p className="home-empty">{t('home.noRecent')}</p> : <div key={recentTab} className="home-recent__cards mo-fade">{recents.map((item) => <Link key={item.key} href={item.href} className="home-recent__card"><Icon name={item.kind} size={26} /><strong>{item.title}</strong><small>{item.note}</small></Link>)}</div>}
           </section>}
 
           {shown('activity') && <article className="home-card"><header><h2>{t('home.recentActivity')}</h2><Link href="/workspace/activity">{t('home.seeAll')} <Icon name="arrow" size={14} /></Link></header>

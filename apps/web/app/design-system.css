@@ -414,7 +414,7 @@ html { scrollbar-gutter: stable; } /* a page with a scrollbar and one without mu
 .msgs-reaction:hover { border-color: var(--m-focus); }
 .msgs-reaction.is-mine { border-color: var(--m-focus); background: var(--m-active-soft); }
 .msgs-reaction:disabled { cursor: default; }
-.msgs-reaction--add { list-style: none; color: var(--m-muted); opacity: 0; transition: opacity .15s; }
+.msgs-reaction--add { list-style: none; color: var(--m-muted); opacity: 0; transition: opacity var(--mo-dur-hover, .15s); }
 .msgs-reaction--add::-webkit-details-marker { display: none; }
 .msgs-message:hover .msgs-reaction--add, .msgs-message:focus-within .msgs-reaction--add, .msgs-react-picker[open] .msgs-reaction--add, .msgs-reactions:has(.msgs-reaction:not(.msgs-reaction--add)) .msgs-reaction--add { opacity: 1; }
 .msgs-react-picker { position: relative; }
@@ -476,7 +476,7 @@ html { scrollbar-gutter: stable; } /* a page with a scrollbar and one without mu
 .dc-search { min-height: 40px; min-width: min(320px, 100%); padding: 0 14px; border-radius: 999px; border: 1px solid var(--m-border); background: var(--m-field); color: var(--m-ink); }
 .dc-muted { color: var(--m-muted); }
 .dc-list { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
-.dc-list a { display: grid; gap: 6px; padding: 16px 18px; border-radius: 14px; background: var(--m-card-solid); border: 1px solid var(--m-border); color: var(--m-ink); text-decoration: none; transition: border-color .16s, transform .16s; }
+.dc-list a { display: grid; gap: 6px; padding: 16px 18px; border-radius: 14px; background: var(--m-card-solid); border: 1px solid var(--m-border); color: var(--m-ink); text-decoration: none; transition: border-color var(--mo-dur-hover, .16s), transform var(--mo-dur-layout, .16s); }
 .dc-list a:hover { border-color: var(--m-focus, #a48766); transform: translateY(-1px); }
 .dc-list strong { font-size: 1.05rem; }
 .dc-list-meta, .dc-list-counts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: .8125rem; color: var(--m-muted); }

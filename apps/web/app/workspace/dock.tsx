@@ -13,6 +13,7 @@ import { NavIcon, type IconName } from './nav-icon';
 import { useAuth } from './use-token';
 import { arrangeDock, dockCore, moreApps, workspaceNavigation } from './workspace-navigation';
 import { useDockOrder } from './experience-context';
+import { useMotionLevel } from './motion/use-motion';
 import { apiMessage } from './api-error';
 
 /** Where the navigation dock floats. Saved on the account (PATCH /session/me), so it follows the person to every device. */
@@ -105,6 +106,7 @@ export function WorkspaceDock({ unread, workspaceId, canCreate }: { unread: numb
   const favourites = useFavourites();
   const keyboard = useKeyboardOpen();
   const phone = useSyncExternalStore(subscribePhone, isPhone, () => false);
+  const still = useMotionLevel() === 'minimal';
   const vertical = position !== 'bottom' && !phone;
   const list = useRef<HTMLUListElement>(null);
   const nav = useRef<HTMLElement>(null);
@@ -136,6 +138,15 @@ export function WorkspaceDock({ unread, workspaceId, canCreate }: { unread: numb
     el.scrollTo({ left: Math.floor(Math.round(left / span) / visible) * visible * span, behavior });
   }, [vertical]);
 
+  // Where the sliding highlight sits: under the current destination, or nowhere when the page is not on the dock.
+  const indicate = useCallback(() => {
+    const el = list.current; if (!el) return;
+    const active = el.querySelector<HTMLElement>('.dock__item.is-active');
+    if (!active?.offsetWidth) { delete el.dataset.indicator; return; }
+    for (const [name, value] of [['--ind-x', active.offsetLeft], ['--ind-y', active.offsetTop], ['--ind-w', active.offsetWidth], ['--ind-h', active.offsetHeight]] as const) el.style.setProperty(name, `${value}px`);
+    el.dataset.indicator = '';
+  }, []);
+
   // How many whole destinations fit (7 at most), so the dock shows that many plus a slice of the next one; which ends can still
   // scroll; and which names are cut short (those get their full name as a tooltip).
   const measure = useCallback(() => {
@@ -153,6 +164,7 @@ export function WorkspaceDock({ unread, workspaceId, canCreate }: { unread: numb
       const fit = Math.max(3, Math.min(maxVisible, Math.floor((room - chrome - peek + gap) / (item + gap))));
       if (el.style.getPropertyValue('--dock-visible') !== String(fit)) { el.style.setProperty('--dock-visible', String(fit)); reveal('auto'); } // a new width: keep the current page whole
     }
+    indicate();
     const at = vertical ? el.scrollTop : el.scrollLeft; const room = vertical ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth;
     const next = { prev: at > 2, next: at < room - 2 };
     setEdges((before) => (before.prev === next.prev && before.next === next.next ? before : next));
@@ -161,7 +173,9 @@ export function WorkspaceDock({ unread, workspaceId, canCreate }: { unread: numb
       const cut = label.scrollWidth > label.clientWidth + 1;
       if (cut) item.dataset.tip = label.textContent ?? ''; else delete item.dataset.tip;
     });
-  }, [vertical, phone, reveal]);
+  }, [vertical, phone, reveal, indicate]);
+
+  useLayoutEffect(indicate, [indicate, current, vertical, phone, coreKey]);
 
   useEffect(() => {
     const el = list.current; if (!el) return;
@@ -180,14 +194,14 @@ export function WorkspaceDock({ unread, workspaceId, canCreate }: { unread: numb
   // On a new page: at once on the first load, smoothly after that.
   const settled = useRef(false);
   useLayoutEffect(() => {
-    const smooth = settled.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches; settled.current = true;
+    const smooth = settled.current && !still; settled.current = true;
     reveal(smooth ? 'smooth' : 'auto');
-  }, [pathname, reveal]);
+  }, [pathname, reveal, still]);
 
   // An arrow moves by one whole set of destinations: the one that was peeking comes fully into view and the next starts to peek.
   function page(direction: 1 | -1) {
     const el = list.current; if (!el) return;
-    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    const behavior = still ? 'auto' : 'smooth';
     if (vertical) { el.scrollBy({ top: Math.max(120, el.clientHeight * 0.75) * direction, behavior }); return; }
     const span = stride(el); const visible = Number(el.style.getPropertyValue('--dock-visible')) || maxVisible;
     const from = Math.round(el.scrollLeft / span) * span; // snapped, so a half-scrolled dock still pages to a clean boundary

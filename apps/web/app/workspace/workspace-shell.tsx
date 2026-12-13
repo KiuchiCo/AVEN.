@@ -22,6 +22,7 @@ import { NavIcon } from './nav-icon';
 import { DockProvider, WorkspaceDock, useDockState } from './dock';
 import { ExperienceProvider } from './experience-context';
 import { ExperienceNotes } from './experience-notes';
+import { usePresence } from './motion/use-presence';
 import { MotionProvider, useIntro, useMotionState } from './motion/use-motion';
 
 const WorkspaceContext = createContext<WorkspaceSession | null>(null);
@@ -46,6 +47,7 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
   const intro = useIntro();
   const [createOpen, setCreateOpen] = useState(false);
   const createRef = useRef<HTMLDivElement>(null);
+  const createMenu = usePresence(createOpen);
   const { getToken } = useAuth();
   const [unread, setUnread] = useState(0);
   const [planName, setPlanName] = useState('');
@@ -141,8 +143,8 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
               >
                 {t('shell.create')} <svg className="workspace-create-button__chevron" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
               </button>
-              {createOpen && (
-                <div id="workspace-create-menu" className="workspace-create-menu mo-dropdown">
+              {createMenu.present && (
+                <div id="workspace-create-menu" className="workspace-create-menu mo-dropdown" {...createMenu.props}>
                   <p>{t('shell.createHint')}</p>
                   <Link href="/workspace/projects" onClick={() => setCreateOpen(false)}><NavIcon name="projects" /> {t('nav.projects')}</Link>
                   <Link href="/workspace/tasks" onClick={() => setCreateOpen(false)}><NavIcon name="tasks" /> {t('shell.createTasks')}</Link>
