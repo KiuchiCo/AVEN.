@@ -128,3 +128,33 @@
 :root:has(.workspace-app) [data-state='closing'] * { pointer-events: none; }
 
 @keyframes mo-spark { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: var(--x) var(--y); scale: .4; } }
+
+/* ---- Shared controls and states (the styles themselves live in the app sheets; only their movement is here) ------------------------- */
+/* The design system's own duration and easing follow the level, so everything already using them does too. */
+:root:has(.workspace-app) { --ds-dur: var(--mo-dur-hover); --ds-ease: var(--mo-ease-out); }
+
+:root:has(.workspace-app) :is(.rd-btn, .rd-iconbtn, .rd-tabs button, .pw-tabs a, .home-customise, .workspace-create-button) {
+  transition: background-color var(--mo-dur-hover) var(--mo-ease-out), border-color var(--mo-dur-hover) var(--mo-ease-out), color var(--mo-dur-hover) var(--mo-ease-out), var(--mo-t-press);
+}
+:root:has(.workspace-app) :is(.rd-btn, .rd-iconbtn, .rd-tabs button, .pw-tabs a, .home-customise, .workspace-create-button):active:not(:disabled) { scale: var(--mo-scale-press); }
+
+:root:has(.workspace-app) :is(.home-tile, .home-recent__card) { transition: border-color var(--mo-dur-hover) var(--mo-ease-out), var(--mo-t-lift), var(--mo-t-press); }
+:root:has(.workspace-app) :is(.home-tile, .home-recent__card):active { scale: var(--mo-scale-press); }
+@media (hover: hover) { :root:has(.workspace-app) :is(.home-tile, .home-recent__card):hover { translate: 0 var(--mo-lift); } }
+:root:has(.workspace-app) .home-bar i { transition: width var(--mo-dur-chart) var(--mo-ease-out); }
+
+:where(:root:has(.workspace-app)) {
+  /* Menus and dialogs arrive; they leave at once. */
+  .rd-menu[open] > .rd-menu__list, .db-menu[open] > div { animation: mo-drop var(--mo-dur-dropdown) var(--mo-ease-out) backwards; transform-origin: top right; }
+  .workspace-menu { animation: mo-drop var(--mo-dur-dropdown) var(--mo-ease-out) backwards; transform-origin: top left; }
+  .workspace-create-menu { transform-origin: top right; }
+  .pw-modal { animation: mo-fade var(--mo-dur-modal) var(--mo-ease-out) backwards; }
+  .pw-modal__panel { animation: mo-pop var(--mo-dur-modal) var(--mo-spring-soft) backwards; }
+  /* Loading, empty, success and error states. */
+  .rd-empty { animation: mo-rise var(--mo-dur-page) var(--mo-ease-out) backwards; }
+  .ds-skeleton, .pw-loading, .db-skeleton, .form-error, .productivity-error, .sy-notice { animation: mo-fade var(--mo-dur-tab) var(--mo-ease-out) backwards; }
+}
+
+/* A shimmer loops, so it is switched off rather than given a short duration (which would flash). */
+:root:has(.workspace-app[data-motion='minimal']) :is(.ds-skeleton i, .db-skeleton i, .pw-loading span, .task-detail__skeleton span, .dh-status--saving i) { animation: none; }
+@media (prefers-reduced-motion: reduce) { :root:has(.workspace-app) :is(.ds-skeleton i, .db-skeleton i, .pw-loading span, .task-detail__skeleton span) { animation: none; } }

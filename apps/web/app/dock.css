@@ -16,6 +16,10 @@
 :root[data-theme='dark'] { --dock-border: rgb(255 255 255 / 10%); --dock-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 18px 40px -14px rgb(0 0 0 / 60%); --dock-active: color-mix(in srgb, var(--aven-bronze, #a48766) 30%, var(--m-card-solid)); }
 @media (prefers-color-scheme: dark) { :root[data-theme='system'] { --dock-border: rgb(255 255 255 / 10%); --dock-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 18px 40px -14px rgb(0 0 0 / 60%); --dock-active: color-mix(in srgb, var(--aven-bronze, #a48766) 30%, var(--m-card-solid)); } }
 
+/* Registered so the edge fades ease between sizes instead of snapping. */
+@property --fade-a { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-b { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
 /* ---- Frame: one column, with room kept for the dock on whichever side it sits ------------------------------------------------------ */
 .workspace-app { display: block; min-height: 100vh; min-height: 100dvh; --safe-left: 0px; --safe-right: 0px; --safe-bottom: 0px; }
 .workspace-app[data-dock='bottom'] { --safe-bottom: calc(var(--dock-bar-h) + var(--dock-gap) * 2 + env(safe-area-inset-bottom)); }
@@ -54,7 +58,7 @@
 .dock[data-position='left'] { left: var(--dock-gap); }
 .dock[data-position='right'] { right: var(--dock-gap); }
 .dock.is-hidden { display: none; }
-.dock__items { position: relative; display: flex; flex: 1 1 auto; gap: 2px; min-width: 0; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x; --dock-item-w: 88px; --dock-peek: 40px; --fade-a: 0px; --fade-b: 0px; -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); }
+.dock__items { position: relative; display: flex; flex: 1 1 auto; gap: 2px; min-width: 0; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x; --dock-item-w: 88px; --dock-peek: 40px; --fade-a: 0px; --fade-b: 0px; -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); transition: --fade-a var(--mo-dur-tab, .2s), --fade-b var(--mo-dur-tab, .2s); }
 .dock__items::-webkit-scrollbar { display: none; }
 /* A bottom dock is as wide as its whole destinations plus a slice of the next: that slice fades towards the edge, on whichever side has more. */
 .dock[data-position='bottom'] .dock__items { flex: none; width: calc(var(--dock-visible, 7) * (var(--dock-item-w) + 2px) + var(--dock-peek)); max-width: max-content; }
@@ -68,11 +72,19 @@
 .dock__items > li { flex: none; scroll-snap-align: start; }
 .dock.is-dragging .dock__items { cursor: grabbing; scroll-snap-type: none; user-select: none; }
 .dock.is-dragging .dock__item { pointer-events: none; }
-.dock__item { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; width: var(--dock-item-w); height: calc(var(--dock-bar-h) - 12px); padding: 0 4px; border: 0; border-radius: 20px; background: transparent; color: color-mix(in srgb, var(--m-ink) 76%, transparent); font: 500 12.5px/1.1 var(--aven-interface-font); text-decoration: none; cursor: pointer; transition: background-color .16s ease, color .16s ease; -webkit-tap-highlight-color: transparent; -webkit-user-drag: none; }
+.dock__item { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; width: var(--dock-item-w); height: calc(var(--dock-bar-h) - 12px); padding: 0 4px; border: 0; border-radius: 20px; background: transparent; color: color-mix(in srgb, var(--m-ink) 76%, transparent); font: 500 12.5px/1.1 var(--aven-interface-font); text-decoration: none; cursor: pointer; transition: background-color var(--mo-dur-hover, .16s) ease, var(--mo-t-press, scale 0s), color var(--mo-dur-hover, .16s) ease; -webkit-tap-highlight-color: transparent; -webkit-user-drag: none; }
 .dock__item svg { width: 22px; height: 22px; stroke-width: 1.6; }
 .dock__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dock__item:hover { background: var(--dock-hover); color: var(--m-ink); }
 .dock__item.is-active { background: var(--dock-active); color: var(--m-ink); font-weight: 600; }
+.dock__item:active { scale: var(--mo-scale-press, .97); }
+/* The icon rises a little under the pointer. Not the item: the scroller would clip it. No magnification. */
+.dock__item :is(svg, .dock__tile) { transition: translate var(--mo-dur-hover, .15s) var(--mo-ease-out, ease-out); }
+@media (hover: hover) { .dock__item:hover :is(svg, .dock__tile) { translate: 0 var(--mo-lift, -2px); } }
+/* One highlight that slides to the current destination. dock.tsx places it; until then the item keeps its own background. */
+.dock__items[data-indicator]::before { content: ''; position: absolute; top: 0; left: 0; width: var(--ind-w); height: var(--ind-h); border-radius: 20px; background: var(--dock-active); translate: var(--ind-x) var(--ind-y); pointer-events: none; transition: translate var(--mo-dur-layout, .26s) var(--mo-spring-soft, ease-out); }
+.dock__items[data-indicator] .dock__item.is-active:not(:hover) { background: transparent; }
+.dock:is([data-position='left'], [data-position='right']) .dock__items[data-indicator]::before { border-radius: 16px; }
 .dock__item:focus-visible { outline: 2px solid var(--m-focus); outline-offset: -2px; }
 .dock__badge { position: absolute; top: 4px; left: calc(50% + 5px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--aven-bronze, #a48766); color: #fff; font: 700 10.5px/18px var(--aven-interface-font); text-align: center; }
 .dock__item--pinned svg { color: var(--aven-bronze, #a48766); }
@@ -81,9 +93,10 @@
 .dock:is([data-position='left'], [data-position='right']) .dock__item svg { width: 21px; height: 21px; }
 
 /* The arrows at the dock's ends: they page through it, fade when that end is reached, and are hidden when everything fits. */
-.dock__arrow { display: grid; flex: none; place-items: center; width: 28px; height: calc(var(--dock-bar-h) - 12px); padding: 0; border: 0; border-radius: 14px; background: transparent; color: var(--m-muted); cursor: pointer; transition: opacity .16s ease, background-color .16s ease, color .16s ease; }
+.dock__arrow { display: grid; flex: none; place-items: center; width: 28px; height: calc(var(--dock-bar-h) - 12px); padding: 0; border: 0; border-radius: 14px; background: transparent; color: var(--m-muted); cursor: pointer; transition: opacity var(--mo-dur-hover, .16s) ease, background-color var(--mo-dur-hover, .16s) ease, color var(--mo-dur-hover, .16s) ease; }
 .dock__arrow svg { width: 17px; height: 17px; }
 .dock__arrow:hover:not(:disabled) { background: var(--dock-hover); color: var(--m-ink); }
+.dock__arrow:active:not(:disabled) { scale: var(--mo-scale-press, .97); }
 .dock__arrow:disabled { opacity: .28; cursor: default; }
 .dock:not([data-prev]):not([data-next]) .dock__arrow { display: none; }
 .dock:is([data-position='left'], [data-position='right']) .dock__arrow { width: calc(var(--dock-rail-w) - 12px); height: 26px; }
@@ -92,12 +105,12 @@
 /* ---- More apps: the button at the dock's end, and the panel it opens (workspace/more-apps.tsx) ------------------------------------------- */
 .dock__more { flex: none; --dock-item-w: 88px; }
 .dock:is([data-position='left'], [data-position='right']) .dock__more { width: calc(var(--dock-rail-w) - 12px); height: 58px; border-radius: 16px; font-size: 11px; }
-.more-apps { position: absolute; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) 280px; width: min(880px, calc(100vw - 2 * var(--dock-gap) - 24px)); max-height: calc(100dvh - var(--ds-header-h, 72px) - var(--dock-bar-h) - 4 * var(--dock-gap)); overflow: hidden; border: 1px solid var(--dock-border); border-radius: 26px; background: color-mix(in srgb, var(--m-card-solid) 97%, transparent); box-shadow: var(--dock-shadow); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); color: var(--m-ink); font-family: var(--aven-interface-font); text-align: left; animation: more-apps-in .16s ease-out; }
+.more-apps { position: absolute; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) 280px; width: min(880px, calc(100vw - 2 * var(--dock-gap) - 24px)); max-height: calc(100dvh - var(--ds-header-h, 72px) - var(--dock-bar-h) - 4 * var(--dock-gap)); overflow: hidden; border: 1px solid var(--dock-border); border-radius: 26px; background: color-mix(in srgb, var(--m-card-solid) 97%, transparent); box-shadow: var(--dock-shadow); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); color: var(--m-ink); font-family: var(--aven-interface-font); text-align: left; animation: more-apps-in var(--mo-dur-dropdown, .16s) var(--mo-ease-out, ease-out); transform-origin: bottom center; }
 .dock[data-position='bottom'] .more-apps { bottom: calc(100% + 12px); left: 50%; translate: -50% 0; }
 .dock:is([data-position='left'], [data-position='right']) .more-apps { bottom: 0; width: min(880px, calc(100vw - var(--dock-rail-w) - 4 * var(--dock-gap))); max-height: calc(100dvh - var(--ds-header-h, 72px) - 2 * var(--dock-gap)); }
 .dock[data-position='left'] .more-apps { left: calc(100% + 12px); }
 .dock[data-position='right'] .more-apps { right: calc(100% + 12px); }
-@keyframes more-apps-in { from { opacity: 0; transform: translateY(6px) scale(.985); } }
+@keyframes more-apps-in { from { opacity: 0; transform: translateY(var(--mo-shift-m, 6px)) scale(var(--mo-scale-from, .985)); } }
 .more-apps__apps, .more-apps__side { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; }
 .more-apps__side { display: flex; flex-direction: column; gap: 6px; border-left: 1px solid var(--dock-border); }
 .more-apps__find { display: flex; align-items: center; gap: 9px; margin-bottom: 16px; padding: 0 12px; border: 1px solid var(--m-border); border-radius: 14px; background: var(--m-chip); color: var(--m-muted); }
@@ -111,7 +124,7 @@
 .more-apps__group header a:hover { text-decoration: underline; }
 .more-apps__group ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .more-apps__apps .more-apps__group ul { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-.more-apps__app, .more-apps__project { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 9px; border-radius: 14px; color: inherit; font-size: 13.5px; font-weight: 500; text-decoration: none; transition: background-color .14s ease; }
+.more-apps__app, .more-apps__project { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 9px; border-radius: 14px; color: inherit; font-size: 13.5px; font-weight: 500; text-decoration: none; transition: background-color var(--mo-dur-hover, .14s) ease; }
 .more-apps__app > span:last-child, .more-apps__project b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .more-apps__icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--m-chip); }
 .more-apps__icon svg { width: 18px; height: 18px; stroke-width: 1.6; }
@@ -180,6 +193,7 @@
   .dock[data-position] .dock__items { --dock-item-w: 56px; --dock-peek: 0px; /* four destinations always fit, so nothing peeks */ flex: none; width: calc(var(--dock-visible, 5) * (var(--dock-item-w) + 2px) + var(--dock-peek)); max-width: max-content; flex-direction: row; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; touch-action: pan-x; -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); mask-image: linear-gradient(90deg, rgb(0 0 0 / 22%) 0, #000 var(--fade-a), #000 calc(100% - var(--fade-b)), rgb(0 0 0 / 22%) 100%); }
   .dock[data-position] .dock__item { width: var(--dock-item-w); height: calc(var(--dock-bar-h) - 8px); padding: 0 3px; gap: 3px; border-radius: 16px; font-size: 10.5px; }
   .dock[data-position] .dock__item svg { width: 21px; height: 21px; }
+  .dock[data-position] .dock__items[data-indicator]::before { border-radius: 16px; }
   .dock[data-position] .dock__arrow { width: 24px; height: calc(var(--dock-bar-h) - 8px); }
   .dock[data-position] .dock__arrow svg { transform: none; }
   .dock[data-position][data-prev] .dock__items { --fade-a: 10px; } .dock[data-position][data-prev]:not([data-next]) .dock__items { --fade-a: var(--dock-peek); } .dock[data-position][data-next] .dock__items { --fade-b: var(--dock-peek); }
@@ -200,7 +214,7 @@
 
 /* ---- Settings: three previews of the dock's position --------------------------------------------------------------------------------- */
 .dock-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 180px)); gap: 12px; margin: 0; padding: 0; border: 0; }
-.dock-choice { position: relative; display: grid; gap: 9px; padding: 10px 10px 12px; border: 1px solid var(--m-border); border-radius: 16px; background: var(--m-card-solid); cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
+.dock-choice { position: relative; display: grid; gap: 9px; padding: 10px 10px 12px; border: 1px solid var(--m-border); border-radius: 16px; background: var(--m-card-solid); cursor: pointer; transition: border-color var(--mo-dur-hover, .15s) ease, box-shadow var(--mo-dur-hover, .15s) ease; }
 .dock-choice:hover { border-color: color-mix(in srgb, var(--aven-bronze, #a48766) 45%, transparent); }
 .dock-choice.is-selected { border-color: var(--aven-bronze, #a48766); box-shadow: 0 0 0 3px rgb(164 135 102 / 18%); }
 .dock-choice input { position: absolute; opacity: 0; pointer-events: none; }

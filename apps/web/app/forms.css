@@ -43,7 +43,7 @@
   box-shadow: var(--f-shadow);
   color: var(--m-ink);
   font: 400 14px/1.4 var(--aven-interface-font);
-  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+  transition: border-color var(--mo-dur-hover, .15s) ease, box-shadow var(--mo-dur-hover, .15s) ease, background-color var(--mo-dur-hover, .15s) ease;
 }
 :where(.workspace-main, .pw-modal, .dl-popover, .portal) :where(textarea) { padding: 10px var(--f-pad-x); line-height: 1.55; resize: vertical; }
 :where(.workspace-main, .pw-modal, .dl-popover, .portal) :where(input, textarea)::placeholder { color: var(--m-muted); opacity: .85; }

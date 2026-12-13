@@ -157,7 +157,7 @@
 .sy-page--mission .sy-steps li::before { content: counter(step); position: absolute; inset-inline-start: 12px; inset-block-start: 10px; inline-size: 22px; block-size: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--m-card-solid); border: 1px solid var(--m-border); font-size: .75rem; font-weight: 600; }
 /* Dashboards: the builder owns the whole canvas. Marketplace: a shop front of tiles. */
 .sy-page--marketplace .sy-presets { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; }
-.sy-page--marketplace .sy-presets li { padding: 20px; border-radius: 18px; min-block-size: 190px; transition: border-color .15s; }
+.sy-page--marketplace .sy-presets li { padding: 20px; border-radius: 18px; min-block-size: 190px; transition: border-color var(--mo-dur-hover, .15s); }
 .sy-page--marketplace .sy-presets li:hover { border-color: var(--m-focus, #a48766); }
 .sy-page--marketplace .sy-presets h3 { font-family: var(--aven-display-font, Georgia, serif); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .sy-page--marketplace .sy-presets li { transition: none; } }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useT } from '../../i18n';
 import type { Key } from '../../i18n/en';
+import { useFlip } from '../motion/use-flip';
 import { useData } from './data';
 import { columnsFor, gap, hide, move, ordered, pin, remove, resize, rowHeight, sizeFor, sizeName, sizesFor, step, swap, view, type LayoutItem, type Limits } from './grid';
 import { moreHref, pathOf, WidgetBody, widgetName } from './widgets';
@@ -26,6 +27,10 @@ export function Board({ layout, defs, editing, canEdit, onChange, onSettings, on
   const [width, setWidth] = useState(1200);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const grid = useRef<HTMLDivElement>(null);
+  // The stagger is for arriving: removed afterwards, so a card moved in the page later does not replay it.
+  const [intro, setIntro] = useState(true);
+  useEffect(() => { const timer = window.setTimeout(() => setIntro(false), 1500); return () => window.clearTimeout(timer); }, []);
   useEffect(() => {
     const node = host.current;
     if (!node || typeof ResizeObserver === 'undefined') return;
@@ -49,6 +54,8 @@ export function Board({ layout, defs, editing, canEdit, onChange, onSettings, on
 
   const steady = view(layout, cols);
   const preview = drag ? new Map(view(dragged(drag), cols).map((item) => [item.id, item])) : null;
+
+  useFlip(grid, steady.map((item) => { const at = drag?.id === item.id && drag.mode === 'move' ? item : preview?.get(item.id) ?? item; return `${item.id}:${at.x},${at.y},${at.w},${at.h}`; }).join() + cols);
 
   const start = (event: ReactPointerEvent<HTMLElement>, id: string, mode: Drag['mode']) => {
     if (event.button !== 0) return;
@@ -88,7 +95,7 @@ export function Board({ layout, defs, editing, canEdit, onChange, onSettings, on
 
   return <div ref={host} className="db-host">
     <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
-    <div className={`db-grid db-grid--${cols}${editing ? ' is-editing' : ''}${drag ? ' is-dragging' : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+    <div ref={grid} className={`db-grid db-grid--${cols}${intro ? ' mo-stagger is-intro' : ''}${editing ? ' is-editing' : ''}${drag ? ' is-dragging' : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {ghost && cols === 12 ? <div className="db-ghost" aria-hidden="true" style={area(ghost)} /> : null}
       {steady.map((item, index) => {
         const lifted = drag?.id === item.id && drag.mode === 'move';
@@ -150,9 +157,11 @@ function Card({ item, def, shownW, shownH, cols, editing, canEdit, first, last, 
   const more = moreHref(item);
   const titled = editing || item.config.showTitle !== false;
   const current = sizeName(item, def);
-  const run = (action: Action) => (event: React.MouseEvent) => { (event.currentTarget.closest('details') as HTMLDetailsElement).open = false; onAction(action); };
+  const [expanded, setExpanded] = useState(false); // fade the body in when a person opens it
+  const act = (action: Action) => { if (action === 'collapse') setExpanded(item.collapsed); onAction(action); };
+  const run = (action: Action) => (event: React.MouseEvent) => { (event.currentTarget.closest('details') as HTMLDetailsElement).open = false; act(action); };
 
-  return <section ref={node} data-widget-id={item.id} data-widget={item.widget} aria-label={name} style={style}
+  return <section ref={node} data-widget-id={item.id} data-flip-key={lifted ? undefined : item.id} data-widget={item.widget} aria-label={name} style={style}
     className={['db-widget', item.config.emphasis ? 'is-emphasis' : '', item.config.compact ? 'is-compact' : '', item.pinned ? 'is-pinned' : '', lifted ? 'is-lifted' : '', target ? 'is-target' : ''].join(' ')}>
     <header>
       {handle ? <button type="button" className="db-handle" aria-label={t(cols === 12 ? 'dash.handle' : 'dash.handleSwap', { name })} {...handle}>{grip}</button> : null}
@@ -173,12 +182,12 @@ function Card({ item, def, shownW, shownH, cols, editing, canEdit, first, last, 
         </div>
       </details> : <div className="db-tools">
         {at && !item.collapsed ? <><small>{new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</small><button type="button" aria-label={t('dash.refresh', { name })} onClick={refresh}>{again}</button></> : null}
-        {item.collapsed && canEdit ? <button type="button" aria-label={t('dash.expandNamed', { name })} onClick={() => onAction('collapse')}>▾</button> : null}
+        {item.collapsed && canEdit ? <button type="button" aria-label={t('dash.expandNamed', { name })} onClick={() => act('collapse')}>▾</button> : null}
         {more ? <Link href={more} aria-label={t('dash.openNamed', { name })}>{t('sy.open')}{arrow}</Link> : null}
       </div>}
     </header>
     {item.config.showDescription ? <p className="db-description">{t(`dash.d.${item.widget}` as Key)}</p> : null}
-    {item.collapsed ? null : <div className="db-body" inert={lifted}>{!def.available ? <p className="db-muted">{t('sy.widget.noAccess')}</p> : seen || !pathOf(item) ? <WidgetBody item={{ ...item, w: shownW, h: shownH }} canEdit={canEdit} onConfig={onConfig} /> : null}</div>}
+    {item.collapsed ? null : <div className={`db-body${expanded ? ' mo-enter' : ''}`} inert={lifted}>{!def.available ? <p className="db-muted">{t('sy.widget.noAccess')}</p> : seen || !pathOf(item) ? <WidgetBody item={{ ...item, w: shownW, h: shownH }} canEdit={canEdit} onConfig={onConfig} /> : null}</div>}
     {resizer ? <>
       <span className="db-resize db-resize--e" aria-hidden="true" {...resizer('e')} />
       <span className="db-resize db-resize--s" aria-hidden="true" {...resizer('s')} />
