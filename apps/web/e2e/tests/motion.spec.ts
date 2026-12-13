@@ -280,7 +280,7 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     const start = new Date(today); start.setHours(9, 0, 0, 0);
     const event = await api<{ id: string }>(page, 'POST', `${ws}/events`, { title, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 3_600_000).toISOString() });
     made.push(`${ws}/events/${event.id}`);
-    const due = await api<{ id: string }>(page, 'POST', `${ws}/tasks`, { title: `${title} deadline`, dueAt: start.toISOString() });
+    const due = await api<{ id: string }>(page, 'POST', `${ws}/tasks`, { title: `${title} deadline`, dueAt: `${key(today)}T12:00:00.000Z` }); // a deadline is filed under its UTC date
     made.push(`${ws}/tasks/${due.id}`);
     await page.reload(); await settle(page);
     await page.getByRole('button', { name: 'Week', exact: true }).click(); await page.waitForTimeout(500);
