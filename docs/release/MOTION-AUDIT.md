@@ -74,10 +74,11 @@ Fixed in this pass:
 - Re-sorting projects (and memory and pulse cards, which use the same code) restarted their CSS entrance on the cards React moved, so they flashed while gliding. `motion/use-flip.ts` now finishes that entrance before the glide.
 - Dashboards narrower than a desktop (Home on phones and tablets, `/intelligence/dashboards`) glided their cards in from the 12-column positions on every load, leaving cards off screen and the page up to 233 px wider than the window while they moved. A change of column count is now recorded without animating (`use-flip.ts`, `board.tsx`). Two existing tests caught it.
 
-Found, not fixed because it predates the overhaul (2183833):
+Fixed afterwards, although it predates the overhaul (2183833): calendar task deadlines were drawn at 45% opacity as `is-dragging`, because `connected-records.tsx` compared two undefined ids. The calendar drag test now checks it.
+
+Found, not fixed because it predates the overhaul:
 
 - Inferred from the code, not reproduced on 2183833: very fast page switching late in a test run got HTTP 429 from the billing read the shell makes on every page change. The page stayed whole; the plan name in the shell is just not refreshed.
-- Confirmed in the screenshot of 2183833: on the calendar, task deadlines are drawn at 45% opacity with the class `is-dragging`: `connected-records.tsx` compares `drag?.eventId === item.eventId`, and both are undefined for a task when nothing is being dragged.
 
 ## Not verified
 

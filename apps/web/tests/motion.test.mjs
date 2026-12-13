@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { countFrame, flipLimit, flipMoves, parseMs, resolveMotionLevel } from '../app/workspace/motion/core.ts';
 
@@ -33,4 +34,10 @@ test('counting starts at the old value, ends exactly on the new one and keeps wh
   assert.ok(Number.isInteger(countFrame(0, 7, 0.3)));
   assert.equal(countFrame(20, 10, 0.5), 11);
   assert.equal(countFrame(0.5, 1.5, 1), 1.5);
+});
+
+// `:root:has(.x)` made Chrome restyle the whole page on every change: about 340 ms to complete one task.
+test('the motion stylesheet only gates the root on a direct child of body', () => {
+  const css = readFileSync(new URL('../app/workspace/motion.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.deepEqual(css.match(/:has\((?!> body > \.workspace-app)[^)]*\)/g), null);
 });

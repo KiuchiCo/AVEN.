@@ -1,0 +1,145 @@
+{
+ "label": "motion-quiet-after",
+ "tasks": 5000,
+ "runs": 7,
+ "screens": {},
+ "interactions": {
+  "my tasks: type a search": {
+   "frames": 452,
+   "over20ms": 10,
+   "over33ms": 9,
+   "worstFrameMs": 133,
+   "allLatencies": [
+    112,
+    40,
+    40,
+    40,
+    40,
+    40,
+    48
+   ],
+   "doneMs": 130,
+   "inputLatencyMs": 40,
+   "requests": 0,
+   "apiKb": 0,
+   "slowest": [
+    "/workspaces/:id/tasks/overview?today=2026-12-14&weekEnd=2026-12-21&groupBy=DUE&status=OPEN&q=Task+42 140ms 30KB @1714ms"
+   ]
+  },
+  "my tasks: complete a task": {
+   "frames": 661,
+   "over20ms": 31,
+   "over33ms": 19,
+   "worstFrameMs": 83,
+   "allLatencies": [
+    104,
+    96,
+    72,
+    72,
+    104,
+    72,
+    72
+   ],
+   "doneMs": 757,
+   "inputLatencyMs": 72,
+   "requests": 3,
+   "apiKb": 91,
+   "slowest": [
+    "/workspaces/:id/tasks/overview?today=2026-12-14&weekEnd=2026-12-21&groupBy=DUE&status=OPEN 466ms 89KB @797ms",
+    "/workspaces/:id/tasks/:id 129ms 1KB @367ms"
+   ]
+  },
+  "my tasks: open a task": {
+   "frames": 721,
+   "over20ms": 58,
+   "over33ms": 50,
+   "worstFrameMs": 450,
+   "allLatencies": [
+    32,
+    32,
+    48,
+    24,
+    16,
+    16,
+    24
+   ],
+   "doneMs": 766,
+   "inputLatencyMs": 24,
+   "requests": 9,
+   "apiKb": 8,
+   "slowest": [
+    "/workspaces/:id/tasks/:id/collaboration/watchers 115ms 0KB @777ms",
+    "/workspaces/:id/files/attachments?taskId=:id 115ms 0KB @778ms",
+    "/workspaces/:id/tasks/:id/collaboration/comments 114ms 0KB @777ms"
+   ]
+  },
+  "board view: switch": {
+   "frames": 223,
+   "over20ms": 4,
+   "over33ms": 3,
+   "worstFrameMs": 150,
+   "allLatencies": [
+    48,
+    32,
+    32,
+    32,
+    32,
+    40,
+    40
+   ],
+   "doneMs": 0,
+   "inputLatencyMs": 32,
+   "requests": 0,
+   "apiKb": 0,
+   "slowest": []
+  },
+  "sidebar: go to calendar": {
+   "frames": 722,
+   "over20ms": 35,
+   "over33ms": 29,
+   "worstFrameMs": 117,
+   "allLatencies": [
+    40,
+    24,
+    24,
+    24,
+    24,
+    40,
+    32
+   ],
+   "doneMs": 814,
+   "inputLatencyMs": 24,
+   "requests": 8,
+   "apiKb": 1603,
+   "slowest": [
+    "/workspaces/:id/tasks?open=true&view=summary 340ms 1330KB @784ms",
+    "/workspaces/:id/events 225ms 256KB @669ms",
+    "/workspaces/:id/projects 223ms 11KB @669ms"
+   ]
+  },
+  "sidebar: go to projects": {
+   "frames": 663,
+   "over20ms": 5,
+   "over33ms": 4,
+   "worstFrameMs": 83,
+   "allLatencies": [
+    32,
+    32,
+    24,
+    24,
+    24,
+    24,
+    24
+   ],
+   "doneMs": 377,
+   "inputLatencyMs": 24,
+   "requests": 9,
+   "apiKb": 28,
+   "slowest": [
+    "/workspaces/:id/projects 49ms 11KB @459ms",
+    "/workspaces/:id/projects/project-templates 45ms 0KB @455ms",
+    "/workspaces/:id/members 45ms 0KB @455ms"
+   ]
+  }
+ }
+}

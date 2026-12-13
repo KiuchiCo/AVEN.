@@ -40,9 +40,28 @@ Command: `E2E_PERF=1 E2E_WEB_PROD=1 E2E_PERF_TASKS=5000 E2E_PERF_LABEL=motion-af
 - JS: about +1 KB or less on every screen except the document editor, +18.7 KB (684.77 → 703.47, API requests 9 → 11). The editor also had more prefetches (20 → 31) and API data (37 → 61 KB) in the after run, so the extra JS is probably timing-dependent loading; not confirmed.
 - CLS: unchanged except settings (0.29 → 0) and task detail (0.09 → 0.1). Causes not investigated.
 - Memory (6 rounds of navigation): heap 18.6 MB → 18.6 MB after idle, 27 window listeners and 0 intervals in both. No leak visible.
-- Interactions: "complete a task" input latency 152 → 312 ms and "type a search" 96 → 168 ms; "open a task" 80 → 48 ms. Probably noise, but re-measure the first two on a quiet machine.
+- Interactions: see the next section, which replaces the earlier loaded-machine figures.
 - API waterfall: every page was faster in the after run, which reflects the machine or network, not this change.
 - Source of the motion stylesheets is about 25 KB unminified. Built CSS size was not compared.
+
+## Interaction latency, re-measured, and one regression fixed
+
+Same data (5000 tasks), 7 runs each, old build (2183833 web, current API) and new build back to back. Input latency in ms (median).
+
+| Interaction | Before | Overhaul as first built | After the fix |
+|---|---|---|---|
+| type a search | 56 | 72 | 40 |
+| complete a task | 88 | 136 | 72 |
+| open a task | 24 | 24 | 24 |
+| board view switch | 40 | 48 | 32 |
+| go to calendar | 32 | 48 | 24 |
+| go to projects | 24 | 48 | 24 |
+
+The regression was real. The motion tokens were gated with `:root:has(.workspace-app)`, which made Chrome restyle the whole page (7,200 elements) on every change: about 340 ms of style work to complete one task, against 18 ms without it. The gate is now `:root:has(> body > .workspace-app)`, and a unit test keeps it that way.
+
+"Before" is in `workspace-motion-quiet-before.json` and "after the fix" in `workspace-motion-quiet-after.json`; the middle column comes from a run whose file the last one overwrote. Load averages were 5 to 24, so small differences mean nothing.
+
+Frames: a requestAnimationFrame sampler ran during each interaction in headless Chrome. Every run had frames over 33 ms in both builds (the windows include data loading), and the counts moved both ways. **60 FPS is not verified.**
 
 ## Accessibility and robustness checks (code review of the diff, not a screen reader session)
 
@@ -58,4 +77,4 @@ Command: `E2E_PERF=1 E2E_WEB_PROD=1 E2E_PERF_TASKS=5000 E2E_PERF_LABEL=motion-af
 
 ## Not measured
 
-Frame rate and dropped frames (not measured at all), a quiet-machine timing run, real devices or slow CPU/network, built CSS size, screen reader and keyboard walkthroughs, contrast.
+Frame rate on a real display (only the rough headless sampler above), a quiet-machine timing of page loads, real devices or slow CPU/network, built CSS size, screen reader and keyboard walkthroughs, contrast.

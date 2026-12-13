@@ -1,8 +1,9 @@
 /*
  * Motion for the signed-in workspace only (imported by workspace/layout.tsx, never globals.css). See motion/README.md.
  * Tokens sit on :root, gated on the shell being there, because dialogs, popovers and tooltips are drawn outside .workspace-app.
+ * The gate must stay `:has(> body > .workspace-app)`: a descendant :has() on :root restyles the whole page on every change.
  */
-:root:has(.workspace-app) {
+:root:has(> body > .workspace-app) {
   --mo-dur-press: 100ms;
   --mo-dur-hover: 150ms;
   --mo-dur-tooltip: 140ms;
@@ -36,14 +37,14 @@
 }
 
 @supports (animation-timing-function: linear(0, 1)) {
-  :root:has(.workspace-app) {
+  :root:has(> body > .workspace-app) {
     --mo-spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1);
     --mo-spring-soft: linear(0, .013, .049 4%, .18 8.3%, .62 19%, .83 27%, .95 36%, 1.012 46%, 1.022 55%, 1.008 72%, 1);
   }
 }
 
 /* Balanced: feedback and layout movement stay; stagger, counting, chart growth, celebrations and the long entrance go. */
-:root:has(.workspace-app[data-motion='balanced']) {
+:root:has(> body > .workspace-app[data-motion='balanced']) {
   --mo-stagger: 0ms;
   --mo-dur-intro: var(--mo-dur-page);
   --mo-dur-chart: 1ms;
@@ -51,7 +52,7 @@
 }
 
 /* Minimal: nothing travels or grows; a very short fade still shows that something changed. */
-:root:has(.workspace-app[data-motion='minimal']) {
+:root:has(> body > .workspace-app[data-motion='minimal']) {
   --mo-dur-press: 1ms; --mo-dur-hover: 80ms; --mo-dur-tooltip: 80ms; --mo-dur-dropdown: 80ms; --mo-dur-tab: 80ms; --mo-dur-modal: 80ms;
   --mo-dur-exit: 1ms; --mo-dur-layout: 1ms; --mo-dur-page: 80ms; --mo-dur-intro: 80ms; --mo-dur-dashboard: 80ms; --mo-dur-chart: 1ms; --mo-dur-celebrate: 1ms;
   --mo-stagger: 0ms; --mo-spring: ease-out; --mo-spring-soft: ease-out;
@@ -60,7 +61,7 @@
 
 /* The system setting always means minimal. Keep this after the level blocks and in step with the one above. */
 @media (prefers-reduced-motion: reduce) {
-  :root:has(.workspace-app[data-motion]) {
+  :root:has(> body > .workspace-app[data-motion]) {
     --mo-dur-press: 1ms; --mo-dur-hover: 80ms; --mo-dur-tooltip: 80ms; --mo-dur-dropdown: 80ms; --mo-dur-tab: 80ms; --mo-dur-modal: 80ms;
     --mo-dur-exit: 1ms; --mo-dur-layout: 1ms; --mo-dur-page: 80ms; --mo-dur-intro: 80ms; --mo-dur-dashboard: 80ms; --mo-dur-chart: 1ms; --mo-dur-celebrate: 1ms;
     --mo-stagger: 0ms; --mo-spring: ease-out; --mo-spring-soft: ease-out;
@@ -85,7 +86,7 @@
 :where(.workspace-app[data-entrance='intro'] .workspace-content) > * { animation-duration: var(--mo-dur-intro); }
 
 /* The classes weigh no more than one class, so a component can adjust them. */
-:where(:root:has(.workspace-app)) {
+:where(:root:has(> body > .workspace-app)) {
   .mo-enter { animation: mo-rise var(--mo-dur-page) var(--mo-ease-out) backwards; }
   .mo-fade { animation: mo-fade var(--mo-dur-tab) var(--mo-ease-out) backwards; }
   .mo-dashboard { animation: mo-rise var(--mo-dur-dashboard) var(--mo-ease-out) backwards; }
@@ -124,23 +125,23 @@
   .mo-celebrate i:nth-child(8) { --x: -24px; --y: -24px; }
 }
 /* usePresence: on the way out, and out of the pointer's way. Heavier on purpose: it must beat a component's own animation. */
-:root:has(.workspace-app) [data-state='closing'] { pointer-events: none; animation: mo-out var(--mo-dur-exit) var(--mo-ease-in) forwards; }
-:root:has(.workspace-app) [data-state='closing'] * { pointer-events: none; }
+:root:has(> body > .workspace-app) [data-state='closing'] { pointer-events: none; animation: mo-out var(--mo-dur-exit) var(--mo-ease-in) forwards; }
+:root:has(> body > .workspace-app) [data-state='closing'] * { pointer-events: none; }
 
 @keyframes mo-spark { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: var(--x) var(--y); scale: .4; } }
 
 /* ---- Shared controls and states (the styles themselves live in the app sheets; only their movement is here) ------------------------- */
 /* The design system's own duration and easing follow the level, so everything already using them does too. */
-:root:has(.workspace-app) { --ds-dur: var(--mo-dur-hover); --ds-ease: var(--mo-ease-out); }
+:root:has(> body > .workspace-app) { --ds-dur: var(--mo-dur-hover); --ds-ease: var(--mo-ease-out); }
 
-:root:has(.workspace-app) :is(.rd-btn, .rd-iconbtn, .rd-tabs button, .pw-tabs a, .home-customise, .workspace-create-button):active:not(:disabled) { scale: var(--mo-scale-press); }
+:root:has(> body > .workspace-app) :is(.rd-btn, .rd-iconbtn, .rd-tabs button, .pw-tabs a, .home-customise, .workspace-create-button):active:not(:disabled) { scale: var(--mo-scale-press); }
 
-:root:has(.workspace-app) .home-tile { transition: border-color var(--mo-dur-hover) var(--mo-ease-out), var(--mo-t-lift), var(--mo-t-press); }
-:root:has(.workspace-app) :is(.home-tile, .home-recent__card):active { scale: var(--mo-scale-press); }
-@media (hover: hover) { :root:has(.workspace-app) :is(.home-tile, .home-recent__card):hover { translate: 0 var(--mo-lift); } }
-:root:has(.workspace-app) .home-bar i { transition: width var(--mo-dur-chart) var(--mo-ease-out); }
+:root:has(> body > .workspace-app) .home-tile { transition: border-color var(--mo-dur-hover) var(--mo-ease-out), var(--mo-t-lift), var(--mo-t-press); }
+:root:has(> body > .workspace-app) :is(.home-tile, .home-recent__card):active { scale: var(--mo-scale-press); }
+@media (hover: hover) { :root:has(> body > .workspace-app) :is(.home-tile, .home-recent__card):hover { translate: 0 var(--mo-lift); } }
+:root:has(> body > .workspace-app) .home-bar i { transition: width var(--mo-dur-chart) var(--mo-ease-out); }
 
-:where(:root:has(.workspace-app)) {
+:where(:root:has(> body > .workspace-app)) {
   /* Controls with no transitions of their own (the ones that have some append the press in their sheet). */
   .rd-iconbtn, .workspace-create-button, .home-customise { transition: background-color var(--mo-dur-hover) var(--mo-ease-out), border-color var(--mo-dur-hover) var(--mo-ease-out), color var(--mo-dur-hover) var(--mo-ease-out), var(--mo-t-press); }
   .home-recent__card { transition: border-color var(--mo-dur-hover) var(--mo-ease-out), var(--mo-t-lift), var(--mo-t-press); }
@@ -156,5 +157,5 @@
 }
 
 /* A shimmer loops, so it is switched off rather than given a short duration (which would flash). */
-:root:has(.workspace-app[data-motion='minimal']) :is(.ds-skeleton i, .db-skeleton i, .pw-loading span, .task-detail__skeleton span, .dh-status--saving i) { animation: none; }
-@media (prefers-reduced-motion: reduce) { :root:has(.workspace-app) :is(.ds-skeleton i, .db-skeleton i, .pw-loading span, .task-detail__skeleton span) { animation: none; } }
+:root:has(> body > .workspace-app[data-motion='minimal']) :is(.ds-skeleton i, .db-skeleton i, .pw-loading span, .task-detail__skeleton span, .dh-status--saving i) { animation: none; }
+@media (prefers-reduced-motion: reduce) { :root:has(> body > .workspace-app) :is(.ds-skeleton i, .db-skeleton i, .pw-loading span, .task-detail__skeleton span) { animation: none; } }
