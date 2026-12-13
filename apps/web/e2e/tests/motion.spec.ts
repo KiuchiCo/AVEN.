@@ -280,14 +280,19 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     const start = new Date(today); start.setHours(9, 0, 0, 0);
     const event = await api<{ id: string }>(page, 'POST', `${ws}/events`, { title, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 3_600_000).toISOString() });
     made.push(`${ws}/events/${event.id}`);
+    const due = await api<{ id: string }>(page, 'POST', `${ws}/tasks`, { title: `${title} deadline`, dueAt: start.toISOString() });
+    made.push(`${ws}/tasks/${due.id}`);
     await page.reload(); await settle(page);
     await page.getByRole('button', { name: 'Week', exact: true }).click(); await page.waitForTimeout(500);
-    const chip = page.locator('.aven-calendar__week-event', { hasText: title });
+    // A deadline has no event id, which once matched "nothing is being dragged" and faded every one.
+    await expect(page.locator('.aven-calendar__week-event', { hasText: `${title} deadline` })).toBeVisible();
+    await expect(page.locator('.aven-calendar .is-dragging')).toHaveCount(0);
+    const chip = page.locator('.aven-calendar__week-event', { hasText: title }).filter({ hasNotText: 'deadline' });
     await chip.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const at = (await chip.boundingBox())!; const target = (await page.locator(`section[data-cal-date="${key(other)}"]`).boundingBox())!;
     const x = at.x + at.width / 2; const y = at.y + at.height / 2;
     await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 8, y + 8, { steps: 3 }); await page.mouse.move(target.x + target.width / 2, y, { steps: 10 }); await page.mouse.up();
-    await expect(page.locator(`section[data-cal-date="${key(other)}"]`).getByText(title)).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(`section[data-cal-date="${key(other)}"]`).getByText(title, { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('.calendar-drag-ghost')).toHaveCount(0);
     await settle(page);
     expect(await problemsOn(page)).toEqual([]);
