@@ -8,7 +8,7 @@ Command: `E2E_PERF=1 E2E_WEB_PROD=1 E2E_PERF_TASKS=5000 E2E_PERF_LABEL=motion-af
 - The machine was heavily loaded both times. After run: load 61.68 71.25 68.86 at start, 78.62 91.73 76.05 at end. The baseline did not record a number.
 - LCP, TBT, long tasks and input latency move with load. Screens improved and worsened by several times in both directions, so these show **no conclusion**, neither a gain nor a regression.
 - JS KB is close to deterministic where a screen's requests and prefetches match between runs. Heap per screen is cumulative over one browser session and swings with garbage collection; use the memory test instead.
-- The baseline was taken **after** the motion foundation had merged (tokens, provider, page fade). The comparison does not show the foundation's own cost.
+- The baseline build (22:42) predates the motion foundation merge (22:54), so the comparison covers the whole overhaul.
 
 ## Before → after
 
