@@ -1,0 +1,102 @@
+{
+ "label": "motion-before",
+ "tasks": 5000,
+ "rows": [
+  {
+   "label": "start",
+   "heapMb": 11.2,
+   "liveNodes": 1730,
+   "attachedElements": 509,
+   "documents": 2,
+   "listeners": 847,
+   "attached": 509,
+   "intervals": 0,
+   "windowListeners": 27,
+   "streams": 0
+  },
+  {
+   "label": "round 1",
+   "heapMb": 16,
+   "liveNodes": 2072,
+   "attachedElements": 611,
+   "documents": 5,
+   "listeners": 895,
+   "attached": 611,
+   "intervals": 0,
+   "windowListeners": 27,
+   "streams": 0
+  },
+  {
+   "label": "round 2",
+   "heapMb": 17.2,
+   "liveNodes": 1224,
+   "attachedElements": 340,
+   "documents": 5,
+   "listeners": 837,
+   "attached": 340,
+   "intervals": 0,
+   "windowListeners": 27,
+   "streams": 0
+  },
+  {
+   "label": "round 3",
+   "heapMb": 17.6,
+   "liveNodes": 2072,
+   "attachedElements": 611,
+   "documents": 5,
+   "listeners": 895,
+   "attached": 611,
+   "intervals": 0,
+   "windowListeners": 27,
+   "streams": 0
+  },
+  {
+   "label": "round 4",
+   "heapMb": 20.9,
+   "liveNodes": 2072,
+   "attachedElements": 611,
+   "documents": 5,
+   "listeners": 895,
+   "attached": 611,
+   "intervals": 0,
+   "windowListeners": 27,
+   "streams": 0
+  },
+  {
+   "label": "round 5",
+   "heapMb": 18.3,
+   "liveNodes": 2072,
+   "attachedElements": 611,
+   "documents": 5,
+   "listeners": 895,
+   "attached": 611,
+   "intervals": 0,
+   "windowListeners": 27,
+   "streams": 0
+  },
+  {
+   "label": "round 6",
+   "heapMb": 18.4,
+   "liveNodes": 2072,
+   "attachedElements": 611,
+   "documents": 5,
+   "listeners": 895,
+   "attached": 611,
+   "intervals": 0,
+   "windowListeners": 27,
+   "streams": 0
+  },
+  {
+   "label": "after 20 s idle",
+   "heapMb": 18.6,
+   "liveNodes": 2072,
+   "attachedElements": 611,
+   "documents": 5,
+   "listeners": 895,
+   "attached": 611,
+   "intervals": 0,
+   "windowListeners": 27,
+   "streams": 0
+  }
+ ]
+}
