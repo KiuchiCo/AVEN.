@@ -12,7 +12,7 @@ export function CountUp({ value, format = String }: { value: number; format?: (v
   const animate = useMotionLevel() === 'full';
   const [shown, setShown] = useState(value);
   const current = useRef(value);
-  if (!animate && shown !== value) setShown(value);
+  if (!animate && !Object.is(shown, value)) setShown(value); // !== would loop forever on NaN
 
   useEffect(() => {
     const from = current.current;
