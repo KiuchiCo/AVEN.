@@ -56,7 +56,7 @@ export function Board({ layout, defs, editing, canEdit, onChange, onSettings, on
   const steady = view(layout, cols);
   const preview = drag ? new Map(view(dragged(drag), cols).map((item) => [item.id, item])) : null;
 
-  useFlip(grid, steady.map((item) => { const at = drag?.id === item.id && drag.mode === 'move' ? item : preview?.get(item.id) ?? item; return `${item.id}:${at.x},${at.y},${at.w},${at.h}`; }).join() + cols);
+  useFlip(grid, steady.map((item) => { const at = drag?.id === item.id && drag.mode === 'move' ? item : preview?.get(item.id) ?? item; return `${item.id}:${at.x},${at.y},${at.w},${at.h}`; }).join(), cols);
 
   const start = (event: ReactPointerEvent<HTMLElement>, id: string, mode: Drag['mode']) => {
     if (event.button !== 0) return;

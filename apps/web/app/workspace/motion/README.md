@@ -22,7 +22,7 @@ Pages need nothing: each child of `.workspace-content` fades in, slower for the 
 ## Helpers (this folder)
 
 - `useMotionLevel()` from `./use-motion`: the level in force. `motionMs('--mo-dur-x', fallback)` reads a token.
-- `useFlip(containerRef, orderString)` from `./use-flip`: items carry `data-flip-key`; skipped at minimal and above 50 items.
+- `useFlip(containerRef, orderString)` from `./use-flip`: items carry `data-flip-key`; skipped at minimal and above 50 items. A third argument (column count, say) marks a reflow: when it changes, nothing glides.
 - `<CountUp value={n} format={fn} />` from `./count-up`: counts only on a real change, full level only.
 - `const { present, props } = usePresence(open)` from `./use-presence`: `{present && <div {...props}>}` on the outermost overlay element.
 - `<Celebration when={done} />` from `./celebration`: inside a `position: relative` box; fires when `when` turns true.
