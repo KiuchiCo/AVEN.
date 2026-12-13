@@ -93,7 +93,7 @@
 .dock:is([data-position='left'], [data-position='right']) .dock__item svg { width: 21px; height: 21px; }
 
 /* The arrows at the dock's ends: they page through it, fade when that end is reached, and are hidden when everything fits. */
-.dock__arrow { display: grid; flex: none; place-items: center; width: 28px; height: calc(var(--dock-bar-h) - 12px); padding: 0; border: 0; border-radius: 14px; background: transparent; color: var(--m-muted); cursor: pointer; transition: opacity var(--mo-dur-hover, .16s) ease, background-color var(--mo-dur-hover, .16s) ease, color var(--mo-dur-hover, .16s) ease; }
+.dock__arrow { display: grid; flex: none; place-items: center; width: 28px; height: calc(var(--dock-bar-h) - 12px); padding: 0; border: 0; border-radius: 14px; background: transparent; color: var(--m-muted); cursor: pointer; transition: opacity var(--mo-dur-hover, .16s) ease, background-color var(--mo-dur-hover, .16s) ease, color var(--mo-dur-hover, .16s) ease, var(--mo-t-press, scale 0s); }
 .dock__arrow svg { width: 17px; height: 17px; }
 .dock__arrow:hover:not(:disabled) { background: var(--dock-hover); color: var(--m-ink); }
 .dock__arrow:active:not(:disabled) { scale: var(--mo-scale-press, .97); }

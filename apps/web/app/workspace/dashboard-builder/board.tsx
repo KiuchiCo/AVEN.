@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as R
 import { useT } from '../../i18n';
 import type { Key } from '../../i18n/en';
 import { useFlip } from '../motion/use-flip';
+import { motionMs } from '../motion/use-motion';
 import { useData } from './data';
 import { columnsFor, gap, hide, move, ordered, pin, remove, resize, rowHeight, sizeFor, sizeName, sizesFor, step, swap, view, type LayoutItem, type Limits } from './grid';
 import { moreHref, pathOf, WidgetBody, widgetName } from './widgets';
@@ -155,6 +156,9 @@ function Card({ item, def, shownW, shownH, cols, editing, canEdit, first, last, 
   const name = widgetName(t, item);
   const { at, refresh } = useData(seen && !item.collapsed ? pathOf(item) : null);
   const more = moreHref(item);
+  // Skeleton to content, once per card. Script, not CSS: a CSS animation would replay whenever the card moves in the page.
+  const loaded = at !== null;
+  useEffect(() => { if (loaded) node.current?.querySelector('.db-body')?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: motionMs('--mo-dur-tab', 220) }); }, [loaded]);
   const titled = editing || item.config.showTitle !== false;
   const current = sizeName(item, def);
   const [expanded, setExpanded] = useState(false); // fade the body in when a person opens it

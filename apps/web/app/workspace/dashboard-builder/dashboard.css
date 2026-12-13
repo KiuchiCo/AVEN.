@@ -8,6 +8,7 @@
 .db-status--error, .db-status--conflict { color: var(--m-bad-ink); }
 .db-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 4px; border-radius: 14px; background: color-mix(in srgb, var(--m-card-solid) 60%, var(--m-chip)); border: 1px solid var(--m-border); justify-self: start; max-inline-size: 100%; }
 .db-tabs button { flex: none; display: inline-flex; gap: 6px; align-items: baseline; min-block-size: 34px; padding: 6px 14px; border: 0; border-radius: 10px; background: none; color: var(--m-muted); font: inherit; font-size: .875rem; cursor: pointer; transition: background-color var(--mo-dur-tab, .2s), color var(--mo-dur-tab, .2s), var(--mo-t-press, scale 0s); }
+.db-tabs button:active { scale: var(--mo-scale-press, 1); }
 .db-tabs button[aria-current='true'] { background: var(--m-primary); color: var(--m-primary-ink); font-weight: 500; }
 .db-tabs button[aria-current='true'] small { color: inherit; opacity: .75; }
 .db-tabs small { font-size: .6875rem; font-weight: 400; color: var(--m-muted); }
@@ -87,7 +88,6 @@
 .db-track { block-size: 6px; border-radius: 3px; background: var(--m-track); overflow: hidden; }
 .db-track i { display: block; block-size: 100%; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--m-focus) 70%, var(--m-tile)), var(--m-focus)); transition: inline-size var(--mo-dur-chart, .3s) var(--mo-ease-out, ease-out); }
 /* The first arrival only (board.tsx): a card React moves later must not replay its entrance. */
-.db-grid.is-intro .db-body > * { animation: mo-fade var(--mo-dur-tab, .2s) var(--mo-ease-out, ease-out) backwards; }
 .db-grid.is-intro .db-track i { animation: mo-grow-x var(--mo-dur-chart, .5s) var(--mo-ease-out, ease-out) backwards; transform-origin: left; }
 .db-skeleton { display: grid; gap: 10px; padding-block: 4px; }
 .db-skeleton i { block-size: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--m-chip), var(--m-tile), var(--m-chip)); background-size: 200% 100%; animation: ds-shimmer 1.4s linear infinite; }

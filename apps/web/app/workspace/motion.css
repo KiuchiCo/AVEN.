@@ -133,17 +133,17 @@
 /* The design system's own duration and easing follow the level, so everything already using them does too. */
 :root:has(.workspace-app) { --ds-dur: var(--mo-dur-hover); --ds-ease: var(--mo-ease-out); }
 
-:root:has(.workspace-app) :is(.rd-btn, .rd-iconbtn, .rd-tabs button, .pw-tabs a, .home-customise, .workspace-create-button) {
-  transition: background-color var(--mo-dur-hover) var(--mo-ease-out), border-color var(--mo-dur-hover) var(--mo-ease-out), color var(--mo-dur-hover) var(--mo-ease-out), var(--mo-t-press);
-}
 :root:has(.workspace-app) :is(.rd-btn, .rd-iconbtn, .rd-tabs button, .pw-tabs a, .home-customise, .workspace-create-button):active:not(:disabled) { scale: var(--mo-scale-press); }
 
-:root:has(.workspace-app) :is(.home-tile, .home-recent__card) { transition: border-color var(--mo-dur-hover) var(--mo-ease-out), var(--mo-t-lift), var(--mo-t-press); }
+:root:has(.workspace-app) .home-tile { transition: border-color var(--mo-dur-hover) var(--mo-ease-out), var(--mo-t-lift), var(--mo-t-press); }
 :root:has(.workspace-app) :is(.home-tile, .home-recent__card):active { scale: var(--mo-scale-press); }
 @media (hover: hover) { :root:has(.workspace-app) :is(.home-tile, .home-recent__card):hover { translate: 0 var(--mo-lift); } }
 :root:has(.workspace-app) .home-bar i { transition: width var(--mo-dur-chart) var(--mo-ease-out); }
 
 :where(:root:has(.workspace-app)) {
+  /* Controls with no transitions of their own (the ones that have some append the press in their sheet). */
+  .rd-iconbtn, .workspace-create-button, .home-customise { transition: background-color var(--mo-dur-hover) var(--mo-ease-out), border-color var(--mo-dur-hover) var(--mo-ease-out), color var(--mo-dur-hover) var(--mo-ease-out), var(--mo-t-press); }
+  .home-recent__card { transition: border-color var(--mo-dur-hover) var(--mo-ease-out), var(--mo-t-lift), var(--mo-t-press); }
   /* Menus and dialogs arrive; they leave at once. */
   .rd-menu[open] > .rd-menu__list, .db-menu[open] > div { animation: mo-drop var(--mo-dur-dropdown) var(--mo-ease-out) backwards; transform-origin: top right; }
   .workspace-menu { animation: mo-drop var(--mo-dur-dropdown) var(--mo-ease-out) backwards; transform-origin: top left; }
