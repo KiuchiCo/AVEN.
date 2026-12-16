@@ -6,6 +6,7 @@ import type { Key } from '../../i18n/en';
 import { SaveActions } from './SaveActions';
 import { fontStack } from '../../workspace/documents/font-catalog';
 import { docFontVariables } from '../../workspace/documents/doc-fonts';
+import { serverApiBase, visitorHeader } from '../../server-api';
 
 export const dynamic = 'force-dynamic';
 /** A shared link is opened by people outside the workspace, so the page speaks their browser's language. */
@@ -20,7 +21,7 @@ type Shared = { title: string; updatedAt: string; allowDownload: boolean; allowP
 
 async function load(token: string): Promise<Shared | null> {
   try {
-    const response = await fetch(`${api}/shared/documents/${encodeURIComponent(token)}`, { cache: 'no-store' });
+    const response = await fetch(`${serverApiBase()}/shared/documents/${encodeURIComponent(token)}`, { cache: 'no-store', headers: visitorHeader((await headers()).get('x-forwarded-for')) });
     return response.ok ? await response.json() as Shared : null;
   } catch { return null; }
 }

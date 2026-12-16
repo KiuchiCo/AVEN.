@@ -12,6 +12,7 @@ import './motion-comms.css';
 import { WithClerk } from '../clerk-provider';
 import { InitialTokenProvider } from './use-token';
 import { withOneRetry } from './bootstrap-retry';
+import { serverApiBase, visitorHeader } from '../server-api';
 
 export interface WorkspaceSession {
   user: { id: string; displayName: string; email: string; timeZone?: string | null; language?: string | null; dockPosition?: string | null; motionLevel?: string | null };
@@ -38,10 +39,11 @@ export default async function WorkspaceLayout({ children }: Readonly<{ children:
   let expired = false;
   try {
     const activeWorkspaceId = (await cookies()).get('aven-workspace-id')?.value;
+    const visitor = visitorHeader((await headers()).get('x-forwarded-for'));
     // A server error or a dropped connection is asked once more after 500 ms; the dead-end page below is for a second failure.
-    const response = await withOneRetry(() => fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/session/bootstrap`, {
+    const response = await withOneRetry(() => fetch(`${serverApiBase()}/session/bootstrap`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...visitor },
       body: JSON.stringify(activeWorkspaceId ? { workspaceId: activeWorkspaceId } : {}),
       cache: 'no-store',
     }));

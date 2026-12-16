@@ -1,11 +1,12 @@
 import { auth } from '@clerk/nextjs/server';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { unstable_rethrow } from 'next/navigation';
 import { cache } from 'react';
-import { apiBase, parseCookie, previewCookie, visitorCookie, hasChoices, type Resolved, type Selection } from './shared';
+import { serverApiBase, visitorHeader } from '../server-api';
+import { parseCookie, previewCookie, visitorCookie, hasChoices, type Resolved, type Selection } from './shared';
 
 async function post(path: string, body: unknown, token?: string): Promise<Resolved | null> {
-  const response = await fetch(`${apiBase}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(1500) });
+  const response = await fetch(`${serverApiBase()}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...visitorHeader((await headers()).get('x-forwarded-for')) }, body: JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(1500) });
   return response.ok ? await response.json() as Resolved : null;
 }
 
@@ -25,7 +26,7 @@ export const visitorChoices = cache(async () => {
  * first-time visitors get exactly the page as written; if the API is down, everyone does.
  */
 export async function getExperience(slots: string[], feature?: string): Promise<(Resolved & { previewing: boolean }) | null> {
-  if (!apiBase) return null;
+  if (!serverApiBase()) return null;
   try {
     const { preview, own } = await visitorChoices();
     const visitor = async (profile: Selection | null) => (profile && hasChoices(profile) ? post('/public/experience/resolve', { profile, slots, feature }) : null);

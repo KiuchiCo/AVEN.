@@ -48,6 +48,7 @@ services:
     read_only: true
     tmpfs: ["/tmp"]
     security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"] # Node listens on an unprivileged port and needs no Linux capabilities
 
   web:
     build:
@@ -66,10 +67,13 @@ services:
       NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+      # Server-side calls go straight to the API and pass on the visitor's address (TRUST_PROXY=1 on the API trusts the one hop).
+      API_INTERNAL_URL: ${API_INTERNAL_URL:-http://api:4000/api/v1}
       CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?set CLERK_SECRET_KEY}
     expose: ["3000"]
     stop_grace_period: 20s
     security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
 
 volumes:
   aven-postgres-data:
