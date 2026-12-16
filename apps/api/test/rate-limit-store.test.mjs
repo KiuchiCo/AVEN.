@@ -55,3 +55,22 @@ test('security: sensitive routes refuse (503) when the shared store is down or t
     await assert.rejects(async () => call(strict, { ip: '4.4.4.5' }), /Too many requests/, 'and with the store healthy it limits as normal');
   } finally { RateLimitGuard.shared = null; RateLimitGuard.storeTimeoutMs = original; }
 });
+
+test('security: with a shared store, limiters on different controllers or routes keep separate counts, as they do in memory', async () => {
+  const { UseGuards } = await import('@nestjs/common');
+  const routed = (guard, controller, handler, request) => guard.canActivate({ getClass: () => controller, getHandler: () => handler, switchToHttp: () => ({ getRequest: () => ({ path: '/api/v1/x', headers: {}, ...request }), getResponse: () => ({ setHeader() {} }) }) });
+  class Billing { overview() {} } class Files { upload() {} list() {} }
+  const onBilling = RateLimitGuard.strict(2); UseGuards(onBilling)(Billing);
+  const onUpload = RateLimitGuard.strict(2); UseGuards(onUpload)(Files.prototype, 'upload', Object.getOwnPropertyDescriptor(Files.prototype, 'upload'));
+  const who = { ip: '3.3.3.3', authenticatedIdentity: { issuer: 'i', subject: 'carol' } };
+  for (const store of [null, memoryStore()]) {
+    RateLimitGuard.shared = store;
+    try {
+      const billing = RateLimitGuard.strict(2); UseGuards(billing)(Billing); // a second API instance builds its own guard for the same controller
+      assert.equal(await routed(onBilling, Billing, Billing.prototype.overview, who), true); assert.equal(await routed(onBilling, Billing, Billing.prototype.overview, who), true);
+      await assert.rejects(async () => routed(store ? billing : onBilling, Billing, Billing.prototype.overview, who), /Too many requests/, 'the controller’s own limit holds');
+      assert.equal(await routed(onUpload, Files, Files.prototype.upload, who), true, `${store ? 'shared' : 'memory'}: using up the billing allowance leaves uploads alone`);
+    } finally { RateLimitGuard.shared = null; }
+    onBilling.local?.clear?.(); onUpload.local?.clear?.();
+  }
+});

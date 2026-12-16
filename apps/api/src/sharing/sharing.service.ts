@@ -89,11 +89,12 @@ export class SharingService {
     await this.permissions.assert(workspaceId, userId, 'sharing');
     const document = await this.document(workspaceId, documentId);
     const old = await this.prisma.documentShare.findFirst({ where: { id: shareId, documentId, workspaceId }, select: { id: true, revokedAt: true, expiresAt: true, allowDownload: true, allowPrint: true, includeEmbeds: true } });
-    if (!old) throw new NotFoundException('Share link not found.');
+    // Only an active link can be replaced: replacing a revoked or expired one would bring it back and skip the active-link limit.
+    if (!old || shareState(old) !== 'ACTIVE') throw new NotFoundException('Share link not found.');
     const token = createInvitationToken();
     const share = await this.prisma.$transaction(async (transaction) => {
-      if (!old.revokedAt) await transaction.documentShare.update({ where: { id: old.id }, data: { revokedAt: new Date() } });
-      const created = await transaction.documentShare.create({ data: { workspaceId, documentId, createdById: userId, tokenHash: hashInvitationToken(token), expiresAt: old.expiresAt && old.expiresAt.getTime() > Date.now() ? old.expiresAt : null, allowDownload: old.allowDownload, allowPrint: old.allowPrint, includeEmbeds: old.includeEmbeds }, select: listFields });
+      await transaction.documentShare.update({ where: { id: old.id }, data: { revokedAt: new Date() } });
+      const created = await transaction.documentShare.create({ data: { workspaceId, documentId, createdById: userId, tokenHash: hashInvitationToken(token), expiresAt: old.expiresAt, allowDownload: old.allowDownload, allowPrint: old.allowPrint, includeEmbeds: old.includeEmbeds }, select: listFields });
       await transaction.workspaceActivity.create({ data: { workspaceId, actorId: userId, entityType: 'DOCUMENT', entityId: documentId, message: `replaced the public share link for “${document.title}”`.slice(0, 240) } });
       return created;
     });

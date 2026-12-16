@@ -1,4 +1,5 @@
 import { CanActivate, ExecutionContext, HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { GUARDS_METADATA } from '@nestjs/common/constants.js';
 import { isIP } from 'node:net';
 import type { Request, Response } from 'express';
 import { metrics } from '../observability/metrics.js';
@@ -55,7 +56,7 @@ export class RateLimitGuard implements CanActivate {
     const now = this.now();
     const live = /\/documents\/[^/]+\/text\//.test(request.path);
     const who = request.authenticatedIdentity;
-    const key = `${who ? `u:${who.issuer}|${who.subject}` : `ip:${clientAddress(request)}`}${live ? ':live' : ''}:${this.limit}`;
+    const key = `${who ? `u:${who.issuer}|${who.subject}` : `ip:${clientAddress(request)}`}${live ? ':live' : ''}:${this.limit}${this.scope(context)}`;
     const check = (hit: Hit) => {
       if (hit.count > (live ? this.liveLimit : this.limit)) {
         metrics.inc('rate_limit_rejections_total', { scope: this.failClosed ? 'strict' : 'standard' });
@@ -67,6 +68,17 @@ export class RateLimitGuard implements CanActivate {
     const store = RateLimitGuard.shared;
     if (!store) return check(this.hitLocal(key, now));
     return this.hitShared(store, key, now).then(check);
+  }
+
+  /**
+   * Which requests share this limiter's count, the same with or without a shared store: one set on a route counts that route, one set on a
+   * controller counts that controller, the global one counts everything. Without it, every limiter with the same number shared one count
+   * in the shared store, so opening pages (the billing read) used up the allowance for uploads.
+   */
+  private scope(context: ExecutionContext): string {
+    const controller = context.getClass?.(); const handler = context.getHandler?.();
+    const on = (target: unknown) => Boolean(target) && ((Reflect.getMetadata(GUARDS_METADATA, target as object) ?? []) as unknown[]).includes(this);
+    return on(handler) ? `:${controller?.name}.${handler?.name}` : on(controller) ? `:${controller?.name}` : '';
   }
 
   private async hitShared(store: RateLimitStore, key: string, now: number): Promise<Hit> {

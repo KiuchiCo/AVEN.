@@ -37,6 +37,22 @@ describe('security: what links to a team-only project does not give it away', { 
     assert.equal((await t.call('own', 'GET', `${ws}/files/attachments?taskId=${task.id}`)).status, 200, 'an owner still can');
   });
 
+  test('a file on a hidden task cannot be read into Knowledge, renamed, replaced, binned, restored, purged or re-attached by people outside its team', async () => {
+    const files = `${ws}/files/${file.id}`;
+    const visible = (await t.call('mem2', 'POST', `${ws}/tasks`, { title: 'Mine' })).body;
+    assert.equal((await t.call('mem2', 'POST', `${files}/knowledge`, {})).status, 404, 'read into Knowledge');
+    assert.equal((await t.call('mem2', 'PATCH', files, { name: 'renamed.txt' })).status, 404, 'rename');
+    assert.equal((await t.upload('mem2', W.id, Buffer.from('overwritten'), `name=terms.txt&replaceFileId=${file.id}`, 'text/plain')).status, 404, 'replace');
+    assert.equal((await t.call('mem2', 'POST', `${ws}/files/attachments`, { fileId: file.id, taskId: visible.id })).status, 404, 'attach to a visible task');
+    assert.equal((await t.call('mem2', 'DELETE', files)).status, 404, 'bin');
+    assert.equal((await t.call('mem', 'DELETE', files)).status, 200, 'the team can bin it');
+    assert.equal((await t.call('mem2', 'POST', `${files}/restore`)).status, 404, 'restore');
+    assert.equal((await t.call('mem2', 'DELETE', `${files}/permanent`)).status, 404, 'purge');
+    assert.equal((await t.call('mem', 'POST', `${files}/restore`)).status, 201, 'the team can restore it');
+    const download = await fetch(`${t.base}${files}/download`, { headers: t.headers('mem') });
+    assert.equal(await download.text(), 'confidential', 'its contents are untouched');
+  });
+
   test('documents, Knowledge items, events and the dashboard do not name a project or task the reader cannot see', async () => {
     const reads = {
       documents: (await t.call('mem2', 'GET', `${ws}/documents`)).body,
