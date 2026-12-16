@@ -24,10 +24,10 @@ internet ──443──> CDN/WAF (optional) ──> nginx (TLS, rate limits) �
 
 | Area | Setting |
 |---|---|
-| TLS | TLS 1.2 and 1.3, Mozilla "intermediate" ciphers, no session tickets, HSTS one year with subdomains. Requests that name none of our hosts are refused at the handshake. |
+| TLS | TLS 1.2 and 1.3, Mozilla "intermediate" ciphers, no session tickets, HSTS 180 days with subdomains (the same value the API and web app send). Requests that name none of our hosts are refused at the handshake. |
 | Rate limits (per client address) | API in general 20/s (burst 80); live typing 60/s; signed-out secret-bearing paths (share links, invitations, client-space invitations, workflow webhooks) 2/s (burst 30); contact form and browser error reports 10/min; web pages 30/s; sign-in pages 5/s. Answers 429. |
 | Connections | At most 100 in flight per address (under HTTP/2 every request in flight counts). |
-| Internal callers | The private range in `geo $aven_internal` is exempt, so server-to-server calls never use up one address's allowance for everyone. Set it to your container network. |
+| Internal callers | Only this host (loopback) is exempt by default. Add the container range only if the web server must reach the API through nginx, and never behind a load balancer without `real_ip` (every visitor would then look internal and be exempt). |
 | Timeouts | Headers 10 s, body 20 s between reads, ordinary API answers 120 s, account export and deletion 300 s, assistant streams 300 s, live update streams 3600 s (the API ends them earlier and the browser reconnects). |
 | Body sizes | Web 1 MB; API 5 MB (the API refuses over 4 MB itself); uploads 64 MB on the upload route only (keep it at or above `MAX_UPLOAD_BYTES`); contact and telemetry 64 KB. |
 | Paths | API host: only `/api/v1/` is forwarded. Web host: dotfiles and `*.map` are refused. `/api/v1/metrics` and `/api/v1/health/ready` are only reachable from the private range. |
@@ -35,12 +35,12 @@ internet ──443──> CDN/WAF (optional) ──> nginx (TLS, rate limits) �
 
 The API keeps its own limits behind this: a global 600 per minute per address (IPv6 counted per /64), stricter per-route limits (AI 90/min, exports, uploads, invitations, contact), a per-address lockout after 30 wrong share links in 10 minutes, a per-person cap on live streams and assistant runs, and AI credit budgets. nginx counts each IPv6 address on its own; if you see abuse from rotating IPv6 addresses, do the /64 grouping at the CDN.
 
-## 3. Behind a CDN or WAF
+## 3. Behind a CDN, WAF or cloud load balancer
 
-If a CDN (Cloudflare, Fastly, CloudFront, ...) is put in front of nginx:
+If a CDN (Cloudflare, Fastly, CloudFront, ...) or a cloud load balancer (AWS ALB/NLB with proxy protocol, GCP, Azure ...) is put in front of nginx:
 
-1. Restore the real client address in nginx with `real_ip_header` (`CF-Connecting-IP`, `X-Forwarded-For` ...) and `set_real_ip_from` for **only** the CDN's published address ranges. Then `$remote_addr`, which the rate limits and the forwarded header use, is the visitor again.
-2. Refuse connections to nginx that do not come from the CDN (host firewall or security group), or anyone can bypass the CDN rules.
+1. Restore the real client address in nginx with `real_ip_header` (`CF-Connecting-IP`, `X-Forwarded-For`, `proxy_protocol` ...) and `set_real_ip_from` for **only** the CDN's published ranges or the load balancer's subnet. Without this, every visitor has the load balancer's address: all of them share one allowance, and the address passed to the API is the load balancer's. Then `$remote_addr`, which the rate limits and the forwarded header use, is the visitor again.
+2. Refuse connections to nginx that do not come from the CDN or load balancer (host firewall or security group), or anyone can bypass the CDN rules.
 3. Keep `TRUST_PROXY=1` on the API: the API still sees one hop (nginx or web).
 4. Suggested CDN rules, in addition to nginx: rate limit `/api/v1/shared/`, `/api/v1/invitations/`, `/api/v1/hooks/`, `/api/v1/contact` and `/sign-in` per IP (and per IPv6 /64); a managed bot and "known bad" rule set in log-only mode first; block countries only if you have a reason to; cache nothing under `/api/` (the API sends `Cache-Control: private, no-store`).
 
