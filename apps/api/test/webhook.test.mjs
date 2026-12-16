@@ -50,3 +50,17 @@ test('huge responses do not hang or crash the sender', async () => {
     assert.equal((await sendWebhook(new URL(`${base}/x`), '{}', { allowPrivate: true })).status, 200);
   });
 });
+
+test('a webhook that keeps the connection busy with a trickle of bytes is still cut off at the time limit', async () => {
+  let drip;
+  await target((req, res) => { res.writeHead(200); drip = setInterval(() => res.write('.'), 50); }, async (base) => {
+    const started = Date.now();
+    const outcome = await Promise.race([
+      sendWebhook(new URL(`${base}/x`), '{}', { allowPrivate: true, timeoutMs: 300 }).then(() => 'resolved', (error) => error),
+      new Promise((resolve) => setTimeout(() => resolve('still running'), 3000)),
+    ]);
+    clearInterval(drip);
+    assert.ok(outcome instanceof WebhookError && outcome.retry && /in time/.test(outcome.message), `expected a retryable time-out, got ${String(outcome)}`);
+    assert.ok(Date.now() - started < 2000);
+  });
+});

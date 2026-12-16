@@ -44,6 +44,9 @@ export function sendWebhook(url: URL, body: string | Buffer, options: { allowPri
       });
     });
     request.on('timeout', () => request.destroy(new WebhookError('The webhook did not answer in time.', true)));
+    // `timeout` above only fires on an idle socket; this caps the whole exchange, so a peer trickling bytes cannot hold a runner slot.
+    const deadline = setTimeout(() => { const error = new WebhookError('The webhook did not answer in time.', true); request.destroy(error); reject(error); }, options.timeoutMs ?? 10_000);
+    request.on('close', () => clearTimeout(deadline));
     request.on('error', (error) => {
       if (error instanceof WebhookError) return reject(error);
       const code = (error as NodeJS.ErrnoException).code;
