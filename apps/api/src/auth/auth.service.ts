@@ -9,6 +9,8 @@ import { readApiEnvironment } from '../config/api-environment.js';
 import { ProfileCache } from './profile-cache.js';
 
 const profiles = new ProfileCache();
+/** Each workspace has its own AI credits and storage allowance, so the number one person can create is capped (their personal workspace is not counted). */
+export const MAX_CREATED_WORKSPACES = 20;
 
 @Injectable()
 export class AuthService {
@@ -139,6 +141,10 @@ export class AuthService {
     const body = objectInput(input);
     const name = textField(body.name, 'Workspace name', 120);
     return this.prisma.$transaction(async (transaction) => {
+      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${user.id}:create-workspace`}))`;
+      if (await transaction.workspace.count({ where: { createdById: user.id, personalOwnerId: null } }) >= MAX_CREATED_WORKSPACES) {
+        throw new ForbiddenException(`You can create up to ${MAX_CREATED_WORKSPACES} workspaces. Delete one you no longer use, or contact support if you need more.`);
+      }
       const workspace = await transaction.workspace.create({ data: { name, createdById: user.id } });
       await transaction.workspaceMember.create({ data: { workspaceId: workspace.id, userId: user.id, role: 'OWNER' } });
       await transaction.workspaceActivity.create({ data: { workspaceId: workspace.id, actorId: user.id, entityType: 'WORKSPACE', entityId: workspace.id, message: `created workspace “${name}”` } });
