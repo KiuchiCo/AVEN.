@@ -3,6 +3,7 @@ import type { AuthenticatedIdentity } from '../auth/auth.types.js';
 import { requireWorkspaceMember } from '../auth/workspace-access.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { hiddenLinksFor } from '../productivity/project-rules.js';
 import { ChannelEvents } from './channel-events.js';
 import { directKey, extractMentionIds, messageLimits, parseBefore, parseChannelName, parseMessageBody, parseMessageContent, parseMessageFileIds, parseParentId, parseParticipants, parseReaction, parseSearchQuery, parseTopic, summariseReactions } from './message-rules.js';
 
@@ -119,7 +120,9 @@ export class MessagingService {
     const fileIds = parseMessageFileIds(fields.fileIds);
     const body = parseMessageContent(fields.body, fileIds);
     const parentId = parseParentId(fields.parentId);
-    if (fileIds.length && await this.prisma.storedFile.count({ where: { workspaceId, id: { in: fileIds }, deletedAt: null } }) !== fileIds.length) throw new BadRequestException('One or more files are not in this workspace.');
+    // A file of a team-only project the sender is outside counts as not in the workspace: its name would otherwise show in the channel.
+    const outside = fileIds.length ? await hiddenLinksFor(this.prisma, workspaceId, userId) : new Set<string>();
+    if (fileIds.length && (fileIds.some((fileId) => outside.has(fileId)) || await this.prisma.storedFile.count({ where: { workspaceId, id: { in: fileIds }, deletedAt: null } }) !== fileIds.length)) throw new BadRequestException('One or more files are not in this workspace.');
     if (parentId) {
       const parent = await this.prisma.channelMessage.findFirst({ where: { id: parentId, channelId, workspaceId, parentId: null, deletedAt: null }, select: { id: true } });
       if (!parent) throw new BadRequestException('You can reply to a message in this conversation, but not to a reply.');

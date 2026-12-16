@@ -147,6 +147,9 @@ export class AccountService {
       for (const model of [transaction.pulsePreference, transaction.pulseFeedback, transaction.pulseDigest, transaction.workPreference, transaction.schedulePlan, transaction.focusSession, transaction.commandRun, transaction.learningCardState, transaction.learningReview, transaction.dashboardHome, transaction.channelMessageReaction, transaction.agentRun] as unknown as { deleteMany: (args: { where: { userId: string } }) => Promise<unknown> }[]) await model.deleteMany({ where: { userId: user.id } });
       await transaction.projectMember.deleteMany({ where: { userId: user.id } });
       await transaction.workspaceInvite.deleteMany({ where: { email: user.email } });
+      // The person's own email also sits in Client Space invitations (theirs, or ones sent to them) and on requests they submitted: the invitations go, the requests keep their work but lose the name and address.
+      await transaction.clientSpaceMember.deleteMany({ where: { OR: [{ userId: user.id }, { email: { equals: user.email, mode: 'insensitive' } }] } });
+      await transaction.captureItem.updateMany({ where: { OR: [{ submitterId: user.id }, { submitterEmail: { equals: user.email, mode: 'insensitive' } }] }, data: { submitterEmail: null, submitterName: 'Deleted user' } });
       await transaction.user.update({ where: { id: user.id }, data: { email: anonymousEmail, displayName: 'Deleted user', identityIssuer: null, identitySubject: null, emailNotifications: false, notifyTeamActivity: false, notifyTaskUpdates: false, emailEnabledAt: null, timeZone: null, language: null, dockPosition: null, motionLevel: null, dashboardHiddenWidgets: [] } });
       return queued;
     }, { maxWait: 10_000, timeout: 60_000 }); // Prisma's default of 5 seconds is too short for a busy database or an account with a lot in it: the whole deletion would roll back and answer 500

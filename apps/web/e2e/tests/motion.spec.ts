@@ -233,13 +233,15 @@ test('rapid switching along the dock ends on the last place, whole', async ({ pa
   test.setTimeout(240_000);
   await signIn(page); await settle(page);
   const errors = watch(page);
+  let billingReads = 0; page.on('request', (request) => { if (/\/workspaces\/[^/]+\/billing$/.test(new URL(request.url()).pathname)) billingReads += 1; });
   const links = page.locator('nav.dock .dock__items').getByRole('link');
   for (let round = 0; round < 3; round += 1) for (let i = 0; i < 8; i += 1) { await links.nth(i).click(); await page.waitForTimeout(round === 0 ? 0 : round === 1 ? 60 : 200); }
   await links.nth(2).click();
   await expect(page).toHaveURL(/\/workspace\/tasks$/);
   await settle(page); await page.waitForTimeout(1000); await underActive(page);
-  // The shell reads billing on every page change, so clicking this fast can meet the API's rate limit; that is not what is tested here.
-  expect([...(await problemsOn(page)), ...errors.filter((line) => !line.includes('status of 429'))]).toEqual([]);
+  // The plan is read once a minute at most, not on every page change (73 clicks used to be 73 reads against a limit of 60 a minute).
+  expect(billingReads).toBeLessThanOrEqual(2);
+  expect([...(await problemsOn(page)), ...errors]).toEqual([]);
   if (shots) { // frames of one navigation, in place of a video
     await links.nth(3).click();
     for (const frame of [1, 2, 3]) { await shot(page, `nav-frame-${frame}`); await page.waitForTimeout(frame * 60); }

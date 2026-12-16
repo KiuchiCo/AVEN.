@@ -67,16 +67,19 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
     window.location.reload();
   }, [session.user.timeZone]);
 
-  // The top bar and dock show real numbers: unread notifications and the workspace's plan.
+  // The top bar and dock show real numbers: unread notifications and the workspace's plan. The plan changes rarely, so it is read again at most once a minute, not on every page change.
+  const planRead = useRef({ workspace: '', at: 0 });
   useEffect(() => {
     let live = true;
     void (async () => {
       const token = await getToken(); if (!token || !apiBase) return;
       const headers = { Authorization: `Bearer ${token}` };
-      const [dashboard, billing] = await Promise.all([apiFetch(`${apiBase}/workspaces/${session.workspace.id}/dashboard`, { headers, cache: 'no-store' }), apiFetch(`${apiBase}/workspaces/${session.workspace.id}/billing`, { headers, cache: 'no-store' })]);
+      const planStale = planRead.current.workspace !== session.workspace.id || Date.now() - planRead.current.at > 60_000;
+      if (planStale) planRead.current = { workspace: session.workspace.id, at: Date.now() };
+      const [dashboard, billing] = await Promise.all([apiFetch(`${apiBase}/workspaces/${session.workspace.id}/dashboard`, { headers, cache: 'no-store' }), planStale ? apiFetch(`${apiBase}/workspaces/${session.workspace.id}/billing`, { headers, cache: 'no-store' }) : null]);
       if (!live) return;
       if (dashboard.ok) setUnread(Number((await dashboard.json() as { unreadInbox?: number }).unreadInbox ?? 0));
-      if (billing.ok) setPlanName(String((await billing.json() as { plan?: { name?: string } }).plan?.name ?? ''));
+      if (billing?.ok) setPlanName(String((await billing.json() as { plan?: { name?: string } }).plan?.name ?? ''));
     })().catch(() => undefined);
     return () => { live = false; };
   }, [getToken, pathname, session.workspace.id]);

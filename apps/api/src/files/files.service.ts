@@ -240,9 +240,15 @@ export class FilesService {
     return { ...item, truncated, ocrPages };
   }
 
+  /** The name of a file as a document export may show it, or null when it is gone or the viewer is outside its team-only project. */
+  async namedFile(workspaceId: string, fileId: string, viewerId: string) {
+    return this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, ...await this.outsideFiles(workspaceId, viewerId), deletedAt: null }, select: { name: true } });
+  }
+
   /** For share links: an image file's bytes, with no sign-in. The caller has already proved the document uses this file. */
-  async publicImage(workspaceId: string, fileId: string) {
-    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, deletedAt: null, mimeType: { in: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] } }, select: { mimeType: true, storageKey: true } });
+  async publicImage(workspaceId: string, fileId: string, viewerId: string) {
+    // The viewer is the person whose view applies: whoever is exporting, or whoever made the share link. A file they are outside of stays out.
+    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, ...await this.outsideFiles(workspaceId, viewerId), deletedAt: null, mimeType: { in: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] } }, select: { mimeType: true, storageKey: true } });
     if (!file) throw new NotFoundException('Image not found.');
     try { const stored = await this.storage.get(file.storageKey); return { stream: stored.stream, mimeType: file.mimeType, size: stored.size }; }
     catch { throw new NotFoundException('Image not found.'); }

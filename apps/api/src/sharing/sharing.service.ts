@@ -148,14 +148,14 @@ export class SharingService {
   async image(token: string, fileId: string, ip?: string) {
     const share = await this.resolve(token, ip);
     if (!imageFileIds(share.document.content).includes(fileId.toLowerCase())) return this.miss(ip);
-    return this.files.publicImage(share.workspaceId, fileId.toLowerCase());
+    return this.files.publicImage(share.workspaceId, fileId.toLowerCase(), share.createdById);
   }
 
   /** PDF or Word for a reader of the link, only if the owner allowed downloads for it. */
   async download(token: string, format: ExportFormat, ip?: string, paper: Paper = 'a4') {
     const share = await this.resolve(token, ip);
     if (!share.allowDownload) throw new HttpException('Downloads are turned off for this link.', 403);
-    return this.exports.render({ id: share.document.id, title: share.document.title, content: share.document.content, updatedAt: share.document.updatedAt }, share.workspaceId, format, { kind: 'public', includeEmbeds: share.includeEmbeds }, paper);
+    return this.exports.render({ id: share.document.id, title: share.document.title, content: share.document.content, updatedAt: share.document.updatedAt }, share.workspaceId, format, { kind: 'public', includeEmbeds: share.includeEmbeds, userId: share.createdById }, paper);
   }
   headers(file: Parameters<ExportService['headers']>[0]) { return this.exports.headers(file); }
 }

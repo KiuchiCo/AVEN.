@@ -3,7 +3,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
+import sharp from 'sharp';
 import { boot, skip } from './harness.mjs';
+
+const PNG = await sharp({ create: { width: 40, height: 30, channels: 3, background: '#A48766' } }).png().toBuffer();
 
 describe('security: what links to a team-only project does not give it away', { skip }, () => {
   let t; let W; let ws; let dir; let project; let task; let doc; let file; let note;
@@ -51,6 +54,28 @@ describe('security: what links to a team-only project does not give it away', { 
     assert.equal((await t.call('mem', 'POST', `${files}/restore`)).status, 201, 'the team can restore it');
     const download = await fetch(`${t.base}${files}/download`, { headers: t.headers('mem') });
     assert.equal(await download.text(), 'confidential', 'its contents are untouched');
+  });
+
+  test('a hidden image or file put in someone else\'s document, message or the graph stays hidden: in a public link, an export, a channel and the graph', async () => {
+    const image = (await t.upload('mem', W.id, PNG, 'name=plan.png', 'image/png')).body;
+    assert.equal((await t.call('mem', 'POST', `${ws}/files/attachments`, { fileId: image.id, projectId: project.id })).status, 201);
+    const content = JSON.stringify({ format: 'aven-doc-v1', blocks: [{ id: 'a', type: 'PARAGRAPH', text: 'Mine' }, { id: 'b', type: 'IMAGE', text: 'Plan', fileId: image.id }, { id: 'c', type: 'FILE', fileId: file.id }] });
+    const mine = (await t.call('mem2', 'POST', `${ws}/documents`, { title: 'Outside view', content })).body;
+    const link = (await t.call('mem2', 'POST', `${ws}/documents/${mine.id}/shares`, { allowDownload: true })).body;
+    const asked = await fetch(`${t.base}/shared/documents/${link.token}/images/${image.id}`);
+    assert.equal(asked.status, 404, 'a public link does not serve an image its maker may not see');
+    const exported = await t.call('mem2', 'GET', `${ws}/documents/${mine.id}/export?format=docx`);
+    assert.equal(exported.status, 200);
+    const download = await fetch(`${t.base}/shared/documents/${link.token}/export?format=docx`);
+    assert.equal(download.status, 200, 'the document itself still exports');
+    assert.ok(!(await download.text()).includes('terms.txt'), 'and does not name the hidden file');
+    // The team, who may see it, still gets the picture.
+    const own = (await t.call('mem', 'POST', `${ws}/documents`, { title: 'Team view', content })).body;
+    const ownLink = (await t.call('mem', 'POST', `${ws}/documents/${own.id}/shares`, {})).body;
+    assert.equal((await fetch(`${t.base}/shared/documents/${ownLink.token}/images/${image.id}`)).status, 200, 'a link made by the team still shows it');
+    const channel = (await t.call('mem2', 'POST', `${ws}/channels`, { name: 'general-outside' })).body;
+    assert.equal((await t.call('mem2', 'POST', `${ws}/channels/${channel.id}/messages`, { body: 'look', fileIds: [file.id] })).status, 400, 'a hidden file cannot be put in a message');
+    assert.equal((await t.call('mem2', 'GET', `${ws}/graph/nodes/FILE/${file.id}`)).status, 404, 'the graph does not show a hidden file');
   });
 
   test('documents, Knowledge items, events and the dashboard do not name a project or task the reader cannot see', async () => {
