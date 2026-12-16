@@ -9,10 +9,14 @@ import { isIP } from 'node:net';
  */
 export const serverApiBase = () => (process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '').replace(/\/$/, '');
 
-/** The visitor's address as the proxy in front of the web app wrote it (the first entry), or null when there is none or it is not an address. */
+/**
+ * The visitor's address as the one proxy in front of the web app recorded it: the LAST entry, the same one-hop rule the API applies with
+ * TRUST_PROXY=1. Entries further left were sent by the client and can say anything. (Next only fills the header in when it is missing.)
+ * Null when there is none or it is not an address.
+ */
 export function visitorAddress(forwardedFor: string | null | undefined): string | null {
-  const first = forwardedFor?.split(',')[0]?.trim();
-  return first && isIP(first) ? first : null;
+  const last = forwardedFor?.split(',').at(-1)?.trim();
+  return last && isIP(last) ? last : null;
 }
 
 /** The header that passes the visitor's address on to the API. Callers give it `(await headers()).get('x-forwarded-for')`. */

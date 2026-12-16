@@ -4,9 +4,9 @@ import { serverApiBase, visitorAddress, visitorHeader } from '../app/server-api.
 
 test('the web server passes on the visitor address the proxy wrote, and nothing that is not an address', () => {
   assert.equal(visitorAddress('203.0.113.5'), '203.0.113.5');
-  assert.equal(visitorAddress('203.0.113.5, 10.0.0.2'), '203.0.113.5', 'an address the web server itself appended is not used');
+  assert.equal(visitorAddress('6.6.6.6, 203.0.113.5'), '203.0.113.5', 'what the client put in front is ignored; the proxy appended the real address last');
   assert.equal(visitorAddress('2001:db8::1'), '2001:db8::1');
-  for (const junk of [null, undefined, '', 'unknown', '<script>', '1.2.3', ' , 10.0.0.1']) assert.equal(visitorAddress(junk), null, String(junk));
+  for (const junk of [null, undefined, '', 'unknown', '<script>', '1.2.3', '10.0.0.1, ', '203.0.113.5, nonsense']) assert.equal(visitorAddress(junk), null, String(junk));
   assert.deepEqual(visitorHeader('203.0.113.5'), { 'X-Forwarded-For': '203.0.113.5' });
   assert.deepEqual(visitorHeader('nonsense'), {});
 });
