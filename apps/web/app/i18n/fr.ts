@@ -21,6 +21,7 @@ export const fr: Dictionary = {
   'group.workspace': 'Espace de travail', 'group.favourites': 'Favoris',
   'shell.tagline': 'Tout votre monde, organisé.', 'shell.settings': 'Réglages', 'shell.closeNav': 'Fermer la navigation', 'shell.openNav': 'Ouvrir la navigation', 'shell.back': 'Retour', 'shell.forward': 'Avancer',
 'shell.searchPlaceholder': 'Rechercher ou demander à AVEN…', 'shell.create': 'Créer', 'shell.createHint': 'Commencez par une section', 'shell.createTasks': 'Tâches',
+  'shell.viewOnly': 'Cet espace de travail est en lecture seule avec votre forfait : vous pouvez tout lire, mais rien modifier.', 'shell.viewOnlyAction': 'Voir les forfaits',
   'shell.plan': 'Forfait {name}', 'shell.pageSearch': 'Recherche', 'shell.pageWorkspace': 'Espace de travail', 'shell.unread': '{n} non lus',
   'home.aria': 'Tableau de bord de l’espace de travail',
   'home.sub': 'Votre journée en un coup d’œil.', 'home.customise': 'Afficher ou masquer', 'home.done': 'Terminé', 'home.showOn': 'Afficher sur votre tableau de bord', 'home.loading': 'Chargement de votre espace de travail…',

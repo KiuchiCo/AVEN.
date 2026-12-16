@@ -53,6 +53,7 @@ describe('first sign-in, workspaces and personal settings', { skip }, () => {
 
   test('creating and switching workspaces: each has its own data, and the list shows both', async () => {
     assert.equal((await t.call('fiona', 'GET', '/session/workspaces')).body.length, 1);
+    await t.plan((await t.call('fiona', 'GET', '/session/workspaces')).body[0].id, 'PLUS'); // Free has one workspace; Plus has two
     const second = await t.call('fiona', 'POST', '/session/workspaces', { name: 'Client work' });
     assert.equal(second.status, 201, JSON.stringify(second.body));
     const list = (await t.call('fiona', 'GET', '/session/workspaces')).body;

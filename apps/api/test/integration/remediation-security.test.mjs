@@ -66,6 +66,7 @@ describe('Finding 1: deleting an account or a workspace removes its stored files
   });
 
   test('workspace deletion and emptying the bin go through the same queue and leave nothing behind', async () => {
+    await t.plan((await t.prisma.workspaceMember.findFirstOrThrow({ where: { userId: U.una.id, role: 'OWNER' }, orderBy: { createdAt: 'asc' } })).workspaceId, 'PRO'); // a second workspace needs a plan that allows two
     const ws = await t.workspace('una', 'Una two');
     const a = (await t.upload('una', ws.id, Buffer.from('a'), 'name=a.txt', 'text/plain')).body;
     await t.upload('una', ws.id, Buffer.from('b'), 'name=b.txt', 'text/plain');

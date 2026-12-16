@@ -21,6 +21,7 @@ export const de: Dictionary = {
   'group.workspace': 'Arbeitsbereich', 'group.favourites': 'Favoriten',
   'shell.tagline': 'Deine ganze Welt, organisiert.', 'shell.settings': 'Einstellungen', 'shell.closeNav': 'Navigation schließen', 'shell.openNav': 'Navigation öffnen', 'shell.back': 'Zurück', 'shell.forward': 'Vor',
 'shell.searchPlaceholder': 'Suchen oder AVEN fragen…', 'shell.create': 'Erstellen', 'shell.createHint': 'Beginne mit einem Bereich', 'shell.createTasks': 'Aufgaben',
+  'shell.viewOnly': 'Dieser Arbeitsbereich ist in Ihrem Tarif schreibgeschützt: Sie können alles lesen, aber nichts ändern.', 'shell.viewOnlyAction': 'Tarife ansehen',
   'shell.plan': 'Tarif {name}', 'shell.pageSearch': 'Suche', 'shell.pageWorkspace': 'Arbeitsbereich', 'shell.unread': '{n} ungelesen',
   'home.aria': 'Dashboard des Arbeitsbereichs',
   'home.sub': 'Dein Tag auf einen Blick.', 'home.customise': 'Ein- oder ausblenden', 'home.done': 'Fertig', 'home.showOn': 'Auf deinem Dashboard anzeigen', 'home.loading': 'Dein Arbeitsbereich wird geladen…',

@@ -1,7 +1,8 @@
 import { reportIntegrationFailure } from '../observability/error-reporter.js';
 import { withTimeout } from '../observability/with-timeout.js';
 import { createClerkClient } from '@clerk/backend';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { EntitlementsService } from '../billing/entitlements.service.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { AuthenticatedIdentity } from './auth.types.js';
 import { parseProfileUpdate, profileSelect } from './profile.js';
@@ -9,12 +10,12 @@ import { readApiEnvironment } from '../config/api-environment.js';
 import { ProfileCache } from './profile-cache.js';
 
 const profiles = new ProfileCache();
-/** Each workspace has its own AI credits and storage allowance, so one person may own at most this many (their personal workspace is not counted). */
+/** Each workspace has its own AI credits and storage allowance, so one person may own at most this many, whatever the plan (the plan's own number is lower). */
 export const MAX_OWNED_WORKSPACES = 20;
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly entitlements: EntitlementsService) {}
 
   async bootstrapWorkspace(identity: AuthenticatedIdentity, preferredWorkspaceId?: unknown) {
     const { clerkSecretKey: secretKey } = readApiEnvironment();
@@ -133,7 +134,9 @@ export class AuthService {
       where: { userId: user.id }, orderBy: [{ createdAt: 'asc' }, { workspace: { name: 'asc' } }],
       include: { workspace: { select: { id: true, name: true, personalOwnerId: true, updatedAt: true, _count: { select: { members: true } } } } },
     });
-    return memberships.map(({ role, workspace }) => ({ id: workspace.id, name: workspace.name, role, memberCount: workspace._count.members, isPersonal: Boolean(workspace.personalOwnerId), updatedAt: workspace.updatedAt }));
+    const readOnly = new Set<string>();
+    for (const { workspace } of memberships) if (await this.entitlements.isReadOnly(workspace.id)) readOnly.add(workspace.id);
+    return memberships.map(({ role, workspace }) => ({ id: workspace.id, name: workspace.name, role, memberCount: workspace._count.members, isPersonal: Boolean(workspace.personalOwnerId), readOnly: readOnly.has(workspace.id), updatedAt: workspace.updatedAt }));
   }
 
   async createWorkspace(identity: AuthenticatedIdentity, input: unknown) {
@@ -142,9 +145,9 @@ export class AuthService {
     const name = textField(body.name, 'Workspace name', 120);
     return this.prisma.$transaction(async (transaction) => {
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${user.id}:create-workspace`}))`;
-      if (await transaction.workspaceMember.count({ where: { userId: user.id, role: 'OWNER', workspace: { personalOwnerId: null } } }) >= MAX_OWNED_WORKSPACES) {
-        throw new ForbiddenException(`You can own up to ${MAX_OWNED_WORKSPACES} workspaces. Delete or hand over one you no longer use, or contact support if you need more.`);
-      }
+      const { cap, owned } = await this.entitlements.allowance(user.id, transaction);
+      if (owned.length >= MAX_OWNED_WORKSPACES) throw new ForbiddenException(`You can own up to ${MAX_OWNED_WORKSPACES} workspaces. Delete or hand over one you no longer use, or contact support if you need more.`);
+      if (cap !== null && owned.length >= cap) throw new HttpException({ message: `Your plan allows up to ${cap} ${cap === 1 ? 'workspace' : 'workspaces'}. Upgrade to add more.`, code: 'plan_limit', params: { limit: cap, resource: 'workspaces' } }, 402);
       const workspace = await transaction.workspace.create({ data: { name, createdById: user.id } });
       await transaction.workspaceMember.create({ data: { workspaceId: workspace.id, userId: user.id, role: 'OWNER' } });
       await transaction.workspaceActivity.create({ data: { workspaceId: workspace.id, actorId: user.id, entityType: 'WORKSPACE', entityId: workspace.id, message: `created workspace “${name}”` } });

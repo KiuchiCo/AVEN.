@@ -23,6 +23,36 @@ export class EntitlementsService {
     return resolveEntitlements(subscription, this.catalog());
   }
 
+  /**
+   * Which workspaces a person can use, from the best plan among the workspaces they own (a workspace that is not paid for counts as Free).
+   * Their personal workspace comes first, then the rest oldest first; those beyond the plan's number stay readable but cannot be changed.
+   * Nothing is deleted: upgrading again, or an older one being removed, makes them usable again.
+   */
+  async allowance(userId: string, db: Db = this.prisma): Promise<{ cap: number | null; owned: string[]; usable: Set<string> }> {
+    const rows = await db.workspaceMember.findMany({
+      where: { userId, role: 'OWNER' },
+      select: { workspace: { select: { id: true, createdAt: true, personalOwnerId: true, subscription: { select: { planKey: true, status: true, seats: true, limitsOverride: true } } } } },
+    });
+    const owned = rows.map((row) => row.workspace).sort((a, b) => Number(Boolean(b.personalOwnerId)) - Number(Boolean(a.personalOwnerId)) || a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+    const catalog = this.catalog();
+    let cap: number | null = 1;
+    for (const workspace of owned) {
+      const limit = resolveEntitlements(workspace.subscription, catalog).limits.workspaces;
+      if (limit === null) { cap = null; break; }
+      cap = Math.max(cap ?? 1, limit);
+    }
+    const ids = owned.map((workspace) => workspace.id);
+    return { cap, owned: ids, usable: new Set(cap === null ? ids : ids.slice(0, cap)) };
+  }
+
+  /** True when the workspace's owner has more workspaces than their plan allows and this is one of the extra ones. A personal workspace is never one of them. */
+  async isReadOnly(workspaceId: string, db: Db = this.prisma): Promise<boolean> {
+    const workspace = await db.workspace.findUnique({ where: { id: workspaceId }, select: { personalOwnerId: true, members: { where: { role: 'OWNER' }, orderBy: { createdAt: 'asc' }, take: 1, select: { userId: true } } } });
+    const owner = workspace?.members[0]?.userId;
+    if (!workspace || workspace.personalOwnerId || !owner) return false;
+    return !(await this.allowance(owner, db)).usable.has(workspaceId);
+  }
+
   async limit(workspaceId: string, key: LimitKey): Promise<number | null> {
     return (await this.forWorkspace(workspaceId)).limits[key];
   }

@@ -21,6 +21,7 @@ export const es: Dictionary = {
   'group.workspace': 'Espacio de trabajo', 'group.favourites': 'Favoritos',
   'shell.tagline': 'Todo tu mundo, organizado.', 'shell.settings': 'Ajustes', 'shell.closeNav': 'Cerrar navegación', 'shell.openNav': 'Abrir navegación', 'shell.back': 'Atrás', 'shell.forward': 'Adelante',
 'shell.searchPlaceholder': 'Busca o pregunta a AVEN…', 'shell.create': 'Crear', 'shell.createHint': 'Empieza con una sección', 'shell.createTasks': 'Tareas',
+  'shell.viewOnly': 'Este espacio de trabajo es de solo lectura con tu plan: puedes leerlo todo, pero no cambiarlo.', 'shell.viewOnlyAction': 'Ver planes',
   'shell.plan': 'Plan {name}', 'shell.pageSearch': 'Buscar', 'shell.pageWorkspace': 'Espacio de trabajo', 'shell.unread': '{n} sin leer',
   'home.aria': 'Panel del espacio de trabajo',
   'home.sub': 'Tu día de un vistazo.', 'home.customise': 'Mostrar u ocultar', 'home.done': 'Listo', 'home.showOn': 'Mostrar en tu panel', 'home.loading': 'Cargando tu espacio de trabajo…',

@@ -21,6 +21,7 @@ export const en = {
   'group.workspace': 'Workspace', 'group.favourites': 'Favourites',
   'shell.tagline': 'Your entire world, organised.', 'shell.settings': 'Settings', 'shell.closeNav': 'Close navigation', 'shell.openNav': 'Open navigation', 'shell.back': 'Back', 'shell.forward': 'Forward',
 'shell.searchPlaceholder': 'Search or ask AVEN…', 'shell.create': 'Create', 'shell.createHint': 'Start with a section', 'shell.createTasks': 'Tasks',
+  'shell.viewOnly': 'This workspace is view-only on your plan: you can read everything, but not change it.', 'shell.viewOnlyAction': 'See plans',
   'shell.plan': '{name} Plan', 'shell.pageSearch': 'Search', 'shell.pageWorkspace': 'Workspace', 'shell.unread': '{n} unread',
   'home.aria': 'Workspace dashboard',
   'home.sub': 'Here’s your day at a glance.', 'home.customise': 'Show or hide', 'home.done': 'Done', 'home.showOn': 'Show on your dashboard', 'home.loading': 'Loading your workspace…',

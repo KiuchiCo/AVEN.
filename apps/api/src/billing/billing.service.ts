@@ -43,7 +43,7 @@ export class BillingService {
       status: subscription && entitlements.planKey !== 'FREE' ? subscription.status : 'FREE',
       subscriptionStatus: subscription?.status ?? null,
       seats: entitlements.seats, currentPeriodEnd: subscription?.currentPeriodEnd ?? null, cancelAtPeriodEnd: subscription?.cancelAtPeriodEnd ?? false,
-      limits: entitlements.limits, usage, features: [...entitlements.features],
+      readOnly: await this.entitlements.isReadOnly(workspaceId), limits: entitlements.limits, usage, features: [...entitlements.features],
       providerConfigured: this.stripe !== null, canManage: role?.role === 'OWNER', hasBillingAccount: Boolean(subscription?.providerCustomerId),
       plans: catalog.map((plan) => ({ key: plan.key, name: plan.name, tagline: plan.tagline, priceCents: plan.priceCents, yearlyPriceCents: plan.yearlyPriceCents, currency: plan.currency, perSeat: plan.perSeat, selfServe: plan.selfServe, limits: plan.limits, perSeatLimits: plan.perSeatLimits ?? null, features: plan.features,
         purchasable: this.stripe !== null && plan.selfServe && Boolean(stripePrices[plan.key as 'PLUS']), purchasableYearly: this.stripe !== null && plan.selfServe && Boolean(stripeYearlyPrices[plan.key as 'PLUS']) })),

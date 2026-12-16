@@ -51,6 +51,7 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
   const { getToken } = useAuth();
   const [unread, setUnread] = useState(0);
   const [planName, setPlanName] = useState('');
+  const [viewOnly, setViewOnly] = useState(false);
   const t = (key: Key, values?: Record<string, string | number>) => translate(session.user.language, key, values);
   // Detail pages (a task, a project's board) take their section's name, so the bar never falls back to a generic title.
   const activeItem = workspaceNavigation.filter((item) => pathname === item.href || (item.href !== '/workspace' && pathname.startsWith(`${item.href}/`))).sort((a, b) => b.href.length - a.href.length)[0];
@@ -79,7 +80,7 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
       const [dashboard, billing] = await Promise.all([apiFetch(`${apiBase}/workspaces/${session.workspace.id}/dashboard`, { headers, cache: 'no-store' }), planStale ? apiFetch(`${apiBase}/workspaces/${session.workspace.id}/billing`, { headers, cache: 'no-store' }) : null]);
       if (!live) return;
       if (dashboard.ok) setUnread(Number((await dashboard.json() as { unreadInbox?: number }).unreadInbox ?? 0));
-      if (billing?.ok) setPlanName(String((await billing.json() as { plan?: { name?: string } }).plan?.name ?? ''));
+      if (billing?.ok) { const plan = await billing.json() as { plan?: { name?: string }; readOnly?: boolean }; setPlanName(String(plan.plan?.name ?? '')); setViewOnly(plan.readOnly === true); }
     })().catch(() => undefined);
     return () => { live = false; };
   }, [getToken, pathname, session.workspace.id]);
@@ -163,6 +164,7 @@ export function WorkspaceShell({ session, children }: Readonly<{ session: Worksp
 
           <main id="workspace-content" className="workspace-content" tabIndex={-1}>
             <OfflineBanner />
+            {viewOnly ? <p className="workspace-readonly-banner" role="status">{t('shell.viewOnly')} <Link href="/workspace/settings">{t('shell.viewOnlyAction')}</Link></p> : null}
             <TaskSyncBanner />
             <CaptureSync />
             {session.workspace.role === 'GUEST' && <p className="workspace-readonly-banner" role="status">{t('shell.guest')}</p>}

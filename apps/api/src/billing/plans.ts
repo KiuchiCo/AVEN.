@@ -19,6 +19,8 @@ export type Limits = {
   storageBytes: number | null;
   /** Monthly AI credits for the whole workspace. */
   aiCredits: number | null;
+  /** How many workspaces one person can use at once, counted over everything they own (their personal workspace included). The rest stay readable. */
+  workspaces: number | null;
 };
 export type LimitKey = keyof Limits;
 export type Feature = 'advancedAutomation' | 'aiAgents' | 'analytics' | 'auditLog' | 'rolePermissions';
@@ -54,22 +56,22 @@ export type EnvDefaults = { storageBytes: number; aiCredits: number };
 export function defaultCatalog(env: EnvDefaults): Record<PlanKey, Plan> {
   const plans: Record<PlanKey, Omit<Plan, 'yearlyPriceCents'>> = {
     FREE: { key: 'FREE', name: 'Free', tagline: 'Core modules for getting started', priceCents: 0, currency: 'aud', perSeat: false, selfServe: false, features: [],
-      limits: { projects: 5, databases: 3, workflows: 3, customAgents: 0, members: 3, storageBytes: env.storageBytes, aiCredits: env.aiCredits } },
+      limits: { projects: 5, databases: 3, workflows: 3, customAgents: 0, members: 3, storageBytes: env.storageBytes, aiCredits: env.aiCredits, workspaces: 1 } },
     PLUS: { key: 'PLUS', name: 'Plus', tagline: 'More room for individual work', priceCents: 999, currency: 'aud', perSeat: false, selfServe: true, features: [],
-      limits: { projects: 25, databases: 15, workflows: 10, customAgents: 0, members: 3, storageBytes: 5 * GB, aiCredits: 2_000 } },
+      limits: { projects: 25, databases: 15, workflows: 10, customAgents: 0, members: 3, storageBytes: 5 * GB, aiCredits: 2_000, workspaces: 2 } },
     PRO: { key: 'PRO', name: 'Pro', tagline: 'Advanced automation, AI agents and analytics', priceCents: 1999, currency: 'aud', perSeat: false, selfServe: true, features: ['advancedAutomation', 'aiAgents', 'analytics'],
-      limits: { projects: null, databases: null, workflows: 50, customAgents: 10, members: 5, storageBytes: 50 * GB, aiCredits: 10_000 } },
+      limits: { projects: null, databases: null, workflows: 50, customAgents: 10, members: 5, storageBytes: 50 * GB, aiCredits: 10_000, workspaces: 3 } },
     BUSINESS: { key: 'BUSINESS', name: 'Business', tagline: 'Team workspaces, billed per seat', priceCents: 2999, currency: 'aud', perSeat: true, selfServe: true, features: ['advancedAutomation', 'aiAgents', 'analytics', 'auditLog', 'rolePermissions'],
-      limits: { projects: null, databases: null, workflows: 200, customAgents: 20, members: null, storageBytes: 0, aiCredits: 0 }, perSeatLimits: { storageBytes: 25 * GB, aiCredits: 5_000 } },
+      limits: { projects: null, databases: null, workflows: 200, customAgents: 20, members: null, storageBytes: 0, aiCredits: 0, workspaces: 10 }, perSeatLimits: { storageBytes: 25 * GB, aiCredits: 5_000 } },
     ENTERPRISE: { key: 'ENTERPRISE', name: 'Enterprise', tagline: 'Custom terms and limits, arranged directly', priceCents: null, currency: 'aud', perSeat: false, selfServe: false, features: ['advancedAutomation', 'aiAgents', 'analytics', 'auditLog', 'rolePermissions'],
-      limits: { projects: null, databases: null, workflows: null, customAgents: null, members: null, storageBytes: null, aiCredits: null } },
+      limits: { projects: null, databases: null, workflows: null, customAgents: null, members: null, storageBytes: null, aiCredits: null, workspaces: null } },
   };
   return Object.fromEntries(planKeys.map((key) => [key, { ...plans[key], yearlyPriceCents: yearlyPrice(plans[key].priceCents) }])) as Record<PlanKey, Plan>;
 }
 
 export type PlanOverrides = Partial<Record<PlanKey, { priceCents?: number | null; yearlyPriceCents?: number | null; name?: string; tagline?: string; limits?: Partial<Limits>; perSeatLimits?: Plan['perSeatLimits'] }>>;
 
-const limitKeys: LimitKey[] = ['projects', 'databases', 'workflows', 'customAgents', 'members', 'storageBytes', 'aiCredits'];
+const limitKeys: LimitKey[] = ['projects', 'databases', 'workflows', 'customAgents', 'members', 'storageBytes', 'aiCredits', 'workspaces'];
 
 /** Reads BILLING_PLAN_OVERRIDES. Returns the cleaned overrides and any problems. */
 export function parsePlanOverrides(raw: string | undefined): { overrides: PlanOverrides; errors: string[] } {
@@ -139,7 +141,7 @@ export const withinLimit = (used: number, limit: number | null) => limit === nul
 
 export const limitLabels: Record<LimitKey, [string, string]> = {
   projects: ['project', 'projects'], databases: ['database', 'databases'], workflows: ['workflow', 'workflows'], customAgents: ['custom agent', 'custom agents'],
-  members: ['member', 'members'], storageBytes: ['byte', 'bytes'], aiCredits: ['AI credit', 'AI credits'],
+  members: ['member', 'members'], storageBytes: ['byte', 'bytes'], aiCredits: ['AI credit', 'AI credits'], workspaces: ['workspace', 'workspaces'],
 };
 
 export function limitMessage(key: LimitKey, limit: number, planName: string): string {

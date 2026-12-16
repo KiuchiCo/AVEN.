@@ -10,8 +10,9 @@ describe('security review: abuse limits', { skip }, () => {
 
   test('one account cannot own workspaces without end, since each one brings its own AI credits and storage allowance', async () => {
     const statuses = [];
+    const first = await t.workspace('maker', 'Paid for'); await t.plan(first.id, 'ENTERPRISE'); // the plan's own number is lower; this is the ceiling above every plan
     for (let i = 0; i < 25; i += 1) statuses.push((await t.call('maker', 'POST', '/session/workspaces', { name: `Spare ${i}` })).status);
-    assert.ok(statuses.slice(0, 10).every((status) => status === 201), `the first ten are created: ${statuses}`);
+    assert.ok(statuses.slice(0, 10).every((status) => status === 201), `the first ones are created: ${statuses}`);
     assert.ok(statuses.includes(403), `creation stops at the cap: ${statuses}`);
     const maker = await t.prisma.user.findFirst({ where: { email: `maker-${t.run}@integration.test` } });
     const owned = await t.prisma.workspaceMember.count({ where: { userId: maker.id, role: 'OWNER', workspace: { personalOwnerId: null } } });
