@@ -95,6 +95,7 @@ export const plansBilling: HelpArticle[] = [
       section('Downgrade',
         p('Downgrading **never deletes anything**. Projects, databases, files, automations and members you already have stay readable and editable. You simply can’t add more of something while you are over the new plan’s limit. For example, with eight projects on Free you can keep working in all eight but can’t create a ninth until you are under five.'),
         list(
+          'Workspaces: Free includes 1, Plus 2, Pro 3 and Business 10, counting your personal workspace and the best plan among those you own. If you have more than the new plan allows, the oldest ones stay usable and the rest become **view-only**: you can read everything in them, but not change anything, until you upgrade again. Nothing in them is deleted.',
           'Automations with webhook or AI steps stop running those steps on plans without advanced automation.',
           'Specialist and custom agents can’t be used on Free or Plus; the general assistant stays available.',
           'Analytics and role permissions are only shown on plans that include them.',

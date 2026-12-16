@@ -13,7 +13,7 @@ const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
 
 type Limits = Record<'projects' | 'databases' | 'workflows' | 'customAgents' | 'members' | 'storageBytes' | 'aiCredits', number | null>;
 type Interval = 'month' | 'year';
-type Plan = { key: string; name: string; tagline?: string; priceCents: number | null; yearlyPriceCents?: number | null; perSeat: boolean; selfServe: boolean; purchasable: boolean; purchasableYearly?: boolean; limits?: Limits; perSeatLimits?: Partial<Pick<Limits, 'storageBytes' | 'aiCredits'>> | null; features?: string[] };
+type Plan = { key: string; name: string; tagline?: string; priceCents: number | null; yearlyPriceCents?: number | null; perSeat: boolean; selfServe: boolean; purchasable: boolean; purchasableYearly?: boolean; limits?: Limits & { workspaces?: number | null }; perSeatLimits?: Partial<Pick<Limits, 'storageBytes' | 'aiCredits'>> | null; features?: string[] };
 type Overview = {
   plan: { key: string; name: string; priceCents: number | null; yearlyPriceCents?: number | null; perSeat: boolean }; interval?: Interval; status: string; seats: number; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean;
   limits: Limits; usage: Record<keyof Limits, number>; providerConfigured: boolean; canManage: boolean; hasBillingAccount: boolean;
@@ -73,6 +73,7 @@ export function BillingCard() {
     const limits = plan.limits; if (!limits) return [];
     const lines: string[] = [];
     lines.push(limits.projects === null ? t('bill.l.projectsAll') : t('bill.l.projects', { n: number(limits.projects) }));
+    if (limits.workspaces !== undefined) lines.push(limits.workspaces === null ? t('bill.l.workspacesAll') : t('bill.l.workspaces', { n: number(limits.workspaces) }));
     lines.push(limits.members === null ? t('bill.l.membersAll') : t('bill.l.members', { n: number(limits.members) }));
     if (plan.perSeatLimits?.storageBytes) lines.push(t('bill.l.storageSeat', { size: formatBytes(plan.perSeatLimits.storageBytes) }));
     else lines.push(limits.storageBytes === null ? t('bill.l.storageAll') : t('bill.l.storage', { size: formatBytes(limits.storageBytes) }));

@@ -3405,6 +3405,8 @@ export const es: Dictionary = {
   'bill.tag.ENTERPRISE': "Condiciones y límites a medida, acordados directamente",
   'bill.l.projects': "{n} proyectos",
   'bill.l.projectsAll': "Proyectos ilimitados",
+  'bill.l.workspaces': "Hasta {n} espacios de trabajo",
+  'bill.l.workspacesAll': "Espacios de trabajo ilimitados",
   'bill.l.members': "Hasta {n} miembros",
   'bill.l.membersAll': "Miembros ilimitados",
   'bill.l.storage': "{size} de almacenamiento",

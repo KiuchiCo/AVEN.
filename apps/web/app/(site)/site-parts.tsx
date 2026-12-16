@@ -50,7 +50,8 @@ export function planHighlights(plan: PublicPlan): string[] {
   const credits = plan.limits.aiCredits === null ? 'Unlimited AI credits' : seat?.aiCredits ? `${seat.aiCredits.toLocaleString('en-AU')} AI credits per person each month` : `${plan.limits.aiCredits.toLocaleString('en-AU')} AI credits each month`;
   const members = plan.limits.members === null ? 'Unlimited members' : `Up to ${plan.limits.members} members`;
   const projects = plan.limits.projects === null ? 'Unlimited projects and databases' : `${formatLimit(plan.limits.projects)} projects, ${formatLimit(plan.limits.databases)} databases`;
-  return [members, projects, storage, credits, ...plan.features.map((feature) => featureNames[feature])];
+  const workspaces = plan.limits.workspaces === undefined ? [] : [plan.limits.workspaces === null ? 'Unlimited workspaces' : plan.limits.workspaces === 1 ? '1 workspace' : `Up to ${plan.limits.workspaces} workspaces`];
+  return [...workspaces, members, projects, storage, credits, ...plan.features.map((feature) => featureNames[feature])];
 }
 
 export function PlanCards({ plans, signedIn = false }: { plans: PublicPlan[] | null; signedIn?: boolean }) {

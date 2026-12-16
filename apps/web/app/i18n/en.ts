@@ -3405,6 +3405,8 @@ export const en = {
   'bill.tag.ENTERPRISE': "Custom terms and limits, arranged directly",
   'bill.l.projects': "{n} projects",
   'bill.l.projectsAll': "Unlimited projects",
+  'bill.l.workspaces': "Up to {n} workspaces",
+  'bill.l.workspacesAll': "Unlimited workspaces",
   'bill.l.members': "Up to {n} members",
   'bill.l.membersAll': "Unlimited members",
   'bill.l.storage': "{size} storage",

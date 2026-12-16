@@ -15,6 +15,7 @@ export const metadata = pageMeta('/pricing', 'Pricing', 'AVEN. plans in Australi
 const storage = (plan: PublicPlan) => (plan.limits.storageBytes === null ? 'Unlimited' : plan.perSeatLimits?.storageBytes ? `${formatBytes(plan.perSeatLimits.storageBytes)} per seat` : formatBytes(plan.limits.storageBytes));
 const credits = (plan: PublicPlan) => (plan.limits.aiCredits === null ? 'Unlimited' : plan.perSeatLimits?.aiCredits ? `${plan.perSeatLimits.aiCredits.toLocaleString('en-AU')} per seat` : plan.limits.aiCredits.toLocaleString('en-AU'));
 const rows: [string, (plan: PublicPlan) => string][] = [
+  ['Workspaces you can use', (plan) => (plan.limits.workspaces === undefined ? 'See Settings' : formatLimit(plan.limits.workspaces))],
   ['Members (not counting guests)', (plan) => formatLimit(plan.limits.members)],
   ['Projects', (plan) => formatLimit(plan.limits.projects)],
   ['Databases', (plan) => formatLimit(plan.limits.databases)],
@@ -61,6 +62,7 @@ export default async function PricingPage() {
         <div className="site-wrap">
           {plans ? <PricingBoard plans={shown} highlights={Object.fromEntries(shown.map((plan) => [plan.key, planHighlights(plan)]))} enterprise={plans.find((plan) => plan.key === 'ENTERPRISE') ?? null} signedIn={signedIn} />
             : <p className="site-notice" role="status">Prices could not be loaded just now. Current prices are always shown in your workspace settings, or contact us and we will send them.</p>}
+          {plans ? <p className="site-body">Your plan sets how many workspaces you can use at once, counting your personal one. If you move to a plan with fewer, nothing is deleted: the extra workspaces stay readable but become view-only, and the oldest ones stay fully usable. Upgrade again and they open back up.</p> : null}
         </div>
       </section>
 
