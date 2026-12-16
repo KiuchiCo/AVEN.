@@ -295,6 +295,7 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     await expect(page.locator(`section[data-cal-date="${key(other)}"]`).getByText(title, { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('.calendar-drag-ghost')).toHaveCount(0);
     await settle(page);
+    await page.evaluate(() => window.scrollTo(0, 0)); // the chip was scrolled into view above, which can leave the heading under the sticky top bar
     expect(await problemsOn(page)).toEqual([]);
     await api(page, 'DELETE', `${ws}/events/${event.id}`).catch(() => undefined);
   });
