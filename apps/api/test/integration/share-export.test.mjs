@@ -113,6 +113,21 @@ describe('sharing options, plans and export', { skip }, () => {
     const body = await (await pub(made.token)).json(); assert.equal(body.title, 'Board pack'); assert.equal(JSON.stringify(body).includes('second doc'), false);
   });
 
+  test('a link that is turned off or expired cannot be replaced, so replacing never brings a link back or passes the limit', async () => {
+    const page = (await t.call('ben', 'POST', `/workspaces/${W.id}/documents`, { title: 'Limits', content: 'x' })).body;
+    const made = [];
+    for (let i = 0; i < 10; i += 1) made.push(await t.call('ben', 'POST', shares(page), {}));
+    assert.ok(made.every((r) => r.status === 201));
+    assert.equal((await t.call('ben', 'POST', shares(page), {})).status, 400, 'ten active links is the limit');
+    assert.equal((await t.call('ben', 'DELETE', `${shares(page)}/${made[0].body.id}`)).status, 200);
+    assert.equal((await t.call('ben', 'POST', shares(page), {})).status, 201, 'the freed place is taken');
+    assert.equal((await t.call('ben', 'POST', `${shares(page)}/${made[0].body.id}/regenerate`)).status, 404, 'a revoked link');
+    await t.prisma.documentShare.update({ where: { id: made[1].body.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    assert.equal((await t.call('ben', 'POST', `${shares(page)}/${made[1].body.id}/regenerate`)).status, 404, 'an expired link');
+    assert.equal(await t.prisma.documentShare.count({ where: { documentId: page.id, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } }), 9);
+    assert.equal((await t.call('ben', 'POST', `${shares(page)}/${made[2].body.id}/regenerate`)).status, 201, 'an active link still can');
+  });
+
   test('members export PDF and Word with their own permissions; outsiders and bad formats are refused', async () => {
     const path = (format) => `/workspaces/${W.id}/documents/${doc.id}/export?format=${format}`;
     const get = (user, format) => fetch(`${t.base}${path(format)}`, { headers: t.headers(user) });
