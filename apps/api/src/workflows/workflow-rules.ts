@@ -330,7 +330,7 @@ export function retryDelay(failedAttempts: number): number | null {
 // ---- webhook address safety -----------------------------------------------------------------------------------
 
 /** The eight 16-bit groups of an IPv6 address, with `::` and a trailing dotted IPv4 part expanded; null if it is not one. */
-function ipv6Groups(address: string): number[] | null {
+export function ipv6Groups(address: string): number[] | null {
   let text = address.toLocaleLowerCase().replace(/%.*$/, '');
   const v4 = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
   if (v4) { const [a, b, c, d] = v4.slice(1).map(Number); if ([a, b, c, d].some((part) => part > 255)) return null; text = `${text.slice(0, v4.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`; }

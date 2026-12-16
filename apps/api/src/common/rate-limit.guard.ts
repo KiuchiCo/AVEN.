@@ -4,12 +4,24 @@ import { isIP } from 'node:net';
 import type { Request, Response } from 'express';
 import { metrics } from '../observability/metrics.js';
 import type { Hit, RateLimitStore } from './rate-limit.store.js';
+import { ipv6Groups } from '../workflows/workflow-rules.js';
 
 /** The client's address as Express worked it out from the trusted proxies. Anything that is not an IP address (a forged or malformed header value) is ignored in favour of the connection's own address, so garbage cannot be used to get a fresh allowance. */
 function clientAddress(request: Request): string {
-  if (request.ip && isIP(request.ip)) return request.ip;
+  if (request.ip && isIP(request.ip)) return clientNetwork(request.ip);
   const direct = request.socket?.remoteAddress;
-  return direct && isIP(direct) ? direct : 'unknown';
+  return direct && isIP(direct) ? clientNetwork(direct) : 'unknown';
+}
+
+/**
+ * The unit a client is counted by: an IPv4 address, or an IPv6 /64 network. One home or server usually holds a whole /64,
+ * so counting single IPv6 addresses would let one client rotate through endless fresh allowances.
+ */
+export function clientNetwork(ip: string): string {
+  const groups = isIP(ip) === 6 ? ipv6Groups(ip) : null;
+  if (!groups) return ip;
+  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) return `${groups[6] >> 8}.${groups[6] & 255}.${groups[7] >> 8}.${groups[7] & 255}`; // IPv4 written as IPv6
+  return `${groups.slice(0, 4).map((group) => group.toString(16)).join(':')}::/64`;
 }
 
 /**

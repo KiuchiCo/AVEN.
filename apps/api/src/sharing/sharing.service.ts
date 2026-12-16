@@ -8,6 +8,7 @@ import { ExportService, type ExportFormat } from '../export/export.service.js';
 import type { Paper } from '../export/pdf.js';
 import { FilesService } from '../files/files.service.js';
 import { createInvitationToken, hashInvitationToken } from '../productivity/invitation-token.js';
+import { clientNetwork } from '../common/rate-limit.guard.js';
 import { embeddedDatabaseIds, imageFileIds, parseExpiry, parseShareOptions, publicBlocks, shareLimits, shareState } from './share-rules.js';
 
 const GONE = 'This link is no longer available.';
@@ -104,11 +105,11 @@ export class SharingService {
   // ---- public side: no sign-in. Every failure looks the same, so a link can't be probed for hints. ----
 
   private tooMany(ip: string | undefined) {
-    const entry = this.misses.get(ip ?? 'unknown');
+    const entry = this.misses.get(ip ? clientNetwork(ip) : 'unknown');
     if (entry && entry.resetAt > Date.now() && entry.count >= 30) throw new HttpException('Too many attempts. Please wait a few minutes.', 429);
   }
   private miss(ip: string | undefined): never {
-    const key = ip ?? 'unknown'; const now = Date.now();
+    const key = ip ? clientNetwork(ip) : 'unknown'; const now = Date.now();
     const entry = this.misses.get(key);
     if (!entry || entry.resetAt <= now) this.misses.set(key, { count: 1, resetAt: now + 10 * 60_000 }); else entry.count += 1;
     if (this.misses.size > 10_000) for (const [k, v] of this.misses) if (v.resetAt <= now) this.misses.delete(k);

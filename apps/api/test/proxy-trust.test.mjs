@@ -54,3 +54,13 @@ test('production refuses the development database passwords', () => {
   assert.doesNotThrow(() => readApiEnvironment({ ...prod, DATABASE_URL: 'postgresql://aven:v3ry-l0ng-and-random@db:5432/aven' }));
   assert.doesNotThrow(() => readApiEnvironment({ DATABASE_URL: 'postgresql://aven:aven-local-only@localhost:5432/aven' }), 'fine for local development');
 });
+
+test('the rate limit counts an IPv6 client by its /64 network, so rotating addresses inside one network buys no fresh allowance', () => {
+  const guard = new RateLimitGuard(2, 1000, () => 0);
+  const call = (ip) => guard.canActivate({ switchToHttp: () => ({ getRequest: () => ({ ip, socket: { remoteAddress: ip }, path: '/api/v1/x', headers: {} }), getResponse: () => ({ setHeader() {} }) }) });
+  call('2001:db8:1:2::1'); call('2001:db8:1:2:aaaa:bbbb:cccc:dddd');
+  assert.throws(() => call('2001:0db8:0001:0002:ffff::9'), /Too many requests/, 'a third address in the same /64 is refused');
+  assert.equal(call('2001:db8:1:3::1'), true, 'another network has its own allowance');
+  assert.equal(call('203.0.113.7'), true, 'IPv4 clients are still counted one address each');
+  assert.equal(call('::ffff:203.0.113.8'), true, 'an IPv4 address written as IPv6 counts as that IPv4 address, not a /64');
+});
