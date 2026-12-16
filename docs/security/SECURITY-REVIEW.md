@@ -34,7 +34,7 @@ Note on the harness: `boot()` does not install `main.ts`'s security headers, glo
   - The 120-per-minute limit on shared documents became a site-wide cap.
   - Nest runs global guards before route guards, so the global limiter never knows the user and always counts per address. The bootstrap of every signed-in page load for all users shared one budget of 600 per minute.
 - **Confirmed by:** reading the request path end to end: no visitor address is forwarded, nginx overwrites the header, and the limiter and miss counter use `request.ip`. No end-to-end test of the proxied topology was possible here (no nginx).
-- **Fix:** a small server-only helper (`apps/web/app/server-api.ts`). Server-side calls use `API_INTERNAL_URL` (a private address straight to the API) when it is set, and send the visitor's address (the first `X-Forwarded-For` entry, which the proxy wrote) as `X-Forwarded-For`. With `TRUST_PROXY=1` the API trusts exactly that one hop, so it counts visitors again. `.env.production.example` and the compose example set `API_INTERNAL_URL=http://api:4000/api/v1`, and the nginx example exempts internal callers from its own zones. Unit test: `apps/web/tests/server-api.test.mjs`. Behaviour is unchanged when `API_INTERNAL_URL` is not set.
+- **Fix:** a small server-only helper (`apps/web/app/server-api.ts`). Server-side calls use `API_INTERNAL_URL` (a private address straight to the API) when it is set, and send the visitor's address as `X-Forwarded-For`. That is the last entry of the header the web server received: the proxy writes or appends it, and Next only fills it in when it is missing. Entries further left come from the client and are ignored, the same one-hop rule the API applies. With `TRUST_PROXY=1` the API trusts exactly that one hop, so it counts visitors again. `.env.production.example` and the compose example set `API_INTERNAL_URL=http://api:4000/api/v1`, and the nginx example exempts internal callers from its own zones. Unit test: `apps/web/tests/server-api.test.mjs`. Behaviour is unchanged when `API_INTERNAL_URL` is not set.
 - **Remaining:** this depends on the web and API ports not being reachable except through the proxy (HARDENING §1). Without `API_INTERNAL_URL` in production the problem stays.
 
 ### SR-2: one person could create workspaces without limit (Medium, fixed)
@@ -90,10 +90,28 @@ Note on the harness: `boot()` does not install `main.ts`'s security headers, glo
 - **CI:** `permissions: contents: read`, actions pinned to commits, `persist-credentials: false`, `npm audit --audit-level=high`, `npm audit signatures`, and the history secret scan.
 - **Compose:** development Postgres binds to `127.0.0.1` only; the production example publishes no database port.
 
+## Results (exact counts, this branch)
+
+| Check | Result |
+|---|---|
+| Baseline before any change: API integration suite, fresh database | 722 passed, 0 failed |
+| `npm run typecheck` (all workspaces) | passed |
+| `npm run lint` (all workspaces) | passed, no problems |
+| `npm test` | collab 13, api 464, desktop 8, mobile 4, web 247: 736 passed, 0 failed |
+| Web component tests (`npx vitest run --testTimeout=30000`) | 15 files, 88 tests passed |
+| API integration suite on a new database (`aven_sec_final`, at `4c7c819`) | 723 passed, 0 failed (722 earlier tests plus 1 new) |
+| Browser suite (`E2E_WEB_PROD=1`, ports 3700/4700, one worker, at `4c7c819`, no Clerk key) | 199 passed, 188 skipped (signed-in), 0 failed |
+| `npm audit --omit=dev` | 2 moderate (SR-6), 0 high, 0 critical |
+| `node scripts/secret-scan.mjs history` | 237,986 lines, no findings |
+
+Tests that failed on the old code and pass now: `test/webhook.test.mjs` (trickling peer), `test/proxy-trust.test.mjs` (IPv6 /64), `test/integration/security-review.test.mjs` (workspace cap). New tests for new behaviour: `apps/web/tests/server-api.test.mjs`.
+
+After these runs, two commits changed code: `84ef6c1` (the visitor-address helper now takes the last forwarded entry) and the documentation commits. `84ef6c1` changes one pure function, and its unit test passes along with web typecheck and lint for the changed files. The browser and integration suites were not rerun for it.
+
 ## Not checked, or only partly
 
 - **The deployed topology:** nginx, a CDN, TLS and the internal API URL were never run together (no nginx and no host). SR-1's fix is covered by a unit test and by reading the code, not by an end-to-end run.
-- **Signed-in browser flows:** the browser suite ran without a Clerk test user (creating one would contact Clerk, which this review excluded), so signed-in screens, including the bootstrap path changed in SR-1, were skipped there. The API side of every flow is covered by the integration suite.
+- **Signed-in browser flows:** the browser suite ran without a Clerk key or test user (creating one would contact Clerk, which this review excluded). Its 188 signed-in tests were skipped, including the workspace bootstrap path changed in SR-1. The shared-document pages, which also changed in SR-1, did run and passed. The API side of every flow is covered by the integration suite.
 - **Live third parties:** Clerk production settings, Stripe, email, AI providers, Google and Microsoft calendar, APNs and web push were not exercised; stand-ins only.
 - **AI prompt contents:** not re-audited beyond Agent 2's stub-provider injection and visibility tests. What personal data goes to the model provider is governed by the same visibility rules as the rest of the app, but the provider's own retention is a policy question for the owner.
 - **Every id-only update after a scoped read:** about 160 `update/delete({ where: { id } })` sites exist. They were spot-checked, and the cross-workspace sweeps cover them through the URL, but not every request body field that carries an id was traced by hand.
