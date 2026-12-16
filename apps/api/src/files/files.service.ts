@@ -37,7 +37,7 @@ export class FilesService {
     private readonly entitlements: EntitlementsService,
   ) {}
 
-  /** A file attached to a task or project of a team-only project the reader is outside is hidden from them, in lists, downloads and versions. */
+  /** A file attached to a task or project of a team-only project the reader is outside is hidden from them, on every file route: reading, changing, binning, attaching. */
   private async outsideFiles(workspaceId: string, userId: string): Promise<Prisma.StoredFileWhereInput> {
     const hidden = await hiddenIdsFor(this.prisma as never, workspaceId, await viewerOf(this.prisma, workspaceId, userId));
     return hidden.length ? { NOT: { attachments: { some: { OR: [{ taskId: { in: hidden } }, { projectId: { in: hidden } }] } } } } : {};
@@ -147,11 +147,12 @@ export class FilesService {
    */
   async upload(identity: AuthenticatedIdentity, workspaceId: string, request: Readable & { headers: Record<string, string | string[] | undefined> }, query: { name?: string; folderId?: string; replaceFileId?: string }) {
     const userId = await this.member(identity, workspaceId, true);
+    const seen = await this.outsideFiles(workspaceId, userId);
     const name = cleanFileName(query.name, 'File name');
     const folderId = query.folderId ? id(query.folderId, 'Folder') : null;
     const replaceFileId = query.replaceFileId ? id(query.replaceFileId, 'File') : null;
     if (folderId && !await this.prisma.fileFolder.findFirst({ where: { id: folderId, workspaceId }, select: { id: true } })) throw new NotFoundException('Folder not found in this workspace.');
-    if (replaceFileId && !await this.prisma.storedFile.findFirst({ where: { id: replaceFileId, workspaceId, deletedAt: null }, select: { id: true } })) throw new NotFoundException('File not found in this workspace.');
+    if (replaceFileId && !await this.prisma.storedFile.findFirst({ where: { id: replaceFileId, workspaceId, ...seen, deletedAt: null }, select: { id: true } })) throw new NotFoundException('File not found in this workspace.');
 
     const declared = Number(request.headers['content-length']);
     const { maxUploadBytes } = this.limits;
@@ -170,7 +171,7 @@ export class FilesService {
         await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${workspaceId}))`;
         if (await this.usedBytes(transaction, workspaceId) + size > storageQuotaBytes) throw await this.outOfStorage(workspaceId, storageQuotaBytes);
         if (replaceFileId) {
-          const current = await transaction.storedFile.findFirst({ where: { id: replaceFileId, workspaceId, deletedAt: null } });
+          const current = await transaction.storedFile.findFirst({ where: { id: replaceFileId, workspaceId, ...seen, deletedAt: null } });
           if (!current) throw new NotFoundException('File not found in this workspace.');
           await transaction.fileVersion.create({ data: { workspaceId, fileId: current.id, createdById: current.createdById, version: current.version, mimeType: current.mimeType, sizeBytes: current.sizeBytes, checksum: current.checksum, storageKey: current.storageKey } });
           return transaction.storedFile.update({ where: { id: current.id }, data: { storageKey, mimeType, sizeBytes: size, checksum, version: current.version + 1 }, select: fileSelect });
@@ -220,7 +221,7 @@ export class FilesService {
   async addToKnowledge(identity: AuthenticatedIdentity, workspaceId: string, fileId: string, input: unknown) {
     const userId = await this.member(identity, workspaceId, true);
     const body = input && typeof input === 'object' && !Array.isArray(input) ? input as { title?: unknown; tags?: unknown } : {};
-    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, deletedAt: null }, select: { name: true, mimeType: true, storageKey: true, sizeBytes: true } });
+    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, ...await this.outsideFiles(workspaceId, userId), deletedAt: null }, select: { name: true, mimeType: true, storageKey: true, sizeBytes: true } });
     if (!file) throw new NotFoundException('File not found in this workspace.');
     if (file.sizeBytes > READ_AS_TEXT_MAX_BYTES) throw new BadRequestException(`Only files up to ${formatBytes(READ_AS_TEXT_MAX_BYTES)} can be read as text.`);
     let bytes: Buffer;
@@ -258,9 +259,9 @@ export class FilesService {
   // ---- renaming, moving, recycle bin ----------------------------------------------------------------------
 
   async updateFile(identity: AuthenticatedIdentity, workspaceId: string, fileId: string, input: unknown) {
-    await this.member(identity, workspaceId, true);
+    const seen = await this.outsideFiles(workspaceId, await this.member(identity, workspaceId, true));
     const body = this.object(input);
-    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, deletedAt: null }, select: { id: true, name: true, folderId: true } });
+    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, ...seen, deletedAt: null }, select: { id: true, name: true, folderId: true } });
     if (!file) throw new NotFoundException('File not found in this workspace.');
     const data: { name?: string; folderId?: string | null } = {};
     if ('folderId' in body) {
@@ -277,7 +278,7 @@ export class FilesService {
 
   async remove(identity: AuthenticatedIdentity, workspaceId: string, fileId: string) {
     const userId = await this.member(identity, workspaceId, true);
-    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, deletedAt: null }, select: { id: true, name: true } });
+    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, ...await this.outsideFiles(workspaceId, userId), deletedAt: null }, select: { id: true, name: true } });
     if (!file) throw new NotFoundException('File not found in this workspace.');
     await this.prisma.$transaction([
       this.prisma.storedFile.update({ where: { id: file.id }, data: { deletedAt: new Date() } }),
@@ -287,8 +288,8 @@ export class FilesService {
   }
 
   async restore(identity: AuthenticatedIdentity, workspaceId: string, fileId: string) {
-    await this.member(identity, workspaceId, true);
-    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, deletedAt: { not: null } }, select: { id: true, name: true, folderId: true } });
+    const seen = await this.outsideFiles(workspaceId, await this.member(identity, workspaceId, true));
+    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, ...seen, deletedAt: { not: null } }, select: { id: true, name: true, folderId: true } });
     if (!file) throw new NotFoundException('That file is not in the recycle bin.');
     const taken = await this.prisma.storedFile.findMany({ where: { workspaceId, folderId: file.folderId, deletedAt: null }, select: { name: true } });
     return this.prisma.storedFile.update({ where: { id: file.id }, data: { deletedAt: null, name: uniqueName(file.name, taken.map((item) => item.name)) }, select: fileSelect });
@@ -342,7 +343,7 @@ export class FilesService {
   /** Permanently removes a file that is already in the recycle bin, including every stored version. */
   async purge(identity: AuthenticatedIdentity, workspaceId: string, fileId: string) {
     const userId = await this.member(identity, workspaceId, true);
-    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, deletedAt: { not: null } }, select: { id: true, name: true, storageKey: true, versions: { select: { storageKey: true } } } });
+    const file = await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, ...await this.outsideFiles(workspaceId, userId), deletedAt: { not: null } }, select: { id: true, name: true, storageKey: true, versions: { select: { storageKey: true } } } });
     if (!file) throw new NotFoundException('Only files in the recycle bin can be deleted permanently.');
     const keys = await this.prisma.$transaction(async (tx) => {
       const queued = await this.queueKeys(tx, [file.storageKey, ...file.versions.map((version) => version.storageKey)]);
@@ -371,7 +372,7 @@ export class FilesService {
     const body = this.object(input);
     const fileId = id(body.fileId, 'File');
     const target = this.target(body);
-    if (!await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, deletedAt: null }, select: { id: true } })) throw new NotFoundException('File not found in this workspace.');
+    if (!await this.prisma.storedFile.findFirst({ where: { id: fileId, workspaceId, ...await this.outsideFiles(workspaceId, userId), deletedAt: null }, select: { id: true } })) throw new NotFoundException('File not found in this workspace.');
     if (!await this.reachable(workspaceId, userId, target)) throw new NotFoundException('The item to attach to was not found in this workspace.');
     try {
       return await this.prisma.fileAttachment.create({ data: { workspaceId, fileId, createdById: userId, ...target }, select: { id: true, createdAt: true, file: { select: fileSelect } } });
